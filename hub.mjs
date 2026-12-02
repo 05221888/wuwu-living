@@ -2942,6 +2942,23 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    /* 手机安装包：站点直接提供 APK 下载，手机浏览器点开即可装 */
+    if (p === '/dafeizhu.apk') {
+      try {
+        const apk = fs.readFileSync(path.join(ROOT, 'public', 'dafeizhu.apk'));
+        res.writeHead(200, {
+          'content-type': 'application/vnd.android.package-archive',
+          'content-length': apk.length,
+          'content-disposition': 'attachment; filename="dafeizhu.apk"',
+          'cache-control': 'no-cache',
+        });
+        return res.end(apk);
+      } catch {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('没有安装包');
+        return;
+      }
+    }
+
     /* ── 首页概览：天气 / 待办 / 下载 / 在读 / 追更 ── */
     if (p === '/api/home/summary') {
       const summary = await homeSummary({ apps, allStatus, bookInfo });
