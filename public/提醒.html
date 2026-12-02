@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提醒 · 大肥猪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%23C9A227' text-anchor='middle'%3E铃%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
+<style>
+  :root{ --a:#C9A227; --soft:rgba(201,162,39,.12); --edge:rgba(201,162,39,.34); }
+  body[data-room]{ --a:#C9A227; }
+  .wrap{max-width:980px}
+
+  .lede{padding:22px 0 4px}
+  .lede p{max-width:520px;font-size:13px;line-height:1.9}
+  .figs{gap:26px}
+  .fig b{font-size:28px}
+  .fig.wide{min-width:150px}
+
+  /* 新建卡 */
+  .newcard{margin-top:18px;padding:16px 17px 14px}
+  .newcard .row1{display:flex;gap:9px;align-items:center}
+  .newcard input[type=text]{
+    flex:1;min-width:0;background:var(--sunken);border:1px solid var(--line2);border-radius:3px;
+    color:var(--ink);font:14px/1.5 var(--sans);padding:10px 12px;outline:none;transition:.16s;
+  }
+  .newcard input[type=text]:focus{border-color:var(--edge);box-shadow:0 0 0 3px var(--soft)}
+  .newcard input::placeholder{color:var(--faint)}
+
+  .kinds{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
+  .kinds button{
+    font:12px/1 var(--sans);color:var(--muted);background:transparent;border:1px solid var(--line2);
+    border-radius:3px;padding:7px 12px;cursor:pointer;transition:.16s;
+  }
+  .kinds button:hover{color:var(--ink);border-color:var(--line)}
+  .kinds button.on{color:#1b1608;background:var(--a);border-color:var(--a)}
+
+  .timeset{display:flex;gap:10px;align-items:center;margin-top:11px;flex-wrap:wrap}
+  .timeset label{font-size:12px;color:var(--faint)}
+  .timeset input[type=datetime-local],.timeset input[type=time],.timeset select{
+    background:var(--sunken);border:1px solid var(--line2);border-radius:3px;color:var(--ink);
+    font:13px/1.4 var(--sans);padding:8px 10px;outline:none;transition:.16s;
+  }
+  .timeset input:focus,.timeset select:focus{border-color:var(--edge)}
+  .quick{display:flex;gap:6px;flex-wrap:wrap}
+  .quick button{
+    font:11.5px/1 var(--sans);color:var(--muted);background:rgba(255,255,255,.04);
+    border:1px solid var(--line2);border-radius:3px;padding:6px 10px;cursor:pointer;transition:.16s;
+  }
+  .quick button:hover{color:var(--ink);border-color:var(--line)}
+
+  .addrow{display:flex;align-items:center;gap:10px;margin-top:13px;padding-top:12px;border-top:1px dashed var(--line2)}
+  .addrow .hint{font-size:11.5px;color:var(--faint);line-height:1.7;margin-right:auto}
+
+  /* 列表 */
+  .listbox{margin-top:12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);overflow:hidden;box-shadow:var(--shadow-1)}
+  .ritem{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line2)}
+  .ritem:last-child{border-bottom:0}
+  .ritem:hover{background:rgba(255,255,255,.022)}
+  .ritem.off{opacity:.5}
+  .ritem .rw{text-align:left;min-width:0}
+  .ritem .rw b{display:block;font-family:var(--serif);font-size:22px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:.01em}
+  .ritem .rw span{font-size:11px;color:var(--faint)}
+  .ritem .rc{min-width:0}
+  .ritem .rc b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ritem .rc em{display:block;font-style:normal;font-size:11.5px;color:var(--faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ritem .rc em.hot{color:var(--a)}
+  .ritem .ra{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .ritem .ra .btn{white-space:nowrap}
+
+  .empty{padding:26px 16px;text-align:center;color:var(--faint);font-size:12.5px}
+
+  /* 提醒记录 */
+  .hist{display:grid;gap:1px;padding:2px 0}
+  .hi{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 15px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line2)}
+  .hi:last-child{border-bottom:0}
+  .hi time{font-variant-numeric:tabular-nums;color:var(--faint);font-size:11.5px}
+  .hi span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hi .late{font-size:10.5px;color:var(--warn);border:1px solid rgba(202,181,73,.3);border-radius:2px;padding:0 4px}
+
+  .notice{margin-top:14px;font-size:11.5px;line-height:1.9;color:var(--faint)}
+  .notice b{color:var(--muted);font-weight:500}
+  .nstat{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint)}
+
+  /* 确认弹层（用共享 .modal/.sheet，这里只补宽度与按钮行） */
+  .modal .sheet{width:min(520px,94vw)}
+  .sheet-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  .mb{margin:6px 0 0;font-size:12.5px;line-height:1.9;color:var(--muted)}
+  .mb b{color:var(--ink);font-weight:500}
+
+  @media (max-width:640px){
+    .newcard .row1{flex-direction:column;align-items:stretch}
+    .ritem{grid-template-columns:64px minmax(0,1fr);gap:10px}
+    .ritem .ra{grid-column:1/-1;justify-content:flex-start}
+    .ritem .rw b{font-size:19px}
+  }
+</style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+</head>
+<body data-room="remind">
+<div class="wrap">
+
+  <header class="top">
+    <a class="back" href="/"><span>返回客厅</span></a>
+    <h1><span class="dot"></span>提醒</h1>
+    <div class="tools">
+      <button class="btn sm ghost" id="btnTest" type="button">试一下通知</button>
+      <button class="btn sm" id="btnRefresh" type="button">刷新</button>
+    </div>
+  </header>
+
+  <section class="lede">
+    <p>写下要做什么、什么时候，到点会在屏幕右上角弹一条系统通知。页面关掉、浏览器退出都照弹 —— 提醒是客厅服务在守，不是这个页面在守。</p>
+    <div class="figs">
+      <div class="fig wide"><b id="fNext">—</b><span>下一条还有</span></div>
+      <div class="fig"><b id="fActive">—</b><span>正在等</span></div>
+      <div class="fig"><b id="fToday">—</b><span>今天还要响</span></div>
+      <div class="fig"><b id="fNotify">—</b><span>通知</span></div>
+    </div>
+  </section>
+
+  <!-- ── 新建 ── -->
+  <div class="card newcard">
+    <div class="row1">
+      <input type="text" id="fText" placeholder="要提醒自己做什么？比如：站起来走两步 / 交作业 / 给鱼换水" maxlength="120" autocomplete="off">
+    </div>
+    <div class="kinds" id="kinds" role="group" aria-label="重复方式">
+      <button type="button" data-kind="once" class="on">只提醒一次</button>
+      <button type="button" data-kind="daily">每天</button>
+      <button type="button" data-kind="weekday">工作日</button>
+      <button type="button" data-kind="weekly">每周</button>
+    </div>
+    <div class="timeset">
+      <span id="atWrap"><label for="fAt">什么时候</label> <input type="datetime-local" id="fAt"></span>
+      <span id="timeWrap" hidden><label for="fTime">几点</label> <input type="time" id="fTime" value="09:00"></span>
+      <span id="wdWrap" hidden><select id="fWd" aria-label="周几">
+        <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option>
+        <option value="4">周四</option><option value="5">周五</option><option value="6">周六</option>
+        <option value="0">周日</option>
+      </select></span>
+      <span class="quick" id="quick">
+        <button type="button" data-min="10">10 分钟后</button>
+        <button type="button" data-min="30">30 分钟后</button>
+        <button type="button" data-min="60">1 小时后</button>
+        <button type="button" data-at="tomorrow9">明早 9 点</button>
+      </span>
+    </div>
+    <div class="addrow">
+      <span class="hint" id="addHint">时间到了就会弹；过点了还没响的，5 分钟内会补一条。</span>
+      <button class="btn primary sm" id="btnAdd" type="button">添加提醒</button>
+    </div>
+  </div>
+
+  <!-- ── 列表 ── -->
+  <div class="rowhead">
+    <h3>在等着的</h3>
+    <span class="count" id="listCount"></span>
+  </div>
+  <div class="listbox" id="list">
+    <div class="empty">还没有提醒。上面写一句，选个时间就行。</div>
+  </div>
+
+  <!-- ── 记录 ── -->
+  <div class="rowhead">
+    <h3>响过的</h3>
+    <span class="count">最近 20 条</span>
+    <span class="right"><button class="btn sm ghost" id="btnLogClear" type="button" hidden>清空记录</button></span>
+  </div>
+  <div class="card flat"><div class="hist" id="histBody"><span style="color:var(--faint);font-size:12.5px">还没有响过。</span></div></div>
+
+  <p class="notice">
+    <b>通知没弹出来？</b>第一次用要去 系统设置 → 通知，找到「终端」或「脚本编辑器」，把允许通知打开（客厅是用系统脚本发的，会挂在这个名字下）。页面上的「试一下通知」可以先验一次。
+  </p>
+
+  <footer class="foot">
+    <div class="foot-left"><b>提醒由客厅服务守着</b><span>Mac 睡眠时不会响，醒了会补最近 5 分钟内错过的。</span></div>
+    <div class="foot-right"><span id="updated">—</span></div>
+  </footer>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3 id="mTitle">确认</h3>
+      <button class="btn ghost sm x" id="mClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="mBody"></div>
+    <div class="sheet-foot">
+      <button class="btn sm" id="mCancel" type="button">取消</button>
+      <button class="btn primary sm" id="mOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/toast.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(s, el){ return (el||document).querySelector(s); };
+  var $$ = function(s, el){ return Array.prototype.slice.call((el||document).querySelectorAll(s)); };
+
+  var ST = { data: null, kind: 'once', tick: null, lastLogTs: 0, pending: new Set() };
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function hhmm(ts){ var d = new Date(ts); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function dayStr(ts){
+    var d = new Date(ts), n = new Date();
+    var s = new Date(n); s.setHours(0,0,0,0);
+    var e = new Date(s); e.setDate(e.getDate()+1);
+    var e2 = new Date(s); e2.setDate(e2.getDate()+2);
+    if (ts >= s.getTime() && ts < e.getTime()) return '今天';
+    if (ts >= e.getTime() && ts < e2.getTime()) return '明天';
+    if (ts < s.getTime()) return (d.getMonth()+1)+'/'+d.getDate();
+    return (d.getMonth()+1)+'/'+d.getDate();
+  }
+  function whenStr(ts){ if(!ts) return '—'; return dayStr(ts)+' '+hhmm(ts); }
+  function left(ms){
+    if (ms == null) return '—';
+    var s = Math.max(0, Math.round(ms/1000));
+    var d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
+    if (d) return d+' 天'+(h?(' '+h+' 时'):'');
+    if (h) return h+' 时'+(m?(' '+m+' 分'):'');
+    if (m) return m+' 分';
+    return '不到 1 分';
+  }
+  function api(url, opt){
+    opt = opt || {};
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, opt.timeout || 20000);
+    return fetch(url, Object.assign({}, opt, {signal: ctrl.signal}))
+      .then(function(r){ return r.json().then(function(d){ return {status:r.status, d:d}; }); })
+      .finally(function(){ clearTimeout(timer); });
+  }
+  function post(url, body){
+    return api(url, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body||{})});
+  }
+
+  /* ── 表单 ── */
+  function localInput(ts){
+    var d = new Date(ts);
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+  function setKind(k){
+    ST.kind = k;
+    $$('#kinds button').forEach(function(b){ b.classList.toggle('on', b.dataset.kind === k); });
+    $('#atWrap').hidden = k !== 'once';
+    $('#timeWrap').hidden = k === 'once';
+    $('#wdWrap').hidden = k !== 'weekly';
+    $('#quick').hidden = k !== 'once';
+    $('#addHint').textContent = k === 'once'
+      ? '时间到了就会弹；过点了还没响的，5 分钟内会补一条。'
+      : '会按这个规则一直重复，想停就点右边的「暂停」。';
+  }
+  function quickSet(min){
+    setKind('once');
+    $('#fAt').value = localInput(Date.now() + min*60000);
+  }
+  $$('#kinds button').forEach(function(b){
+    b.onclick = function(){ setKind(b.dataset.kind); };
+  });
+  $$('#quick button').forEach(function(b){
+    b.onclick = function(){
+      if (b.dataset.min) { quickSet(Number(b.dataset.min)); return; }
+      if (b.dataset.at === 'tomorrow9') {
+        setKind('once');
+        var d = new Date(); d.setDate(d.getDate()+1); d.setHours(9,0,0,0);
+        $('#fAt').value = localInput(d.getTime());
+      }
+    };
+  });
+
+  /* ── 添加 ── */
+  function add(){
+    var text = $('#fText').value.trim();
+    if (!text) { toast('先写一句要提醒什么', 'info'); $('#fText').focus(); return; }
+    var body = { text: text, kind: ST.kind };
+    if (ST.kind === 'once') {
+      var v = $('#fAt').value;
+      if (!v) { toast('选个时间', 'info'); return; }
+      var ts = new Date(v).getTime();
+      if (!Number.isFinite(ts)) { toast('时间看不懂，重选一下', 'err'); return; }
+      if (ts < Date.now() - 30000) { toast('这个时间已经过了', 'info'); return; }
+      body.at = ts;
+    } else {
+      var t = ($('#fTime').value || '09:00').split(':');
+      body.hh = Number(t[0]); body.mm = Number(t[1]);
+      if (ST.kind === 'weekly') body.wd = Number($('#fWd').value);
+    }
+    var btn = $('#btnAdd');
+    btn.disabled = true;
+    post('/api/remind/add', body).then(function(o){
+      if (!o.d || !o.d.ok) throw new Error((o.d && o.d.message) || '添加失败');
+      $('#fText').value = '';
+      toast('加好了' + (o.d.item && o.d.item.nextAt ? ' · ' + whenStr(o.d.item.nextAt) : ''), 'good');
+      load();
+    }).catch(function(e){
+      toast(e.message || '添加失败', 'err');
+    }).finally(function(){ btn.disabled = false; });
+  }
+
+  /* ── 列表 ── */
+  function render(){
+    var d = ST.data;
+    if (!d) return;
+    var items = d.items || [];
+
+    // 概览
+    $('#fNext').textContent = d.next ? left(d.next.at - d.now) : '—';
+    $('#fNext').title = d.next ? (d.next.text + ' · ' + whenStr(d.next.at)) : '没有待提醒';
+    $('#fActive').textContent = String(d.activeCount || 0);
+    $('#fToday').textContent = String(d.todayCount || 0);
+    var nb = d.notify || {};
+    $('#fNotify').textContent = nb.ok === true ? '正常' : (nb.ok === false ? '发不出去' : '还没试');
+    $('#fNotify').style.color = nb.ok === false ? 'var(--warn)' : '';
+
+    $('#listCount').textContent = items.length ? ('共 ' + items.length + ' 条') : '';
+
+    if (!items.length) {
+      $('#list').innerHTML = '<div class="empty">还没有提醒。上面写一句，选个时间就行。</div>';
+    } else {
+      $('#list').innerHTML = items.map(function(it){
+        var dim = !it.enabled;
+        var sub, badge;
+        if (it.kind === 'once') {
+          badge = it.enabled ? '一次性' : '已结束';
+        } else {
+          badge = it.kindText;
+        }
+        if (!it.enabled) {
+          sub = it.firedAt ? ('响过 · ' + whenStr(it.firedAt)) : '暂停中';
+        } else if (it.nextAt) {
+          var ms = it.nextAt - d.now;
+          sub = '还有 ' + left(ms) + ' · ' + whenStr(it.nextAt);
+        } else {
+          sub = '没算到下次时间';
+        }
+        var main = it.kind === 'once' && it.at ? hhmm(it.at) : hhmm(it.nextAt && it.enabled ? it.nextAt : (it.firedAt || it.at || d.now));
+        var day = it.kind === 'once' && it.at ? dayStr(it.at) : (it.nextAt && it.enabled ? dayStr(it.nextAt) : '');
+        var acts = '';
+        if (it.enabled) {
+          acts += '<button class="btn sm ghost" type="button" data-act="snooze" data-id="'+it.id+'">延后 10 分</button>';
+          acts += '<button class="btn sm ghost" type="button" data-act="toggle" data-id="'+it.id+'" data-on="0">暂停</button>';
+        } else {
+          acts += '<button class="btn sm ghost" type="button" data-act="snooze" data-id="'+it.id+'">10 分钟后再提醒</button>';
+          acts += '<button class="btn sm ghost" type="button" data-act="toggle" data-id="'+it.id+'" data-on="1">打开</button>';
+        }
+        acts += '<button class="btn sm danger" type="button" data-act="del" data-id="'+it.id+'">删除</button>';
+        return '<div class="ritem'+(dim?' off':'')+'" data-id="'+it.id+'">'
+          + '<div class="rw"><b>'+(it.enabled && it.nextAt ? hhmm(it.nextAt) : main)+'</b><span>'+(it.enabled && it.nextAt ? dayStr(it.nextAt) : day)+'</span></div>'
+          + '<div class="rc"><b>'+esc(it.text)+'</b><em class="'+(it.enabled?'hot':'')+'">'+esc(badge)+' · '+esc(sub)+'</em></div>'
+          + '<div class="ra">'+acts+'</div>'
+          + '</div>';
+      }).join('');
+    }
+
+    // 记录
+    var log = d.log || [];
+    $('#btnLogClear').hidden = !log.length;
+    if (!log.length) {
+      $('#histBody').innerHTML = '<span style="color:var(--faint);font-size:12.5px">还没有响过。</span>';
+    } else {
+      $('#histBody').innerHTML = log.map(function(x){
+        return '<div class="hi"><time>'+whenStr(x.ts)+'</time><span>'+esc(x.text)+(x.late?' <i class="late">补发</i>':'')+'</span><span style="color:var(--faint)">'+esc(x.kindText||'')+'</span></div>';
+      }).join('');
+    }
+
+    // 新响过的：页面开着时也给一条
+    var latest = log[0] ? log[0].ts : 0;
+    if (latest && ST.lastLogTs && latest > ST.lastLogTs) {
+      toast('该提醒了：' + log[0].text, 'good');
+    }
+    if (latest) ST.lastLogTs = latest;
+
+    $('#updated').textContent = '刚刚看过 · ' + hhmm(d.now);
+  }
+
+  function load(){
+    return api('/api/remind/list', {timeout:15000}).then(function(o){
+      if (!o.d || !o.d.ok) throw new Error((o.d && o.d.message) || '读不到提醒');
+      ST.data = o.d;
+      render();
+    }).catch(function(e){
+      toast(e.message || '读不到提醒', 'err');
+    });
+  }
+
+  /* 页面内确认层：浏览器原生 confirm 会把页面卡住，样式也跟客厅不搭 */
+  var modalP = null;
+  function ask(title, html, okText){
+    return new Promise(function(resolve){
+      modalP = resolve;
+      $('#mTitle').textContent = title;
+      $('#mBody').innerHTML = html || '';
+      $('#mOk').textContent = okText || '确定';
+      $('#modal').classList.add('on');
+      $('#mOk').focus();
+    });
+  }
+  function closeAsk(v){
+    $('#modal').classList.remove('on');
+    if (modalP) { var r = modalP; modalP = null; r(v); }
+  }
+  $('#mOk').onclick = function(){ closeAsk(true); };
+  $('#mCancel').onclick = function(){ closeAsk(false); };
+  $('#mClose').onclick = function(){ closeAsk(false); };
+  $('#modal').addEventListener('click', function(e){ if (e.target === $('#modal')) closeAsk(false); });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && $('#modal').classList.contains('on')) closeAsk(false);
+  });
+
+  /* ── 行操作 ── */
+  $('#list').addEventListener('click', function(e){
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var id = b.dataset.id, act = b.dataset.act;
+    var item = (ST.data.items || []).filter(function(x){ return x.id === id; })[0];
+
+    if (act === 'del') {
+      ask('删掉这条提醒？', '<p class="mb">' + (item ? ('「<b>' + esc(item.text) + '</b>」删掉就不再提醒了。') : '删掉就不再提醒了。') + '</p>', '删掉').then(function(yes){
+        if (!yes) return;
+        post('/api/remind/del', {id: id}).then(function(o){
+          if (!o.d || !o.d.ok) throw new Error((o.d && o.d.message) || '删除失败');
+          toast('删掉了', 'good'); load();
+        }).catch(function(err){ toast(err.message, 'err'); });
+      });
+      return;
+    }
+    if (act === 'snooze') {
+      post('/api/remind/snooze', {id: id, minutes: 10}).then(function(o){
+        if (!o.d || !o.d.ok) throw new Error((o.d && o.d.message) || '没设上');
+        toast('10 分钟后再提醒', 'good'); load();
+      }).catch(function(err){ toast(err.message, 'err'); });
+      return;
+    }
+    if (act === 'toggle') {
+      var on = b.dataset.on === '1';
+      post('/api/remind/update', {id: id, patch: {enabled: on}}).then(function(o){
+        if (!o.d || !o.d.ok) throw new Error((o.d && o.d.message) || '改不了');
+        toast(on ? '打开了' : '暂停了', 'good'); load();
+      }).catch(function(err){ toast(err.message, 'err'); });
+    }
+  });
+
+  /* ── 顶部 ── */
+  $('#btnAdd').onclick = add;
+  $('#fText').addEventListener('keydown', function(e){ if (e.key === 'Enter') add(); });
+  $('#btnRefresh').onclick = function(){ load().then(function(){ toast('刷新了', 'info'); }); };
+  $('#btnTest').onclick = function(){
+    var btn = this;
+    btn.disabled = true;
+    post('/api/remind/test').then(function(o){
+      var d = o.d || {};
+      toast(d.ok ? '通知发出去了，看屏幕右上角' : (d.message || '没发出去'), d.ok ? 'good' : 'err');
+      load();
+    }).catch(function(e){ toast(e.message || '发不出去', 'err'); }).finally(function(){ btn.disabled = false; });
+  };
+  $('#btnLogClear').onclick = function(){
+    ask('清空提醒记录？', '<p class="mb">只清「响过的」那一栏，还在等着的提醒不受影响。</p>', '清空').then(function(yes){
+      if (!yes) return;
+      post('/api/remind/log/clear').then(function(){ toast('记录清空了', 'good'); load(); });
+    });
+  };
+
+  /* ── 启动 ── */
+  $('#fAt').value = localInput(Date.now() + 10*60000);
+  setKind('once');
+  load();
+  // 页面开着时每 15 秒对一次，倒计时不会停
+  ST.tick = setInterval(function(){
+    if (!ST.data) return;
+    var nx = ST.data.next;
+    if (nx) {
+      var ms = nx.at - Date.now();
+      $('#fNext').textContent = left(ms);
+      if (ms <= 0) load();
+    }
+    if (Date.now() - ST.data.now > 60000) load();
+  }, 15000);
+})();
+</script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
+</body>
+</html>
