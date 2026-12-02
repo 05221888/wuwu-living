@@ -146,8 +146,18 @@ body.ww-sorting{cursor:grabbing}
 body.ww-sorting .room-row,body.ww-sorting .ww-grip{cursor:grabbing}
 .ww-group-empty{grid-column:1/-1;padding:18px;border:1px dashed var(--line);border-radius:var(--r-md);color:var(--faint);font-size:11.5px;text-align:center;letter-spacing:.02em}
 @media (max-width:700px){
-  .ww-tab{width:32px;padding:11px 0 12px;gap:7px}
-  .ww-tab-t{font-size:10.5px;letter-spacing:.2em}
+  /* 顶栏分两排：品牌一排，搜索/在线/全部启动一排，别互相挤 */
+  header.top{flex-direction:column;align-items:stretch;gap:8px}
+  header.top .top-right{width:100%;margin-left:0;justify-content:space-between;gap:6px}
+  /* 手机上改成左下角的小药丸，别竖在内容上挡标题 */
+  .ww-tab{
+    top:auto;bottom:calc(14px + env(safe-area-inset-bottom));left:10px;transform:none;
+    flex-direction:row;width:auto;height:32px;padding:0 10px;gap:6px;
+    border:1px solid var(--line2);border-left:1px solid var(--line2);border-radius:999px;
+  }
+  .ww-tab:hover,.ww-tab:focus-visible{padding-right:10px}
+  .ww-tab svg{width:13px;height:13px}
+  .ww-tab-t{writing-mode:horizontal-tb;font-size:11px;letter-spacing:.1em;padding:0}
   .ww-drawer{width:min(300px,92vw)}
 }
 /* 收纳箱里的「本机」：内存 / 存储 + 一键清理 */

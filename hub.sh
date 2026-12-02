@@ -55,6 +55,8 @@ write_plist() {
     <string>${PORT}</string>
     <key>HOST</key>
     <string>${HOST}</string>
+    <key>BIND</key>
+    <string>${BIND:-127.0.0.1}</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>
