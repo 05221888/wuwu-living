@@ -1,17 +1,18 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>追更日历 · 五五客厅</title>
+<title>追更日历 · 大肥猪</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%23c489a9' text-anchor='middle'%3E历%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/room.css">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
 <style>
   /* 下次更新倒计时主块 */
   .hero{
     display:flex;align-items:baseline;gap:22px;flex-wrap:wrap;
     background:linear-gradient(180deg,rgba(196,137,169,.10),rgba(255,255,255,.015));
-    border:1px solid var(--edge);border-radius:14px;padding:20px 22px;
+    border:1px solid var(--edge);border-radius:3px;padding:20px 22px;
   }
   .hero .big{font-family:var(--serif);font-size:34px;font-weight:600;color:var(--a);letter-spacing:.02em;font-variant-numeric:tabular-nums}
   .hero .next-title{font-size:16px;font-weight:600;letter-spacing:.02em;color:var(--ink)}
@@ -21,7 +22,7 @@
   /* 周视图七列 */
   .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:start}
   .day{
-    border:1px solid var(--line);border-radius:11px;padding:10px 10px 12px;
+    border:1px solid var(--line);border-radius:3px;padding:10px 10px 12px;
     background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008));
     min-height:150px;display:flex;flex-direction:column;gap:8px;
   }
@@ -29,17 +30,18 @@
   .day-h{display:flex;align-items:baseline;gap:6px}
   .day-h b{font-size:12px;letter-spacing:.08em;color:var(--ink)}
   .day-h .wd{font-size:11px;color:var(--faint)}
-  .day-h .today-tag{margin-left:auto;font-size:11px;color:var(--a);background:var(--soft);padding:1px 6px;border-radius:5px}
+  .day-h .today-tag{margin-left:auto;font-size:11px;color:var(--a);background:var(--soft);padding:1px 6px;border-radius:3px}
   .cell{
-    border:1px solid var(--line2);border-radius:8px;padding:7px 9px;
+    border:1px solid var(--line2);border-radius:3px;padding:7px 9px;
     background:rgba(255,255,255,.02);cursor:pointer;transition:.16s;
   }
   .cell:hover{border-color:var(--edge);background:rgba(255,255,255,.05)}
   .cell .t{font-size:11.5px;line-height:1.45;color:var(--ink);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .cell .m{font-size:11px;color:var(--faint);margin-top:3px;display:flex;gap:6px;align-items:center}
+  .cell .m{font-size:11px;color:var(--faint);margin-top:3px;display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;line-height:1.5}
+  .cell .m>span{white-space:nowrap}
   .cell .m .kind{color:var(--a)}
   .cell.ep{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:flex-start}
-  .cell.ep img{width:34px;height:46px;border-radius:5px;object-fit:cover;flex:0 0 auto;background:rgba(255,255,255,.06)}
+  .cell.ep img{width:34px;height:46px;border-radius:3px;object-fit:cover;flex:0 0 auto;background:rgba(255,255,255,.06)}
   .cell.ep > div:not(.ep-ops){flex:1 1 92px;min-width:0}
   .cell.ep .t{font-size:11px;line-height:1.4;-webkit-line-clamp:2}
   .cell.ep .m{flex-wrap:wrap;gap:2px 6px;font-size:11px;margin-top:2px}
@@ -47,7 +49,11 @@
   .cell .ops{display:flex;gap:5px;margin-top:6px}
   .cell .ops .btn{flex:1;padding:4px 7px;font-size:11px}
   .cell.ep .ep-ops{flex:1 1 100%;flex-direction:row;justify-content:flex-end;gap:0;margin-top:2px}
-  .cell.ep .ep-ops .btn{padding:3px 8px;font-size:11px}
+  .cell.ep .ep-ops .btn{
+  padding:0;border:0;background:none;color:var(--faint);font-size:11px;
+  text-decoration:underline;text-underline-offset:2px;
+}
+.cell.ep .ep-ops .btn:hover{color:var(--warn);background:none}
   .skipped-tag{font-size:11px;color:var(--warn)}
 
   /* 弹层正文与撤销条 */
@@ -56,7 +62,7 @@
   .undo-bar{
     position:fixed;left:50%;bottom:26px;z-index:390;transform:translate(-50%,10px);
     display:flex;align-items:center;gap:14px;background:rgba(18,20,24,.96);
-    border:1px solid var(--edge);border-radius:10px;padding:11px 16px;
+    border:1px solid var(--edge);border-radius:3px;padding:11px 16px;
     box-shadow:0 18px 44px -18px rgba(0,0,0,.85);opacity:0;visibility:hidden;transition:.22s;
     font-size:12.5px;color:var(--ink);
   }
@@ -65,18 +71,18 @@
   .undo-bar .u-count{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
   .undo-bar .btn{padding:6px 12px}
   .day-empty{font-size:11px;color:var(--faint);opacity:.6}
-  .day-more{width:100%;margin-top:2px;padding:7px 8px;border:1px dashed var(--line);border-radius:7px;background:none;font:inherit;font-size:11px;color:var(--muted);cursor:pointer;transition:.16s}
+  .day-more{width:100%;margin-top:2px;padding:7px 8px;border:1px dashed var(--line);border-radius:3px;background:none;font:inherit;font-size:11px;color:var(--muted);cursor:pointer;transition:.16s}
   .day-more:hover{color:var(--a);border-color:var(--edge);background:var(--soft)}
-  .bili-more{width:100%;margin-top:14px;padding:11px 14px;border:1px dashed var(--line);border-radius:9px;background:none;font:inherit;font-size:11.5px;color:var(--muted);cursor:pointer;transition:.16s}
+  .bili-more{width:100%;margin-top:14px;padding:11px 14px;border:1px dashed var(--line);border-radius:3px;background:none;font:inherit;font-size:11.5px;color:var(--muted);cursor:pointer;transition:.16s}
   .bili-more:hover{color:var(--a);border-color:var(--edge);background:var(--soft)}
   .feed-more{width:100%;margin-top:5px;padding:6px 8px;border:1px dashed var(--line);border-radius:2px;background:none;font:inherit;font-size:11px;color:var(--faint);cursor:pointer;text-align:left;transition:.16s}
   .feed-more:hover{color:var(--a);border-color:var(--edge);background:var(--soft)}
 
   /* 番剧卡片 */
   .ep-card{display:flex;flex-direction:column;gap:8px}
-  .ep-card .cover{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.05)}
+  .ep-card .cover{position:relative;aspect-ratio:3/4;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.05)}
   .ep-card .cover img{width:100%;height:100%;object-fit:cover}
-  .ep-card .cover .badge{position:absolute;left:7px;bottom:7px;font-size:11px;background:rgba(6,7,9,.72);padding:2px 7px;border-radius:6px;color:var(--ink)}
+  .ep-card .cover .badge{position:absolute;left:7px;bottom:7px;font-size:11px;background:rgba(6,7,9,.72);padding:2px 7px;border-radius:999px;color:var(--ink)}
   .ep-card .t{font-size:12.5px;font-weight:600;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .ep-card .m{font-size:11px;color:var(--faint);display:flex;justify-content:space-between;gap:6px}
   .ep-card .row{display:flex;gap:6px;margin-top:auto}
@@ -88,7 +94,7 @@
   .feed-head .url{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46%;min-width:0}
   .feed-head .ops{margin-left:auto;display:flex;gap:6px;flex:0 0 auto}
   .feed-items{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-  .feed-item{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:7px;transition:.15s}
+  .feed-item{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:3px;transition:.15s}
   .feed-item:hover{background:rgba(255,255,255,.04)}
   .feed-item .t{font-size:12px;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .feed-item .when{font-size:11px;color:var(--faint);flex:0 0 auto}
@@ -99,15 +105,24 @@
   .track-card .src{font-size:11px;color:var(--faint);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .track-card .src-vod{color:var(--a)}
   .track-card .ops{display:flex;gap:6px;margin-top:10px}
-  .pending-tag{background:var(--warn);color:#111;border-radius:5px;font-size:11px;font-weight:600;padding:1px 7px;margin-left:6px}
-  .track-thumb{width:44px;height:62px;border-radius:6px;object-fit:cover;float:left;margin:0 10px 6px 0}
-  .src-tag{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:0 6px}
+  .pending-tag{background:var(--warn);color:#111;border-radius:3px;font-size:11px;font-weight:600;padding:1px 7px;margin-left:6px}
+  .track-thumb{width:44px;height:62px;border-radius:3px;object-fit:cover;float:left;margin:0 10px 6px 0}
+  .src-tag{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:3px;padding:0 6px}
   .row2{display:flex;gap:9px;flex-wrap:wrap}
   .row2 > *{flex:1;min-width:150px}
   .unread-badge{background:var(--danger);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;margin-left:4px}
   @media (max-width:1080px){.week{grid-template-columns:repeat(4,minmax(0,1fr))}}
   @media (max-width:760px){
-    .week{grid-template-columns:repeat(2,minmax(0,1fr));overflow-x:clip}
+    /* 两列时每张剧集卡都被拉成 150px 高、标题还要折行；改成单列后
+       一集一行（封面+标题+时间+跳过），16 条的一周从 3000px 压到 2000px 左右。 */
+    .week{grid-template-columns:minmax(0,1fr);gap:8px;overflow-x:clip}
+    .day{min-height:0;padding:8px 10px 9px;gap:6px}
+    .cell.ep{flex-wrap:nowrap;align-items:center;gap:8px;padding:7px 8px}
+    .cell.ep img{width:30px;height:40px}
+    .cell.ep > div:not(.ep-ops){flex:1 1 auto;min-width:0}
+    .cell.ep .ep-ops{flex:0 0 auto;margin:0}
+    .cell.ep .ep-ops .btn{white-space:nowrap;font-size:11px;padding:0}
+    .week-skip{grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;padding:2px 0 0}
     #feeds,#tracks{min-width:0}
     .feed-head .ops{margin-left:0}
     .feed-head .url{max-width:100%;flex:1 1 100%}
@@ -115,14 +130,33 @@
     #bili{grid-template-columns:repeat(2,minmax(0,1fr))}
     #bili .ep-card .cover{border-radius:3px}
   }
+  @media (max-width:640px){
+    /* 本周番剧 8 部在 2 列里要滚 4 屏；手机改成一条横滑轨，8 张一行看完 */
+    #bili{
+      display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;
+      scroll-snap-type:x mandatory;padding:0 14px 9px;margin:0 -14px;
+      scrollbar-width:none;-webkit-overflow-scrolling:touch;
+    }
+    #bili::-webkit-scrollbar{display:none}
+    #bili .ep-card{flex:0 0 150px;scroll-snap-align:start}
+    #bili .ep-card .t{font-size:12px}
+    /* 手机正文不再用 10–11px：日期、时间、集数都要能在 390 宽一眼读清。 */
+    .day-h b{font-size:12.5px}
+    .day-h .wd,.day-h .today-tag{font-size:12px}
+    .cell .t,.cell.ep .t{font-size:12.5px}
+    .cell .m,.cell.ep .m{font-size:12px;line-height:1.55}
+    .cell.ep .ep-ops .btn{font-size:11.5px;min-height:34px;padding:5px 8px;border:1px solid var(--line);border-radius:3px;color:var(--muted);background:rgba(255,255,255,.025)}
+    .skipped-tag,.day-more,.feed-more{font-size:12px}
+  }
 </style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
 </head>
 <body data-room="calendar">
 <div class="grain" aria-hidden="true"></div>
 
 <div class="wrap">
   <header class="top">
-    <a class="ww-home" href="/" title="返回五五客厅" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
     <div class="titlebar">
       <h1><i></i>追更日历</h1>
       <span class="sub">订阅源、番剧表、手动追更，都排进这一周</span>
@@ -194,7 +228,7 @@
   </section>
 
   <footer class="foot">
-    <span>数据落在 runtime/calendar.json · 重启客厅也在</span>
+    <span>追更记录只存在这台电脑上 · 重启客厅仍在</span>
     <span id="updated">—</span>
   </footer>
 </div>
@@ -448,7 +482,9 @@
     }
     big.textContent = d.next.inText || '已更新';
     title.textContent = d.next.title;
-    meta.textContent = (d.next.source || '') + ' · ' + new Date(d.next.when).toLocaleString('zh-CN', { hour12: false });
+    meta.textContent = (d.next.source || '') + ' · ' + new Date(d.next.when).toLocaleString('zh-CN', {
+      hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
   }
 
   function renderFigs() {
@@ -472,7 +508,7 @@
 
   function cellEp(ep) {
     return '<div class="cell ep">' +
-      (ep.cover ? '<img src="' + esc(ep.cover) + '" alt="">' : '') +
+      (ep.cover ? '<img src="' + esc(ep.cover) + '?w=420" alt="" loading="lazy" decoding="async">' : '') +
       '<div style="min-width:0"><div class="t">' + esc(ep.title) + '</div>' +
       '<div class="m"><span>' + esc(ep.pubTime || '') + '</span><span>' + esc(ep.episode || '') + '</span></div></div>' +
       '<div class="ep-ops"><button class="btn ghost sm" type="button" data-week-skip-ep="' + ep.id + '">跳过本期</button></div>' +
@@ -484,21 +520,30 @@
   function renderWeek() {
     var d = S.data;
     var el = $('#week');
+    // 手机上 7 天是 4 行；没有排期的日子各占 150px，等于让用户滑过一片空卡片。
+    // 窄屏只留「有内容」和「今天」，其余并成一句说明。
+    var compact = window.matchMedia('(max-width:760px)').matches;
+    // 手机上每天默认只铺 2 条，16 条的一周不会把页面拉到 3500px；剩下的点「展开」。
+    var limit = compact ? 2 : WEEK_EP_LIMIT;
+    var skipped = 0;
     el.innerHTML = d.week.map(function (day, dayIdx) {
       var cells = '';
       day.tracks.forEach(function (t) { cells += cellTrack(t); });
-      var showEps = weekExpanded[dayIdx] ? day.episodes : day.episodes.slice(0, WEEK_EP_LIMIT);
+      var showEps = weekExpanded[dayIdx] ? day.episodes : day.episodes.slice(0, limit);
       showEps.forEach(function (ep) { cells += cellEp(ep); });
-      if (day.episodes.length > WEEK_EP_LIMIT) {
-        var left = day.episodes.length - WEEK_EP_LIMIT;
+      if (day.episodes.length > limit) {
+        var left = day.episodes.length - limit;
         cells += '<button class="day-more" type="button" data-week-more="' + dayIdx + '">' +
           (weekExpanded[dayIdx] ? '收起' : '还有 ' + left + ' 条 · 展开') + '</button>';
       }
+      if (!cells && compact && !day.isToday) { skipped += 1; return ''; }
       if (!cells) cells = '<div class="day-empty">今天没有排期</div>';
       return '<div class="day' + (day.isToday ? ' today' : '') + '">' +
         '<div class="day-h"><b>周' + esc(day.label) + '</b>' +
         (day.isToday ? '<span class="today-tag">今天</span>' : '') + '</div>' + cells + '</div>';
-    }).join('');
+    }).join('') + (skipped
+      ? '<div class="week-skip">另有 ' + skipped + ' 天没有排期</div>'
+      : '');
 
     Array.prototype.forEach.call(el.querySelectorAll('[data-week-skip-track]'), function (b) {
       b.onclick = function () { skipTrack(b.getAttribute('data-week-skip-track'), b.getAttribute('data-name') || ''); };
@@ -547,7 +592,7 @@
     var show = biliExpanded ? all : all.slice(0, BILI_LIMIT);
     $('#bili').innerHTML = show.map(function (ep) {
       return '<div class="ep-card">' +
-        '<div class="cover"><img src="' + esc(ep.cover || '') + '" alt="" loading="lazy">' +
+        '<div class="cover"><img src="' + esc(ep.cover || '') + '?w=420" alt="" loading="lazy" decoding="async">' +
         (ep.episode ? '<span class="badge">' + esc(ep.episode) + '</span>' : '') + '</div>' +
         '<div class="t">' + esc(ep.title) + '</div>' +
         '<div class="m"><span>周' + WEEK_CN(ep.weekday) + '</span><span>' + esc(ep.pubTime) + '</span></div>' +
@@ -648,7 +693,7 @@
     var SRC_LABEL = { vod: '视频房', bangumi: '番剧表', manual: '手动' };
     $('#tracks').innerHTML = d.tracks.map(function (t) {
       var srcLabel = SRC_LABEL[t.source] || '手动';
-      var cover = t.cover ? '<img class="track-thumb" referrerpolicy="no-referrer" src="' + esc(t.cover) + '">' : '';
+      var cover = t.cover ? '<img class="track-thumb" referrerpolicy="no-referrer" src="' + esc(t.cover) + '" loading="lazy" decoding="async">' : '';
       var srcLink = t.sourceUrl
         ? '<a class="src ' + (t.source === 'vod' ? 'src-vod' : '') + '" href="' + esc(t.sourceUrl) + '" target="_blank" rel="noopener">' +
           (t.source === 'vod' ? '去视频房：' + esc(t.sourceUrl) : esc(t.sourceUrl)) + '</a>'
@@ -868,5 +913,7 @@
   setInterval(load, 30000);
 })();
 </script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
 </body>
 </html>

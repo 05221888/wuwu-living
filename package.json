@@ -1,6 +1,9 @@
 {
   "dependencies": {
     "cheerio": "^1.0.0",
+    "gifenc": "^1.0.3",
+    "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4",
     "webtorrent": "^3.0.21"
   }
 }

@@ -18,6 +18,36 @@
   var ORIGIN = location.origin;
   var RECS_URL = ORIGIN + ['', 'api', 'vod', 'recs'].join('/');
   var IMG_BASE = ORIGIN + ['', 'api', 'vod', 'img'].join('/');
+  // 手机首屏 2.3MB 的根因：海报全按原图出。桌面上卡片 174px（2x=348），
+  // 手机 108px（2x=216），按目标宽度取缩略图，一张能省 70% 左右。
+  var POSTER_W = (function () {
+    try { return window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 240 : 360; }
+    catch (e) { return 360; }
+  })();
+
+  // 上次成功的推荐数据先垫一屏：采集站冷路径实测 5 秒，骨架屏不该每次都出现。
+  // 只存展示需要的字段，失败/过期不阻塞，后台照常刷新。
+  var CACHE_KEY = 'ww.vod.recs.v1';
+  function readLocalCache() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.sections) || !Array.isArray(d.featured)) return null;
+      if (Date.now() - Number(d.savedAt || 0) > 12 * 60 * 60 * 1000) return null;
+      return d;
+    } catch (e) { return null; }
+  }
+  function writeLocalCache(data) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        savedAt: Date.now(),
+        sections: data.sections,
+        featured: data.featured,
+        sources: data.sources,
+      }));
+    } catch (e) { /* 隐私模式/配额满：不挡主流程 */ }
+  }
 
   READY(init);
 
@@ -52,11 +82,19 @@
       }).observe(detailBox, { attributes: true, attributeFilter: ['style'] });
     }
 
-    renderSkeleton(board);
-    load(board, empty);
+    var cached = readLocalCache();
+    var cacheShown = false;
+    if (cached) {
+      renderBoard(board, cached);
+      cacheShown = true;
+      if (empty) empty.style.display = 'none';
+    } else {
+      renderSkeleton(board);
+    }
+    load(board, empty, cacheShown);
   }
 
-  function load(board, empty) {
+  function load(board, empty, cacheShown) {
     // ★ 2026-11-22：原先这里用裸 fetch，拿的是 8 秒默认超时，冷路径必然被砍。
     //
     // 超时值怎么定（实测，不是拍脑袋）：
@@ -73,6 +111,8 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data || data.ok === false) {
+          // 已经用本地缓存铺了内容就保留，不为了刷新把可看的页面换成错误卡。
+          if (cacheShown) return;
           renderError(board, (data && data.message) || '推荐数据暂时不可用', function () {
             renderSkeleton(board);
             load(board, empty);
@@ -80,9 +120,11 @@
           return;
         }
         renderBoard(board, data);
+        writeLocalCache(data);
         if (empty) empty.style.display = 'none';
       })
       .catch(function (e) {
+        if (cacheShown) return;
         renderError(board, '网络异常：' + (e && e.message ? e.message : e), function () {
           renderSkeleton(board);
           load(board, empty);
@@ -107,12 +149,12 @@
 
   function posterUrl(pic) {
     if (!pic) return '';
-    return IMG_BASE + '?u=' + encodeURIComponent(pic);
+    return IMG_BASE + '?u=' + encodeURIComponent(pic) + '&w=' + POSTER_W;
   }
 
   function renderIntro(board, data) {
     var intro = el('div', 'vr-intro');
-    intro.appendChild(el('span', 'vr-eyebrow', 'FIVE FIVE · SCREENING ROOM'));
+    intro.appendChild(el('span', 'vr-eyebrow', '五五放映室'));
     intro.appendChild(el('h1', 'vr-h1', '今晚，挑一部。'));
     intro.appendChild(el('p', 'vr-sub', '多源片库，线路自己挑。挑一张海报，剩下的交给放映室。'));
 
@@ -133,20 +175,20 @@
     }
     if (total) stats.appendChild(el('span', null, '片库 ' + total + ' 部'));
     if (total) stats.appendChild(el('span', 'sep', '/'));
-    stats.appendChild(el('span', null, '自动换源 · HLS'));
+    stats.appendChild(el('span', null, '自动换线路'));
     intro.appendChild(stats);
     board.appendChild(intro);
   }
 
   function renderIntroSkeleton(board) {
     var intro = el('div', 'vr-intro vr-intro-skel');
-    intro.appendChild(el('span', 'vr-eyebrow', 'FIVE FIVE · SCREENING ROOM'));
+    intro.appendChild(el('span', 'vr-eyebrow', '五五放映室'));
     intro.appendChild(el('h1', 'vr-h1', '今晚，挑一部。'));
     intro.appendChild(el('p', 'vr-sub', '正在把片库搬进来…'));
     var stats = el('div', 'vr-stats');
     stats.appendChild(el('span', null, '多源片库'));
     stats.appendChild(el('span', 'sep', '/'));
-    stats.appendChild(el('span', null, '自动换源 · HLS'));
+    stats.appendChild(el('span', null, '自动换线路'));
     intro.appendChild(stats);
     board.appendChild(intro);
   }
@@ -161,6 +203,7 @@
     if (it.pic) {
       var img = new Image();
       img.loading = 'lazy';
+      img.decoding = 'async';
       img.referrerPolicy = 'no-referrer';
       img.onload = function () {
         if (img.naturalWidth > 0) {

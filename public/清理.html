@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>清理 · 大肥猪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%238C9EA8' text-anchor='middle'%3E清%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
+<style>
+  :root{ --a:#8C9EA8; --soft:rgba(140,158,168,.12); --edge:rgba(140,158,168,.34); }
+  body[data-room]{ --a:#8C9EA8; }
+  .wrap{max-width:1120px}
+
+  /* 概览数字 */
+  .lede{padding:22px 0 6px}
+  .lede p{max-width:470px;font-size:13px;line-height:1.9}
+  .figs{gap:26px}
+  .fig b{font-size:28px}
+  .fig.wide{min-width:96px}
+
+  /* 分区导航 */
+  .jump{display:flex;gap:6px;margin:18px 0 4px;flex-wrap:wrap}
+  .jump a{font-size:12px;color:var(--muted);padding:6px 11px;border:1px solid var(--line2);border-radius:3px;transition:.16s}
+  .jump a:hover{color:var(--ink);border-color:var(--line)}
+
+  /* 内存大卡 */
+  .mem-hero{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
+  .mem-main{padding:18px 18px 16px}
+  .mem-num{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+  .mem-num b{font-family:var(--serif);font-size:38px;font-weight:600;line-height:1.05;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .mem-num span{font-size:12.5px;color:var(--faint)}
+  .mem-sub{font-size:11.5px;color:var(--faint);margin:6px 0 14px}
+  .meter{position:relative;height:8px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;display:flex}
+  .meter > i{height:100%;display:block;transition:width .5s ease}
+  .meter .m1{background:linear-gradient(90deg,#8C9EA8,#a9bac2)}
+  .meter .m2{background:rgba(196,163,110,.75)}
+  .meter .m3{background:rgba(224,112,93,.8)}
+  .meter-k{display:flex;gap:16px;flex-wrap:wrap;margin-top:11px;font-size:11.5px;color:var(--faint)}
+  .meter-k span{display:inline-flex;align-items:center;gap:6px}
+  .meter-k i{width:8px;height:8px;border-radius:2px;flex:none}
+  .k-app{background:#9db0b8}.k-wired{background:#c4a36e}.k-comp{background:#e0705d}.k-cache{background:rgba(255,255,255,.14)}
+
+  .mem-side{padding:16px 17px}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:12.5px}
+  .kv:last-child{border-bottom:0}
+  .kv span{color:var(--faint)}
+  .kv b{font-weight:600;font-variant-numeric:tabular-nums}
+  .kv b.warn{color:var(--warn)}
+  .mem-note{font-size:11.5px;line-height:1.85;color:var(--faint);margin:12px 0 0;padding-top:11px;border-top:1px dashed var(--line2)}
+
+  /* 列表通用 */
+  .listbox{margin-top:12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);overflow:hidden;box-shadow:var(--shadow-1)}
+  .li{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:13px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line2)}
+  .li:last-child{border-bottom:0}
+  .li:hover{background:rgba(255,255,255,.022)}
+  .li .chk{width:16px;height:16px;accent-color:#a9bac2;cursor:pointer;margin:0}
+  .li .chk:disabled{cursor:not-allowed;opacity:.35}
+  .li .nm{min-width:0}
+  .li .nm b{display:block;font-size:13.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .li .nm .meta{font-size:11.5px;color:var(--faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .li .nm .meta2{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
+  .cnt{font-size:10.5px;font-weight:500;color:var(--faint);background:rgba(255,255,255,.06);border-radius:2px;padding:1px 5px;margin-left:7px;vertical-align:1px}
+  .tagline.sys{color:var(--faint);background:rgba(255,255,255,.05)}
+  .li .sz{font-family:var(--serif);font-size:17px;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+  .li .sz small{font-family:var(--sans);font-size:10.5px;color:var(--faint);margin-left:2px}
+  .li .act{display:flex;gap:6px;align-items:center}
+  .li .tagline{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:999px;margin-left:7px;vertical-align:1px;white-space:nowrap}
+  .risk-safe{color:#9fd7b8;background:rgba(79,181,131,.12)}
+  .risk-careful{color:#e6cf99;background:rgba(202,181,73,.13)}
+  .risk-delete{color:#f0b3a9;background:rgba(222,66,23,.12)}
+
+  .rowhead{display:flex;align-items:center;gap:10px;margin:26px 0 0}
+  .rowhead h3{margin:0;font-size:13px;font-weight:600;letter-spacing:.07em}
+  .rowhead .count{font-size:11.5px;color:var(--faint)}
+  .rowhead .right{margin-left:auto;display:flex;gap:7px;align-items:center}
+
+  /* 占用分布 */
+  .dist{display:grid;gap:9px;margin-top:12px}
+  .dist-row{display:grid;grid-template-columns:92px minmax(0,1fr) 84px;gap:12px;align-items:center;font-size:12px}
+  .dist-row .dn{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dist-row .db{height:6px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden}
+  .dist-row .db i{display:block;height:100%;background:linear-gradient(90deg,#7f8f96,#a9bac2);border-radius:3px}
+  .dist-row .dv{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+  .dist-row .dv.unknown{color:var(--faint);font-size:11px}
+
+  /* 底部操作条 */
+  .dock{
+    position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);z-index:200;
+    display:flex;align-items:center;gap:16px;padding:10px 12px 10px 18px;
+    background:rgba(16,21,18,.96);border:1px solid var(--line);border-radius:var(--r-md);
+    box-shadow:0 24px 60px -28px rgba(0,0,0,.9);backdrop-filter:blur(10px);
+    opacity:0;visibility:hidden;transition:.22s;max-width:calc(100vw - 28px);
+  }
+  .dock.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  .dock .sum{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .dock .sum b{color:var(--ink);font-family:var(--serif);font-size:17px;font-variant-numeric:tabular-nums;margin:0 2px}
+
+  /* 确认弹层 */
+  .modal .sheet{width:min(620px,94vw)}
+  .cf-list{margin:6px 0 0;padding:0;list-style:none;border-top:1px solid var(--line2)}
+  .cf-list li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px;color:var(--muted)}
+  .cf-list li b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+  .cf-warn{margin:14px 0 0;font-size:11.5px;line-height:1.85;color:var(--faint)}
+  .sheet-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+
+  .scanline{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);padding:10px 2px}
+  .scanline .bar{flex:1;max-width:260px}
+
+  /* 清理进度卡 */
+  .cleanprog{margin:0 0 14px;padding:13px 15px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);box-shadow:var(--shadow-1)}
+  .cleanprog.live{border-color:rgba(140,158,168,.34)}
+  .cleanprog.done{border-color:rgba(79,181,131,.32);background:rgba(79,181,131,.05)}
+  .cp-head{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .cp-head b{font-size:13px;color:var(--ink);font-weight:600}
+  .cp-cur{color:var(--faint);font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cp-free{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink);font-family:var(--serif);font-size:14px;white-space:nowrap}
+  .cp-head .btn.ghost{margin-left:4px}
+  .cp-bar{margin-top:9px;height:6px;border-radius:3px}
+  .cp-bar > i{background:linear-gradient(90deg,#8C9EA8,#a9bac2)}
+  .cp-items{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .cp-item{font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.04);border-radius:2px;padding:3px 8px;white-space:nowrap}
+  .cp-item em{font-style:normal;color:var(--faint);margin-left:3px;font-variant-numeric:tabular-nums}
+  .cp-item.bad{color:#f0b3a9;background:rgba(222,66,23,.1)}
+
+  .hist{font-size:12.5px;color:var(--muted)}
+  .hist .hi{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line2);align-items:baseline}
+  .hist .hi:last-child{border-bottom:0}
+  .hist .hi time{font-size:11px;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .hist .hi b{color:var(--ink);font-weight:500}
+  .hist .hi .free{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  @media(max-width:820px){
+    .mem-hero{grid-template-columns:1fr}
+    .li{grid-template-columns:22px minmax(0,1fr) auto;gap:9px;padding:12px 13px}
+    .li .act{grid-column:1/-1;justify-content:flex-end;margin-top:-4px}
+    .li .sz{font-size:15px}
+    .dist-row{grid-template-columns:74px minmax(0,1fr) 72px}
+  }
+  @media(max-width:560px){
+    .lede .figs{gap:18px}
+    .fig b{font-size:24px}
+    .dock{left:12px;right:12px;bottom:12px;transform:translateY(16px);max-width:none;padding:10px 12px}
+    .dock.on{transform:none}
+    .dock .sum{font-size:12px}
+    .mem-num b{font-size:32px}
+  }
+</style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+</head>
+<body data-room="cleanup">
+<div class="grain"></div>
+<div class="wrap">
+  <header class="top">
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <div class="titlebar">
+      <h1><i></i>清理</h1>
+      <span class="sub">先看清，再动手。</span>
+    </div>
+    <div class="top-act">
+      <button class="btn sm" id="btnRefresh" type="button">刷新</button>
+      <button class="btn sm" id="btnRescan" type="button">重新扫描</button>
+    </div>
+  </header>
+
+  <section class="lede">
+    <p>内存里谁在占、硬盘里哪块厚，这一页都说实数。缓存类直接删，废纸篓和大文件移进废纸篓 —— 都能找回。</p>
+    <div class="figs">
+      <div class="fig"><b id="fMem">—</b><span>内存已用</span></div>
+      <div class="fig"><b id="fFree">—</b><span>磁盘可用</span></div>
+      <div class="fig wide"><b id="fClean">—</b><span>可清理</span></div>
+      <div class="fig"><b id="fSwap">—</b><span>交换区已用</span></div>
+    </div>
+  </section>
+
+  <nav class="jump" aria-label="页面分区">
+    <a href="#mem">内存</a>
+    <a href="#disk">存储</a>
+    <a href="#hist">清理记录</a>
+  </nav>
+
+  <!-- ── 内存 ── -->
+  <section class="sec" id="mem">
+    <div class="sec-h"><span class="dot"></span><h2>内存</h2><span class="count" id="memCount"></span><span class="right"><span class="pill" id="memPill"><i></i><em>读取中</em></span></span></div>
+    <div id="memBody">
+      <div class="loading"><span class="spinner"></span>正在读内存…</div>
+    </div>
+  </section>
+
+  <!-- ── 存储 ── -->
+  <section class="sec" id="disk">
+    <div class="sec-h"><span class="dot"></span><h2>存储</h2><span class="count" id="diskCount"></span><span class="right"><button class="btn sm ghost" id="btnAll" type="button">全选可清理项</button></span></div>
+    <div id="cleanProg"></div>
+    <div id="diskBody">
+      <div class="loading"><span class="spinner"></span>正在量体积…</div>
+    </div>
+  </section>
+
+  <!-- ── 记录 ── -->
+  <section class="sec" id="hist">
+    <div class="sec-h"><span class="dot"></span><h2>清理记录</h2><span class="count">最近 20 次</span><span class="right"><button class="btn sm ghost" id="btnHistClear" type="button" hidden>清空记录</button></span></div>
+    <div class="card flat"><div class="hist" id="histBody"><span style="color:var(--faint)">还没有清理过。</span></div></div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-left"><b>清理只动白名单里的路</b><span>缓存类会重建；废纸篓与大文件进废纸篓，可拖回来。</span></div>
+    <div class="foot-right"><span id="updated">—</span></div>
+  </footer>
+</div>
+
+<div class="dock" id="dock" role="region" aria-label="清理操作">
+  <span class="sum">已选 <b id="selN">0</b> 项 · 约 <b id="selSize">0 B</b></span>
+  <button class="btn ghost sm" id="btnClearSel" type="button">清空</button>
+  <button class="btn primary sm" id="btnClean" type="button" disabled>清理选中</button>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3 id="mTitle">确认</h3>
+      <button class="btn ghost sm x" id="mClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="mBody"></div>
+    <div class="sheet-foot" id="sheetFoot">
+      <button class="btn sm" id="mCancel" type="button">取消</button>
+      <button class="btn primary sm" id="mOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/toast.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(s, el){ return (el||document).querySelector(s); };
+  var $$ = function(s, el){ return Array.prototype.slice.call((el||document).querySelectorAll(s)); };
+
+  var ST = {
+    mem: null, procs: [], selfPids: [],
+    storage: null, scanning: false,
+    selTargets: new Set(), selBig: new Set(),
+    pollTimer: null, killSel: new Set(), cleanJob: null
+  };
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function bytes(n){
+    n = Number(n)||0;
+    if (!n) return '0 B';
+    var u=['B','KB','MB','GB','TB'], i=0;
+    while(n>=1024 && i<u.length-1){ n/=1024; i++; }
+    return (n>=100?n.toFixed(0):n.toFixed(1)) + ' ' + u[i];
+  }
+  function pctStr(n){ return (Math.round((Number(n)||0)*10)/10) + '%'; }
+  function when(ts){
+    if(!ts) return '—';
+    var d=new Date(ts), now=new Date();
+    var hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    if(d.toDateString()===now.toDateString()) return '今天 '+hm;
+    return (d.getMonth()+1)+'/'+d.getDate()+' '+hm;
+  }
+  function api(url, opt){
+    opt = opt||{};
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, opt.timeout || 120000);
+    return fetch(url, Object.assign({}, opt, {signal: ctrl.signal}))
+      .then(function(r){ return r.json().then(function(d){ return {status:r.status, d:d}; }); })
+      .finally(function(){ clearTimeout(timer); });
+  }
+
+  /* ── 内存 ── */
+  function loadMemory(){
+    return api('/api/cleanup/memory', {timeout:20000}).then(function(o){
+      if(!o.d || !o.d.ok) throw new Error((o.d&&o.d.message)||'内存读不到');
+      ST.mem = o.d.memory; ST.procs = o.d.processes||[]; ST.selfPids = o.d.selfPids||[];
+      renderMemory(o.d);
+      paintFigs();
+    }).catch(function(e){
+      $('#memBody').innerHTML = '<div class="empty error"><b>内存没读出来</b><span>'+esc(e.message||e)+'</span><button class="btn sm act" type="button" data-retry="mem">重试</button></div>';
+    });
+  }
+
+  function groupProcs(list){
+    // 按「中文名 + 用户」聚合：Chrome 的 Aperitif/Renderer 是同一件事的几种进程，
+    // 按英文名分会变成两行「Chrome 浏览器 ×6」，用户会以为是两个应用。
+    var map = new Map();
+    list.forEach(function(p){
+      var key = (p.zh||p.name) + '|' + p.user;
+      var g = map.get(key);
+      if(!g){ g = {name:p.name, zh:p.zh||p.name, roles:new Set(), names:new Set(), gloss:'', path:p.path||'', user:p.user, rss:0, cpu:0, pids:[], system:p.system, protected:p.protected, count:0}; map.set(key,g); }
+      g.rss += p.rss; g.cpu += p.cpu; g.pids.push(p.pid); g.count++;
+      g.roles.add(p.role||'');
+      g.names.add(p.name);
+      if(!g.gloss && p.gloss) g.gloss = p.gloss;
+      if(!p.protected) g.protected = false; else g.protected = g.protected && true;
+    });
+    var arr = Array.from(map.values());
+    arr.sort(function(a,b){ return b.rss-a.rss; });
+    return arr;
+  }
+
+  // 没有专门词条时，按「进程角色」补一句人话，免得只剩一行英文名猜用途
+  var ROLE_TIP = {
+    '主程序': '这个应用的主体，结束等于把它退掉',
+    '网页渲染进程': '在画应用里的网页界面，最吃内存的通常是它，结束会掉标签页',
+    '图形渲染进程': '负责图形加速，结束时画面会闪一下再回来',
+    '插件进程': '应用里加载的插件，结束只影响插件功能',
+    '后台工具进程': '应用的后台小工具，结束一般无感',
+    '辅助进程': '应用的辅助子进程，结束会自动重启',
+    '系统组件': '系统自带组件，不建议结束',
+    '系统服务': '系统服务，客厅既不该、也多半没有权限结束',
+    '命令行工具': '命令行程序，确认自己认识再结束',
+    '多个子进程': '这个应用有几类子进程同时在跑'
+  };
+
+  function renderMemory(d){
+    var m = d.memory;
+    var groups = groupProcs(ST.procs);
+    var maxRss = groups.length ? groups[0].rss : 1;
+    var cache = Math.max(0, m.total - m.used);
+    var w1 = Math.min(100, m.parts.app / m.total * 100);
+    var w2 = Math.min(100, m.parts.wired / m.total * 100);
+    var w3 = Math.min(100, m.parts.compressed / m.total * 100);
+
+    var h = '';
+    h += '<div class="mem-hero">';
+    h += '<div class="card mem-main">';
+    h += '<div class="mem-num"><b>'+bytes(m.used)+'</b><span>/ '+bytes(m.total)+' 已用 · '+pctStr(m.percent)+'</span></div>';
+    h += '<div class="mem-sub">'+esc(m.note||'')+'</div>';
+    h += '<div class="meter" role="img" aria-label="内存占用 '+pctStr(m.percent)+'">';
+    h += '<i class="m1" style="width:'+w1+'%"></i><i class="m2" style="width:'+w2+'%"></i><i class="m3" style="width:'+w3+'%"></i>';
+    h += '</div>';
+    h += '<div class="meter-k">'
+      + '<span><i class="k-app"></i>应用 '+bytes(m.parts.app)+'</span>'
+      + '<span><i class="k-wired"></i>系统占用 '+bytes(m.parts.wired)+'</span>'
+      + '<span><i class="k-comp"></i>已压缩 '+bytes(m.parts.compressed)+'</span>'
+      + '<span><i class="k-cache"></i>可回收 '+bytes(cache)+'</span>'
+      + '</div>';
+    h += '</div>';
+
+    h += '<div class="card mem-side">';
+    h += '<div class="kv"><span>内存压力</span><b class="'+(m.level==='偏紧'||m.level==='吃紧'?'warn':'')+'">'+esc(m.level)+'</b></div>';
+    h += '<div class="kv"><span>可用</span><b>'+bytes(m.free)+'</b></div>';
+    h += '<div class="kv"><span>交换区</span><b class="'+(m.swapTight?'warn':'')+'">'+bytes(m.swap.used)+'<span style="color:var(--faint);font-weight:400"> / '+bytes(m.swap.total)+'</span></b></div>';
+    h += '<div class="kv"><span>进程数</span><b>'+(d.processTotal||0)+'</b></div>';
+    if(m.swapTight){
+      h += '<p class="mem-note" style="color:var(--warn)">交换区已经在用了（'+pctStr(m.swap.used/m.swap.total*100)+'），说明物理内存不够分。关掉几个不用的应用比任何「清理内存」都有效。</p>';
+    }else{
+      h += '<p class="mem-note">macOS 会把空闲内存拿去缓存文件，看到「已用」偏高是正常的；真正要担心的是交换区在用。</p>';
+    }
+    h += '</div></div>';
+
+    // 进程表
+    h += '<div class="rowhead"><h3>内存里在跑什么</h3><span class="count">按占用排序 · '+groups.length+' 组</span>'
+      + '<span class="right"><button class="btn sm danger" type="button" id="btnKillSel" disabled>结束选中</button></span></div>';
+    h += '<div class="listbox" id="procList">';
+    groups.forEach(function(g, i){
+      var pids = g.pids.slice(0,6).join(', ') + (g.pids.length>6?' …':'');
+      // 每 10 秒会重绘一次；已经勾上的不能因为重绘就丢
+      var checked = g.pids.some(function(p){ return ST.killSel.has(p); });
+      var roles = Array.from(g.roles).filter(Boolean);
+      var roleTxt = roles.length > 1 ? '多个子进程' : (roles[0] || '');
+      var names = Array.from(g.names);
+      var enTxt = names[0] + (names.length > 1 ? ' 等' : '');
+      var sub = g.gloss || (roles.length>1 ? '包含：'+roles.join('、') : (ROLE_TIP[roleTxt]||''));
+      h += '<div class="li" data-key="'+esc(g.zh+'|'+g.user)+'">'
+        + '<input class="chk" type="checkbox" data-pids="'+g.pids.join(',')+'" '+(g.protected?'disabled title="受保护，不能结束"':(checked?'checked':''))+' aria-label="选择 '+esc(g.zh)+'">'
+        + '<div class="nm"><b>'+esc(g.zh)
+        +   (g.count>1?'<span class="cnt">×'+g.count+'</span>':'')
+        +   (g.system?'<span class="tagline sys">系统</span>':'')
+        + '</b>'
+        + '<div class="meta">'+esc(enTxt)+(roleTxt?(' · '+esc(roleTxt)):'')+' · PID '+pids+'</div>'
+        + (sub ? '<div class="meta2">'+esc(sub)+'</div>' : '')
+        + '</div>'
+        + '<div class="sz">'+bytes(g.rss)+'</div>'
+        + '<div class="act"><button class="btn sm'+(g.protected?'':' danger')+'" type="button" data-kill="'+g.pids.join(',')+'" data-name="'+esc(g.name)+'" data-count="'+g.count+'" '+(g.protected?'disabled title="受保护，不能结束"':'')+'>'+(g.count>1?'结束 '+g.count+' 个':'结束')+'</button></div>'
+        + '</div>';
+    });
+    h += '</div>';
+    h += '<p class="mem-note" style="margin-top:9px">结束 = 发送 SIGTERM，应用会自己收尾。标了「系统」的进程，客厅既不该、也多半没有权限结束。</p>';
+
+    $('#memBody').innerHTML = h;
+    $('#memCount').textContent = '共 '+(d.processTotal||0)+' 个进程，占用 '+bytes(d.processRss||0);
+    var pill = $('#memPill');
+    pill.className = 'pill ' + (m.level==='吃紧'?'warn':(m.level==='偏紧'?'warn':'ok'));
+    pill.querySelector('em').textContent = m.level+' · '+pctStr(m.percent);
+    bindProcEvents();
+    var ks = $('#btnKillSel');
+    if(ks && ST.killSel.size){ ks.disabled = false; ks.textContent = '结束选中 ('+ST.killSel.size+')'; }
+  }
+
+  function bindProcEvents(){
+    $$('#procList .chk').forEach(function(c){
+      c.onchange = function(){
+        var pids = c.dataset.pids.split(',').map(Number);
+        pids.forEach(function(p){ if(c.checked) ST.killSel.add(p); else ST.killSel.delete(p); });
+        var btn = $('#btnKillSel');
+        if(btn){ btn.disabled = ST.killSel.size===0; btn.textContent = ST.killSel.size ? ('结束选中 ('+ST.killSel.size+')') : '结束选中'; }
+      };
+    });
+    $$('#procList [data-kill]').forEach(function(b){
+      b.onclick = function(){
+        var pids = b.dataset.kill.split(',').map(Number).filter(Boolean);
+        killFlow(pids, b.dataset.name, Number(b.dataset.count)||1);
+      };
+    });
+    var killSel = $('#btnKillSel');
+    if(killSel) killSel.onclick = function(){
+      var pids = Array.from(ST.killSel);
+      if(!pids.length) return;
+      killFlow(pids, '选中的 '+pids.length+' 个进程', pids.length);
+    };
+  }
+
+  /* ── 存储 ── */
+  function loadStorage(){
+    return api('/api/cleanup/storage', {timeout:20000}).then(function(o){
+      var d = o.d||{};
+      ST.storage = d.data || ST.storage;
+      ST.scanning = !!d.scanning;
+      renderStorage(d);
+      paintFigs();
+      schedulePoll(d);
+    }).catch(function(e){
+      $('#diskBody').innerHTML = '<div class="empty error"><b>存储没读出来</b><span>'+esc(e.message||e)+'</span><button class="btn sm act" type="button" data-retry="disk">重试</button></div>';
+    });
+  }
+
+  function schedulePoll(d){
+    if(ST.pollTimer){ clearTimeout(ST.pollTimer); ST.pollTimer=null; }
+    if(d.scanning){
+      ST.pollTimer = setTimeout(loadStorage, 1200);
+    }
+  }
+
+  function renderStorage(d){
+    // 扫描中后端可能给空：这时继续用上一份数据，别把整页内容换成一句「正在扫描」
+    var data = d.data || ST.storage;
+    var disk = d.disk || (data&&data.disk) || {};
+    var h = '';
+
+    // 扫描进度
+    if(d.scanning){
+      var pr = d.progress || {};
+      var p = pr.total ? Math.min(100, Math.round(pr.done/pr.total*100)) : 0;
+      h += '<div class="scanline"><span class="spinner"></span><span>正在量体积'+(pr.current?('：'+esc(pr.current)):'')+'（'+p+'%）</span><span class="bar"><i style="width:'+p+'%"></i></span></div>';
+    }
+    if(d.error){
+      h += '<div class="empty error" style="margin-bottom:12px"><b>这次扫描出错了</b><span>'+esc(d.error)+'</span></div>';
+    }
+
+    // 磁盘条
+    if(disk && disk.ok !== false && disk.total){
+      var usedPct = Math.min(100, Number(disk.percent)||0);
+      h += '<div class="card" style="padding:18px">';
+      h += '<div class="mem-num"><b>'+bytes(disk.free)+'</b><span>可用 / '+bytes(disk.total)+' · 已用 '+pctStr(usedPct)+'</span></div>';
+      h += '<div class="meter" style="margin-top:12px"><i class="m1" style="width:'+usedPct+'%"></i></div>';
+      h += '<div class="meter-k"><span><i class="k-app"></i>已用 '+bytes(disk.used)+'</span><span><i class="k-cache"></i>可用 '+bytes(disk.free)+'</span>'
+         + '<span style="margin-left:auto;color:var(--faint)">'+ (data && data.ts ? ('量于 '+when(data.ts)) : '') +'</span></div>';
+      h += '</div>';
+    }else if(disk && disk.message){
+      h += '<div class="empty unavailable"><b>磁盘容量没读出来</b><span class="why">'+esc(disk.message)+'</span></div>';
+    }
+
+    if(!data){
+      h += '<div class="loading" style="padding:18px 4px"><span class="spinner"></span>'+(d.scanning?'第一次扫描要几十秒，先看内存那半页':'还没扫描')+'</div>';
+      $('#diskBody').innerHTML = h;
+      paintDock();
+      return;
+    }
+
+    // 可清理项
+    var items = data.items || [];
+    h += '<div class="rowhead"><h3>可以清的</h3><span class="count">'+items.length+' 项 · 合计 '+bytes(data.cleanable)+'</span></div>';
+    h += '<div class="listbox">';
+    items.forEach(function(it){
+      var checked = ST.selTargets.has(it.id) ? 'checked' : '';
+      var risk = it.risk==='delete' ? 'delete' : (it.risk==='careful' ? 'careful' : 'safe');
+      var riskLabel = it.risk==='delete' ? '不可恢复' : (it.risk==='careful' ? '要重建' : '可重建');
+      var sizeTxt = it.size==null ? '<span style="font-size:12px;color:var(--faint)">没量到</span>' : bytes(it.size);
+      h += '<div class="li">'
+        + '<input class="chk" type="checkbox" data-target="'+it.id+'" '+checked+' aria-label="选择 '+esc(it.name)+'">'
+        + '<div class="nm"><b>'+esc(it.name)+'<span class="tagline risk-'+risk+'">'+riskLabel+'</span></b><div class="meta">'+esc(it.desc)+' · '+esc(it.path)+(it.note?(' · '+esc(it.note)):'')+'</div></div>'
+        + '<div class="sz">'+sizeTxt+'</div>'
+        + '<div class="act"></div></div>';
+    });
+    h += '</div>';
+
+    // 占用分布
+    var dist = (data.dist||[]).filter(function(x){ return x.size != null; });
+    if(dist.length){
+      var max = dist.reduce(function(m,x){ return Math.max(m, x.size||0); }, 1);
+      h += '<div class="rowhead"><h3>存储都堆在哪</h3><span class="count">只看常用的几处，不是全盘</span></div>';
+      h += '<div class="dist">';
+      dist.forEach(function(x){
+        var w = x.size==null ? 0 : Math.max(1, x.size/max*100);
+        h += '<div class="dist-row"><span class="dn" title="'+esc(x.path)+'">'+esc(x.name)+'</span>'
+          + '<span class="db"><i style="width:'+w+'%"></i></span>'
+          + '<span class="dv'+(x.size==null?' unknown':'')+'">'+(x.size==null?'没量到':bytes(x.size))+'</span></div>';
+      });
+      h += '</div>';
+    }
+
+    // 大文件
+    var big = data.big || [];
+    h += '<div class="rowhead"><h3>大文件</h3><span class="count">'+(data.bigDirs||[]).join(' / ')+' 里超过 '+(data.bigMinMB||300)+' MB 的 · '+big.length+' 个</span></div>';
+    if(!big.length){
+      h += '<div class="empty" style="padding:26px 16px">没有超过 '+(data.bigMinMB||300)+' MB 的文件。这块很干净。</div>';
+    }else{
+      h += '<div class="listbox">';
+      big.forEach(function(f){
+        var checked = ST.selBig.has(f.id) ? 'checked' : '';
+        h += '<div class="li">'
+          + '<input class="chk" type="checkbox" data-big="'+f.id+'" '+checked+' aria-label="选择 '+esc(f.name)+'">'
+          + '<div class="nm"><b>'+esc(f.name)+'</b><div class="meta">'+esc(String(f.path).replace(/^\/Users\/[^/]+/, '~'))+' · '+when(f.mtime)+'</div></div>'
+          + '<div class="sz">'+bytes(f.size)+'</div>'
+          + '<div class="act"><button class="btn sm" type="button" data-trash="'+f.id+'" data-name="'+esc(f.name)+'">移到废纸篓</button></div>'
+          + '</div>';
+      });
+      h += '</div>';
+      h += '<p class="mem-note" style="margin-top:9px">这里只移进废纸篓，不直接删；确认不要了再去废纸篓清空。</p>';
+    }
+
+    $('#diskBody').innerHTML = h;
+    $('#diskCount').textContent = '可清理 '+bytes(data.cleanable) + (d.scanning?' · 扫描中':'');
+    bindStorageEvents();
+    paintDock();
+  }
+
+  function bindStorageEvents(){
+    $$('#diskBody .chk[data-target]').forEach(function(c){
+      c.onchange = function(){
+        if(c.checked) ST.selTargets.add(c.dataset.target); else ST.selTargets.delete(c.dataset.target);
+        paintDock();
+      };
+    });
+    $$('#diskBody .chk[data-big]').forEach(function(c){
+      c.onchange = function(){
+        if(c.checked) ST.selBig.add(c.dataset.big); else ST.selBig.delete(c.dataset.big);
+        paintDock();
+      };
+    });
+    $$('#diskBody [data-trash]').forEach(function(b){
+      b.onclick = function(){
+        var id = b.dataset.trash;
+        var f = ((ST.storage&&ST.storage.big)||[]).filter(function(x){return x.id===id;})[0];
+        confirmSheet({
+          title: '把「'+b.dataset.name+'」移到废纸篓？',
+          html: '<div class="cf-list"><li><span>大小</span><b>'+(f?bytes(f.size):'—')+'</b></li><li><span>位置</span><b style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f?String(f.path).replace(/^\/Users\/[^/]+/,'~'):'')+'</b></li></div>'
+            + '<p class="cf-warn">只移进废纸篓，原文件还能拖回来。确认不需要了再去废纸篓清空。</p>',
+          okText: '移到废纸篓'
+        }).then(function(yes){ if(yes) doClean([], [id]); });
+      };
+    });
+  }
+
+  /* ── 选择与清理 ── */
+  function totalOf(set, list){ var s=0; set.forEach(function(id){ (list||[]).forEach(function(x){ if(x.id===id) s += (x.size||0); }); }); return s; }
+
+  function paintDock(){
+    var data = ST.storage;
+    var n = ST.selTargets.size + ST.selBig.size;
+    var size = totalOf(ST.selTargets, (data&&data.items)||[]) + totalOf(ST.selBig, (data&&data.big)||[]);
+    $('#selN').textContent = n;
+    $('#selSize').textContent = bytes(size);
+    $('#btnClean').disabled = n===0;
+    $('#dock').classList.toggle('on', n>0);
+  }
+
+  function doClean(ids, bigIds){
+    var data = ST.storage || {};
+    var rows = [];
+    ids.forEach(function(id){
+      var it = (data.items||[]).filter(function(x){return x.id===id;})[0];
+      if(it) rows.push({name:it.name, size:it.size, mode:it.mode});
+    });
+    bigIds.forEach(function(id){
+      var f = (data.big||[]).filter(function(x){return x.id===id;})[0];
+      if(f) rows.push({name:f.name, size:f.size, mode:'trash'});
+    });
+    var size = rows.reduce(function(s,r){ return s+(r.size||0); },0);
+
+    var body = '<div class="cf-list">' + rows.map(function(r){
+      return '<li><span>'+esc(r.name)+'</span><b>'+bytes(r.size)+'</b></li>';
+    }).join('') + '</div>';
+    body += '<p class="cf-warn">缓存类会直接删掉（下次用会重建）；标了「不可恢复」和「移到废纸篓」的，进废纸篓，能找回。清理期间不要关闭客厅。</p>';
+
+    confirmSheet({
+      title: '清理 '+rows.length+' 项，约 '+bytes(size),
+      html: body,
+      okText: '开始清理'
+    }).then(function(yes){
+      if(!yes) return;
+      startClean(ids, bigIds, rows);
+    });
+  }
+
+  /** 发起清理：接口立刻返回 job，页面靠轮询拿进度（一项一项地看得见） */
+  function startClean(ids, bigIds, rows){
+    var btn = $('#btnClean');
+    btn.disabled = true; btn.textContent = '清理中…';
+    ST.selTargets.clear(); ST.selBig.clear();
+    $$('#diskBody .chk').forEach(function(c){ c.checked = false; });
+    paintDock();
+
+    ST.cleanJob = { running: true, total: (ids.length+bigIds.length), done: 0, current: '准备中', freed: 0, results: [], started: Date.now() };
+    renderCleanProg();
+
+    api('/api/cleanup/clean', {
+      method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({ids:ids, bigIds:bigIds}), timeout: 30000
+    }).then(function(o){
+      var d = o.d||{};
+      if(!d.ok){
+        ST.cleanJob = null; renderCleanProg();
+        toast(d.message || '清理没启动', 'err');
+        btn.textContent = '清理选中';
+        return;
+      }
+      pollClean();
+    }).catch(function(e){
+      ST.cleanJob = null; renderCleanProg();
+      toast('清理请求失败：'+e.message, 'err');
+      btn.textContent = '清理选中';
+    });
+  }
+
+  function pollClean(){
+    if(!ST.cleanJob) return;
+    api('/api/cleanup/clean-status', {timeout: 15000}).then(function(o){
+      var j = (o.d && o.d.job) || null;
+      if(!j) return;
+      ST.cleanJob = j;
+      renderCleanProg();
+      if(j.running){
+        setTimeout(pollClean, 600);
+      }else{
+        var btn = $('#btnClean');
+        btn.textContent = '清理选中';
+        btn.disabled = true;
+        if(j.error){
+          toast('清理出错：'+j.error, 'err');
+        }else{
+          var failed = (j.results||[]).filter(function(r){ return !r.ok; });
+          if(j.freed > 0) toast('清理完成，释放 '+bytes(j.freed)+(failed.length?(' · '+failed.length+' 项没清掉'):''), failed.length?'info':'good');
+          else if(j.ok) toast('清完了，但没算出释放量（目录可能本来就空）', 'info');
+          else toast('一项都没清掉', 'err');
+        }
+        loadStorage(); loadHistory();
+      }
+    }).catch(function(){
+      setTimeout(pollClean, 1500);
+    });
+  }
+
+  /** 进度卡：清理中显示条 + 当前项 + 逐项结果；完成后留在原地当报告 */
+  function renderCleanProg(){
+    var box = $('#cleanProg');
+    if(!box) return;
+    var j = ST.cleanJob;
+    if(!j){ box.innerHTML = ''; return; }
+
+    var p = j.total ? Math.min(100, Math.round(j.done / j.total * 100)) : 0;
+    var items = (j.results||[]).map(function(r){
+      return '<span class="cp-item'+(r.ok?'':' bad')+'">'+(r.ok?'✓':'!')+' '+esc(r.name)+' <em>'+bytes(r.freed)+'</em></span>';
+    }).join('');
+
+    var h = '<div class="cleanprog'+(j.running?' live':' done')+'">';
+    h += '<div class="cp-head">';
+    h += j.running
+      ? '<span class="spinner"></span><b>正在清理 '+j.done+' / '+j.total+'</b><span class="cp-cur">'+(j.current?esc(j.current):'')+'</span>'
+      : '<b>'+(j.error?'清理出错':(j.ok?'清理完成':'没有清掉任何一项'))+'</b><span class="cp-cur">'+(j.error?esc(j.error):('共 '+(j.results||[]).length+' 项'))+'</span>';
+    h += '<span class="cp-free">已释放 '+bytes(j.freed||0)+'</span>';
+    if(!j.running) h += '<button class="btn ghost sm" type="button" id="cpClose" aria-label="关闭">×</button>';
+    h += '</div>';
+    h += '<div class="bar cp-bar"><i style="width:'+p+'%"></i></div>';
+    if(items) h += '<div class="cp-items">'+items+'</div>';
+    h += '</div>';
+    box.innerHTML = h;
+    var cl = $('#cpClose');
+    if(cl) cl.onclick = function(){ ST.cleanJob = null; renderCleanProg(); };
+  }
+
+  /* ── 历史 ── */
+  function loadHistory(){
+    return api('/api/cleanup/history').then(function(o){
+      var list = (o.d&&o.d.history)||[];
+      var clr = $('#btnHistClear');
+      if(clr) clr.hidden = !list.length;
+      if(!list.length){ $('#histBody').innerHTML = '<span style="color:var(--faint)">还没有清理过。</span>'; return; }
+      $('#histBody').innerHTML = list.map(function(x){
+        var names = (x.items||[]).map(function(i){return i.name;}).slice(0,4).join('、');
+        var more = (x.items||[]).length>4 ? ' 等 '+(x.items||[]).length+' 项' : '';
+        return '<div class="hi"><time>'+when(x.ts)+'</time><span>'+esc(names)+more+'</span><span class="free">释放 '+bytes(x.freed)+'</span></div>';
+      }).join('');
+    }).catch(function(){});
+  }
+
+  /* ── 概览数字 ── */
+  function paintFigs(){
+    var m = ST.mem;
+    if(m){
+      $('#fMem').textContent = pctStr(m.percent);
+      $('#fSwap').textContent = bytes(m.swap.used);
+    }
+    var d = ST.storage;
+    if(d && d.disk){
+      $('#fFree').textContent = bytes(d.disk.free);
+      $('#fClean').textContent = bytes(d.cleanable||0);
+      $('#diskCount').textContent = '可清理 '+bytes(d.cleanable||0);
+    }
+  }
+
+  /* ── 确认弹层 ── */
+  var modalP = null;
+  function confirmSheet(opt){
+    return new Promise(function(resolve){
+      modalP = resolve;
+      $('#mTitle').textContent = opt.title || '确认';
+      $('#mBody').innerHTML = opt.html || '';
+      var btns = opt.buttons || [
+        { text: '取消', value: false },
+        { text: opt.okText || '确定', value: true, primary: true, danger: opt.danger }
+      ];
+      var foot = $('#sheetFoot');
+      foot.innerHTML = '';
+      btns.forEach(function(b){
+        var el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'btn sm' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : '');
+        el.textContent = b.text;
+        el.onclick = function(){ closeModal(b.value); };
+        foot.appendChild(el);
+      });
+      $('#modal').classList.add('on');
+      var f = foot.querySelector('.btn.primary') || foot.querySelector('.btn');
+      if (f) f.focus();
+    });
+  }
+  function closeModal(v){
+    $('#modal').classList.remove('on');
+    if(modalP){ var r = modalP; modalP = null; r(v); }
+  }
+  // 先温和结束；退出不了再让用户选强制结束（强制会丢未保存的东西，必须自己点）
+  function killFlow(pids, name, count){
+    confirmSheet({
+      title: '结束「'+name+'」？',
+      html: '<p style="margin:0;font-size:13px;color:var(--muted);line-height:1.9">将向'+(count>1?('这 '+count+' 个进程'):'这个进程')+'发送 SIGTERM，让它自己收尾。'+(count>1?'':'未保存的编辑会丢失。')+'</p>'
+        + '<p class="cf-warn">如果它没退出来，说明它在拒绝退出；那时可以再选「强制结束」，但未保存的数据会直接丢。</p>',
+      buttons: [
+        { text: '取消', value: false },
+        { text: '结束', value: 'term', primary: true },
+        { text: '强制结束', value: 'kill', danger: true }
+      ]
+    }).then(function(choice){
+      if(!choice) return;
+      var force = choice === 'kill';
+      api('/api/cleanup/kill', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({pids:pids, force:force})})
+        .then(function(o){
+          var d = o.d||{};
+          var msg = (d.failed && d.failed[0] && d.failed[0].message) || d.message;
+          if(!d.ok){ toast(msg || '没结束掉', 'err'); return; }
+          toast((force?'已强制结束，':'已发送结束信号，')+'释放约 '+bytes((d.done||[]).reduce(function(s,x){return s+(x.freed||0);},0)), 'good');
+          ST.killSel.clear();
+          setTimeout(loadMemory, 1200);
+        }).catch(function(e){ toast('结束失败：'+e.message, 'err'); });
+    });
+  }
+  $('#modal').addEventListener('click', function(e){ if(e.target === $('#modal')) closeModal(false); });
+  $('#mClose').onclick = function(){ closeModal(false); };
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && $('#modal').classList.contains('on')) closeModal(false); });
+
+  /* ── 事件 ── */
+  document.addEventListener('click', function(e){
+    var r = e.target.closest && e.target.closest('[data-retry]');
+    if(!r) return;
+    if(r.dataset.retry==='mem') loadMemory(); else loadStorage();
+  });
+
+  $('#btnClean').onclick = function(){ doClean(Array.from(ST.selTargets), Array.from(ST.selBig)); };
+  $('#btnHistClear').onclick = function(){
+    confirmSheet({
+      title: '清空清理记录？',
+      html: '<p style="margin:0;font-size:13px;color:var(--muted);line-height:1.9">只清掉这页的记录，已经释放的空间不会回来，也不会影响磁盘上的任何文件。</p>',
+      okText: '清空'
+    }).then(function(yes){
+      if(!yes) return;
+      api('/api/cleanup/history/clear', {method:'POST'}).then(function(){ toast('记录已清空', 'good'); return loadHistory(); });
+    });
+  };
+  $('#btnClearSel').onclick = function(){
+    ST.selTargets.clear(); ST.selBig.clear();
+    $$('#diskBody .chk').forEach(function(c){ c.checked = false; });
+    paintDock();
+  };
+  $('#btnAll').onclick = function(){
+    var data = ST.storage;
+    if(!data) { toast('还没扫描完', 'info'); return; }
+    (data.items||[]).forEach(function(it){ if(it.size != null) ST.selTargets.add(it.id); });
+    $$('#diskBody .chk[data-target]').forEach(function(c){ c.checked = true; });
+    paintDock();
+  };
+  $('#btnRefresh').onclick = function(){ refreshAll(); };
+  $('#btnRescan').onclick = function(){
+    toast('重新扫描中…', 'info');
+    api('/api/cleanup/scan', {method:'POST'}).then(function(){ ST.storage=null; return loadStorage(); });
+  };
+
+  function refreshAll(){
+    return Promise.all([loadMemory(), loadStorage(), loadHistory()]).then(function(){
+      $('#updated').textContent = '更新于 ' + when(Date.now());
+    });
+  }
+
+  refreshAll();
+  // 刷新页面时如果还有清理在跑，接上它的进度，别让用户以为中断了
+  api('/api/cleanup/clean-status', {timeout: 8000}).then(function(o){
+    var j = o.d && o.d.job;
+    if(!j) return;
+    ST.cleanJob = j;
+    renderCleanProg();
+    if(j.running) pollClean();
+  }).catch(function(){});
+  setInterval(function(){ if(!document.hidden && !ST.scanning) loadMemory(); }, 10000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) refreshAll(); });
+})();
+</script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
+</body>
+</html>

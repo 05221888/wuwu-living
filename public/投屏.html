@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>投屏 · 五五客厅</title>
+<title>投屏 · 大肥猪</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%23e0a46e' text-anchor='middle'%3E投%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/room.css">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
 <style>
   .hero{
     display:flex;align-items:center;gap:22px;flex-wrap:wrap;
@@ -45,10 +46,11 @@
   .devpick select:focus{border-color:var(--edge)}
   @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(224,164,110,.06)}}
 
+  /* 「还没插手机」是常态，不是故障：用中性灰，别一打开就满屏红。 */
   .hero.offline{border-color:var(--line);background:none}
-  .hero.offline .dot{background:var(--danger)}
-  .hero.offline .phone{border-color:rgba(222,66,23,.42);background:rgba(222,66,23,.10)}
-  .hero.offline .phone svg{color:var(--danger)}
+  .hero.offline .dot{background:var(--faint)}
+  .hero.offline .phone{border-color:var(--line);background:rgba(255,255,255,.03)}
+  .hero.offline .phone svg{color:var(--muted)}
 
   .sec{margin-top:31px}
   .sec-h{display:flex;align-items:baseline;gap:9px;margin:0 0 13px;padding-bottom:9px;border-bottom:1px solid var(--line2)}
@@ -70,13 +72,13 @@
   .preset .ds{margin-top:6px;font-size:11px;line-height:1.55;color:var(--muted)}
   .preset .badge{
     position:absolute;top:11px;right:11px;font-size:11px;letter-spacing:.08em;color:var(--a);
-    border:1px solid var(--edge);border-radius:5px;padding:1px 5px;display:none;
+    border:1px solid var(--edge);border-radius:999px;padding:1px 5px;display:none;
   }
   .preset.on .badge{display:inline-block}
 
   .chips-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .chip{
-    font:inherit;font-size:11.5px;cursor:pointer;padding:7px 13px;border-radius:2px;
+    font:inherit;font-size:11.5px;cursor:pointer;padding:7px 13px;border-radius:999px;
     border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--muted);transition:.15s;
   }
   .chip:hover{border-color:var(--edge);color:var(--ink)}
@@ -92,7 +94,7 @@
   .toggle:hover{border-color:var(--edge);color:var(--ink)}
   .toggle.on{border-color:var(--a);color:var(--ink);background:var(--soft)}
   .toggle i{
-    width:26px;height:14px;border-radius:8px;background:rgba(255,255,255,.10);position:relative;display:inline-block;transition:.18s;
+    width:26px;height:14px;border-radius:3px;background:rgba(255,255,255,.10);position:relative;display:inline-block;transition:.18s;
   }
   .toggle i::after{
     content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;
@@ -153,6 +155,17 @@
   }
   .shot:hover{border-color:var(--edge)}
   .shot img{width:100%;height:100%;object-fit:cover;display:block}
+  .shot.blank{background:linear-gradient(160deg,#1a1f1b,#0e110f)}
+  .shot.blank img{visibility:hidden}
+  .shot.blank:before{
+    content:"黑屏截图";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:12px;letter-spacing:.06em;color:var(--muted);
+  }
+  .shot.blank:after{
+    content:"手机可能熄屏";position:absolute;left:0;right:0;top:calc(50% + 16px);text-align:center;
+    font-size:11px;color:var(--faint);
+  }
+  #btnShot:disabled{opacity:.45;cursor:not-allowed}
   .shot .t{
     position:absolute;left:0;right:0;bottom:0;padding:12px 7px 5px;font-size:11px;color:var(--ink);
     background:linear-gradient(180deg,transparent,rgba(0,0,0,.72));font-family:"SF Mono",Menlo,monospace;
@@ -165,7 +178,7 @@
   .acts-list{display:grid;gap:4px;border:1px solid var(--line);border-radius:2px;padding:8px;background:#08090b}
   .shot-empty-line{padding:10px;font-size:11.5px;color:var(--faint);text-align:center}
   .ar{
-    display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:6px;
+    display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:3px;
     font-size:11px;font-family:"SF Mono",Menlo,monospace;color:var(--muted);
   }
   .ar:nth-child(odd){background:rgba(255,255,255,.02)}
@@ -195,16 +208,19 @@
     color:#a8a196;white-space:pre-wrap;word-break:break-all;
   }
   .logbox pre:empty::before{content:"还没有日志。起一次投屏就会写在这里。";color:var(--faint)}
+  /* 未连接时只留「连接说明 + 历史/日志」，画质和遥控等连上再出现 */
+  body:not(.cast-ready) #secPresets,
+  body:not(.cast-ready) #secPad{display:none}
 
   /* 上次失败：默认只留一行，不把整段 stderr 摊在首屏 */
   .errbox{
     margin:0 0 14px;padding:0;border-radius:2px;
-    border:1px solid rgba(222,66,23,.28);background:rgba(222,66,23,.055);
-    font-size:11.5px;color:#f0b8b0;line-height:1.7;overflow:hidden;
+    border:1px solid rgba(217,154,43,.26);background:rgba(217,154,43,.055);
+    font-size:11.5px;color:#dbcaa8;line-height:1.7;overflow:hidden;
   }
   .errbox details summary{
     list-style:none;cursor:pointer;padding:9px 12px;display:flex;align-items:center;gap:8px;
-    color:#e6b7ae;font-size:11.5px;
+    color:#cbb994;font-size:11.5px;
   }
   .errbox details summary::-webkit-details-marker{display:none}
   .errbox details summary b{color:#ffd9d3;font-weight:600}
@@ -234,7 +250,12 @@
     margin:0 0 14px;padding:10px 13px;border:1px dashed var(--line);border-radius:2px;
     font-size:11.5px;color:var(--muted);line-height:1.85;
   }
-  .notice b{color:var(--ink);font-weight:600}
+.notice summary{list-style:none;cursor:pointer;padding:10px 14px;display:flex;align-items:center;gap:6px}
+.notice summary::-webkit-details-marker{display:none}
+.notice summary::after{content:"展开";margin-left:auto;color:var(--faint);font-size:11px}
+.notice[open] summary::after{content:"收起"}
+.notice > div{padding:0 14px 11px;color:var(--muted);line-height:1.8}
+.notice b{color:var(--ink);font-weight:600}
   .notice code{
     font-family:"SF Mono",Menlo,monospace;font-size:11px;color:var(--a);
     background:rgba(224,164,110,.09);border-radius:2px;padding:1px 5px;
@@ -251,14 +272,14 @@
   /* 截图放大 */
   .lb{position:fixed;inset:0;background:rgba(4,5,7,.92);display:none;align-items:center;justify-content:center;z-index:60;padding:24px}
   .lb.on{display:flex}
-  .lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+  .lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:3px}
   .lb .x{position:absolute;top:16px;right:20px;font-size:22px;color:var(--muted);cursor:pointer;background:none;border:none}
-  .lb .dl{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font:inherit;font-size:11.5px;padding:7px 16px;border-radius:8px;border:1px solid var(--edge);background:var(--soft);color:var(--ink);cursor:pointer;text-decoration:none}
+  .lb .dl{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font:inherit;font-size:11.5px;padding:7px 16px;border-radius:3px;border:1px solid var(--edge);background:var(--soft);color:var(--ink);cursor:pointer;text-decoration:none}
 
   .kbd-hint{margin-top:10px;font-size:11px;color:var(--faint);letter-spacing:.03em;line-height:1.8}
   .kbd-hint kbd{
     font-family:"SF Mono",Menlo,monospace;font-size:11px;border:1px solid var(--line);
-    border-radius:4px;padding:1px 5px;color:var(--muted);margin:0 1px;
+    border-radius:3px;padding:1px 5px;color:var(--muted);margin:0 1px;
   }
   .pad-note{margin-top:9px;font-size:11px;color:var(--faint);line-height:1.7}
   .dirty-hint{margin-top:9px;font-size:11px;color:var(--a);line-height:1.7}
@@ -287,8 +308,8 @@
     .hero .ops .chip{flex:1 1 0}
     .presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .preset{padding:12px 12px}
-    .preset .nm{font-size:12px}
-    .preset .ds{font-size:11px}
+    .preset .nm{font-size:12.5px}
+    .preset .ds{font-size:12px;line-height:1.65}
     .sec{margin-top:26px}
     .sec-h h2{font-size:15px}
     .sec-h .n{display:none}
@@ -297,19 +318,22 @@
     .pad .sep{display:none}
     .acts .big{flex:1 1 0;min-width:0;padding-left:9px;padding-right:9px}
     .acts .extra{flex-basis:100%}
-    .shots{grid-template-columns:repeat(2,minmax(0,1fr))}
+    /* 2 列时每张近 500px 高，两张就占满一屏；3 列作为缩略索引更合适 */
+    .shots{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .sec.is-empty-keys{display:none}
     .logbox pre{font-size:11px;max-height:220px}
     .logbox .lh{flex-wrap:wrap}
     .logbox .lh .sp{display:none}
   }
 </style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
 </head>
 <body data-room="cast">
 <div class="grain" aria-hidden="true"></div>
 
 <div class="wrap">
 <header class="top">
-  <a class="ww-home" href="/" title="返回五五客厅" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+  <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
   <div class="titlebar">
     <h1><i></i>投屏</h1>
     <span class="sub">手机画面搬到 Mac，声音留在电脑</span>
@@ -334,18 +358,19 @@
       </div>
     </div>
     <div class="ops">
-      <button class="chip" id="btnDoctor" type="button">体检</button>
-      <button class="chip" id="btnReconnect" type="button">重连 adb</button>
+      <button class="chip" id="btnDoctor" type="button">检查连接</button>
+      <button class="chip" id="btnReconnect" type="button">重新连接</button>
     </div>
   </section>
 
-  <div class="notice" id="notice" hidden>
-    <b>第一次用？</b>手机需要在「开发者选项」里打开 <code>USB 调试</code>；如果插上没反应，把数据线换一根（很多线只有电没有数据）。
-  </div>
+  <details class="notice" id="notice" hidden>
+    <summary><b>第一次用？</b>USB 调试怎么开</summary>
+    <div>手机需要在「开发者选项」里打开 <code>USB 调试</code>；如果插上没反应，把数据线换一根（很多线只有电没有数据）。</div>
+  </details>
 
   <div class="errbox" id="errBox" hidden></div>
 
-  <section class="sec">
+  <section class="sec" id="secPresets">
     <div class="sec-h"><h2>怎么投</h2><span class="n" id="presetHint">选一个，点下面开始</span></div>
     <div class="presets" id="presets"></div>
 
@@ -353,7 +378,7 @@
 
     <div class="chips-row">
       <button class="toggle" id="tgTop" type="button"><i></i>窗口置顶</button>
-      <button class="toggle" id="tgAudio" type="button"><i></i>不要手机声音</button>
+      <button class="toggle" id="tgAudio" type="button"><i></i>手机静音</button>
     </div>
 
     <div class="acts">
@@ -374,7 +399,7 @@
     </div>
   </section>
 
-  <section class="sec">
+  <section class="sec" id="secPad">
     <div class="sec-h"><h2>遥控</h2><span class="n" id="padHint">连着手机就能用，不用伸手去碰</span></div>
     <div class="pad" id="pad"></div>
     <div class="chips-row">
@@ -397,7 +422,7 @@
     <div class="shots-empty" id="shotsEmpty">还没有截图。点「截一张」或按 <kbd>S</kbd>。</div>
   </section>
 
-  <section class="sec">
+  <section class="sec" id="recentKeysSec">
     <div class="sec-h"><h2>最近按键</h2><span class="n" id="actHint">点一下就记一笔，能看出是没发出去还是 App 不理</span></div>
     <div class="acts-list" id="acts"><div class="shot-empty-line">还没有按键记录</div></div>
   </section>
@@ -406,7 +431,7 @@
     <div class="sec-h"><h2>日志</h2><span class="n" id="logHint"></span></div>
     <div class="logbox folded" id="logBox">
       <div class="lh">
-        <span>runtime/cast.log</span>
+        <span>运行日志 · 只在本机</span>
         <button id="btnOnlyKey" type="button">只看重点</button>
         <button id="btnLogRefresh" type="button">刷新</button>
         <button id="btnLogToggle" type="button">展开</button>
@@ -657,6 +682,20 @@
   });
 
   /* ── 截图 ── */
+  // 手机熄屏时截出来是纯黑 PNG，铺一张 112px 的黑卡在「截图」里很像坏了。
+  // 采样 12×12 的平均亮度；纯黑/近黑就换成「黑屏截图 · 手机可能熄屏」的说明卡。
+  function isBlankShot(img) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 12;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 12, 12);
+      const d = g.getImageData(0, 0, 12, 12).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3;
+      return sum / (d.length / 4) < 10;
+    } catch { return false; }
+  }
   let shotSig = '';
   async function loadShots() {
     try {
@@ -672,8 +711,10 @@
       for (const s of list) {
         const a = document.createElement('div');
         a.className = 'shot';
-        a.innerHTML = '<img loading="lazy" src="' + esc(s.url) + '" alt="' + esc(s.name) + '">' +
+        a.innerHTML = '<img loading="lazy" decoding="async" src="' + esc(s.url) + '&w=320" alt="' + esc(s.name) + '">' +
           '<span class="t">' + esc(s.name.replace(/^cast-/, '').replace(/\.png$/, '')) + '</span>';
+        const img = a.querySelector('img');
+        img.addEventListener('load', () => { if (isBlankShot(img)) a.classList.add('blank'); }, { once: true });
         a.addEventListener('click', () => openLb(s));
         shotsEl.appendChild(a);
       }
@@ -700,11 +741,11 @@
     const dev = s.device;
     const ready = !!dev;
 
-    const dot = running ? 'live' : ready ? 'on' : 'bad';
+    const dot = running ? 'live' : ready ? 'on' : (s.error ? 'bad' : '');
     let title;
     if (running) title = '正在投屏 · ' + (PRESET_LABEL[s.session.preset] || s.session.preset || '默认');
     else if (ready) title = (dev.model || '手机') + ' 已连接';
-    else title = '未连接手机';
+    else title = '还没有连接手机';
     $('#devTitle').innerHTML = '<span class="dot ' + dot + '"></span>' + esc(title);
 
     const kv = [];
@@ -731,7 +772,7 @@
 
     $('#connText').innerHTML = running
       ? '<span class="dot live"></span>投屏中'
-      : ready ? '<span class="dot on"></span>已连接' : '<span class="dot bad"></span>未连接';
+      : ready ? '<span class="dot on"></span>已连接' : '<span class="dot"></span>未连接';
 
     btnStart.disabled = busy || running || !ready;
     btnStop.disabled = busy || !running;
@@ -743,6 +784,9 @@
 
     // USB 掉了就把整块摘要变红，别让人以为只是"没连"，实际是线断了
     document.querySelector('.hero').classList.toggle('offline', !ready && !running);
+    // 手机没连上时，「选画质 / 开始投屏 / 遥控」全是灰的，摆在页面上只是噪音；
+    // 先收起这两段，连上（或正在投屏）再自动展开。
+    document.body.classList.toggle('cast-ready', !!(ready || running));
 
     // 多台设备时让用户挑一台，记住上次的选择
     const devs = (s.devices || []).filter((x) => x.state === 'device');
@@ -772,7 +816,7 @@
     const eb = $('#errBox');
     if (le && !running) {
       eb.hidden = false;
-      eb.innerHTML = '<details><summary><b>上次没起来</b><span>' + esc(le.message) + '</span><em></em></summary>' +
+      eb.innerHTML = '<details><summary><b>上次没连上</b><span>' + esc(le.message) + '</span><em></em></summary>' +
         (le.detail ? '<pre>' + esc(le.detail) + '</pre>' : '<pre>没有更多细节。</pre>') + '</details>';
     } else {
       eb.hidden = true;
@@ -815,6 +859,8 @@
       const d = await api('/api/cast/actions?limit=14');
       const list = (d.actions || []).slice().reverse();
       const box = $('#acts');
+      var sec = document.getElementById('recentKeysSec');
+      if (sec) sec.classList.toggle('is-empty-keys', list.length === 0);
       if (!list.length) {
         box.innerHTML = '<div class="shot-empty-line">还没有按键记录</div>';
         return;
@@ -1085,5 +1131,7 @@
   })();
 })();
 </script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
 </body>
 </html>

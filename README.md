@@ -1,8 +1,8 @@
-# 五五客厅
+# 大肥猪
 
-十个项目合成**一套服务**：搜磁力、看书、听音乐、看视频，加上下载中心、媒体库、笔记库、追更日历、相册、投屏。
+十个项目合成**一套服务**：搜磁力、看书、听音乐、看视频，加上下载中心、媒体库、笔记库、追更日历、相册、投屏、视频解析、清理、提醒。
 
-对外只有一个地址、一个端口，十间屋子同源：
+对外只有一个地址、一个端口，十四间屋子同源：
 
 ```
 http://127.0.0.1:8890
@@ -16,6 +16,9 @@ http://127.0.0.1:8890
   /calendar/   追更日历
   /photos/     相册
   /cast/       投屏
+  /jiexi/      视频解析
+  /cleanup/    清理
+  /remind/     提醒
 ```
 
 前四间是原来就有的（三个 Web 项目由客厅统一转发、页面里的本地绝对路径会被改写到各自前缀下；书房由客厅直接出页面）。后六间是新装的，直接跑在客厅这一个 Node 进程里：一套 `lib/<房间>.mjs` 模块 + 一份 `runtime/<房间>.json`，不开新进程、不加新端口。
@@ -34,8 +37,11 @@ http://127.0.0.1:8890
 | 追更日历 | RSS/Atom 订阅 + 手动追更 + B 站番剧表，倒计时与周视图 | `/calendar/` | 不占 | `#C489A9` |
 | 相册 | 本地相片索引、缩略图（视频抽首帧）、时间轴、大图、DLNA 投屏 | `/photos/` | 不占 | `#7FB4C4` |
 | 投屏 | 手机画面投到 Mac（scrcpy 5.0.1），六种预设、一键启停、录屏 | `/cast/` | 不占 | `#E0A46E` |
+| 视频解析 | 解万转发：粘贴一条公开分享链接，在线看、切清晰度、下载 | `/jiexi/` | 不占 | `#6FBFB4` |
+| 清理 | 内存谁在占、硬盘哪里厚；进程可结束，缓存/废纸篓/大文件可清 | `/cleanup/` | 不占 | `#8C9EA8` |
+| 提醒 | 到点弹系统通知；一次性 / 每天 / 工作日 / 每周，页面关着也照弹 | `/remind/` | 不占 | `#C9A227` |
 
-内部端口只给客厅用，不再是对外入口。8890 是唯一门牌。**新六间不占任何端口**。
+内部端口只给客厅用，不再是对外入口。8890 是唯一门牌。**后来的房间都不占任何端口**。
 
 ## 它到底怎么合
 
@@ -111,6 +117,22 @@ http://127.0.0.1:8890
 6. 视频条目的缩略图用 `ffmpeg` 抽首帧（0.5/1/3/6/20 秒逐点试，明显黑帧继续往后挑）；真抽不到就显示「▶ + 文件名 + 时长」的卡片，不会出现一块纯黑。
 7. 大图预览可以点 `×`、按 `Esc`、点遮罩三种方式关闭，关闭时停掉视频、清掉 `src`，并回到原来的滚动位置。
 8. 投屏走 SSDP 发现 MediaRenderer + SOAP `SetAVTransportURI`；**没设备就说没设备**，并给可复制的直链/下载原图作为降级。客厅默认只监听 127.0.0.1，电视访问不到——只有 `node hub.mjs --lan` 启动时投屏才真的能连上，页面会把这条限制和本机局域网 IP 一起标出来。
+9. **删除分两档，先选口径再动手**（每张卡右上角 `×`、大图底栏「删除」都进同一个选择框）：
+   - **删除** = 只从相册索引拿掉，`runtime/photos.json` 里少一条，本地文件与缩略图都不动；重新扫描会重新出现在时间轴里（把文件放回视野用这个）。
+   - **本地删除** = 把原文件移进 macOS 废纸篓 `~/.Trash`（重名自动加序号，绝不覆盖），同时清掉它的缩略图缓存；重新扫描不会再出现。想找回来去「废纸篓」里拖回原目录，再扫一次就回来了。
+   - 只允许删扫描目录里的普通文件：目标先按 `realpath` 归一化再比对 `config/photos.json` 的 `dirs`，越界、符号链接借道、非普通文件一律 403；扫描进行中返回 409，等扫完再删。
+10. **多选与批量删除**：顶栏「选择」进多选模式（再点或按 `Esc` 退出）。进入后每张卡左上角出现勾选圈，点卡片是勾选、不再打开大图；月份标题右侧出现「全选本月」，底部出现操作条（全选 / 清空 / 已选计数 / 删除 / 本地删除）。
+   - 「全选本月」和「全选全部」都走 `GET /api/photos/ids` 拿服务端 id 列表：**没滚动加载出来的照片也一起选中**，不是只选屏幕上看得到的几十张。
+   - 批量删除走同两个接口的 `{ids:[...]}` 形式，一次最多 5000 个；本地删除逐张处理，单张失败只记账不中断，返回 `removed` 与 `failed`，页面按结果提示。
+   - 选中 ≥5 张时，删除弹层会先亮红字说清「这一批会被移进废纸篓」，避免把整月照片一次挪走还以为是只删索引。
+11. **划痕选择**：在图片外的空白处按住拖出一条浅蓝划痕，划痕经过的卡片自动勾选，第一张划过就自动进多选模式。只加不减，一笔能扫一整片；松手后划痕淡出，选中保留。
+   - 判命中不是"逐点取 elementFromPoint"，而是把相邻两帧之间的轨迹当成线段和卡片矩形求交（Liang–Barsky），所以鼠标一帧蹦几百像素、手很快地一挥，中间那几张也不会漏；拖动中滚动位置一变就重新采一次矩形，不会错位。
+   - 鼠标拖动超过 6px 就开始；触屏要先按住 220ms 再拖（否则当作滚动页面）；已经在选择模式里则直接拖。
+   - 从卡片、按钮、筛选条上起手不算划痕（卡片上起手照旧是打开大图），所以不会误触。
+12. **图片／视频分开看**：工具栏右侧「全部／图片／视频」分段，各自带全库数量；宽度不够时（手机）落到第二行右侧，和「已加载 x / y」同一行。
+   - 切类型会回到「全部月份」并清空已选：月份列表本身按类型统计，留着旧月份会落空；跨类型保留选择容易把看不见的文件一起删掉。
+   - 月份 chips、月份标题、「全选本月」全部按当前类型统计；顶部那三个大数字（文件数／月份数／最近拍摄）始终是全库口径，不会因为切到视频就变成「1 个文件」。
+   - 当前类型下一个文件都没有时给明确空态（「没有视频，三个目录里暂时没有可播放的视频」），不是一片空白。
 
 ### 投屏
 
@@ -130,6 +152,29 @@ http://127.0.0.1:8890
 12. 失败原因会写进 `runtime/cast.json` 的 `lastError`（消息 + 日志尾巴），下次进页面还看得见，不用蹲日志翻。启动成功会自动清掉。
 13. 日志支持 `?filter=important`：滤掉 scrcpy 的 `INFO:` 常规行，只留分隔线、WARN、ERROR 与中文失败提示——一屏 INFO 会把真正失败的那一行冲走。
 14. 页内快捷键：`空格` 开始/停止、`S` 截图、`R` 录一份、`B` 返回、`H` 主页。预设与质量档的选择记在 `localStorage`，失效自动回退。
+
+### 清理
+
+1. 两半：**内存**（`vm_stat` + `sysctl vm.swapusage` + `ps` 排行）和**存储**（`df` + `du`）。数字都是现读的，不估算。
+2. 内存不造假：macOS 没有「一键清空内存」的开关，这里给的是真实占用排行；能真正释放的只有结束进程。默认发 SIGTERM 让它自己收尾，退不掉可以在确认层里选「强制结束」（SIGKILL，未保存的数据会丢）。系统进程（`launchd`/`WindowServer`/`mds_stores` 这类）与客厅自己受保护，按钮是灰的。
+3. 存储只认白名单（`lib/cleanup.mjs` 的 `TARGETS`）：用户缓存、应用日志、Xcode 编译缓存与真机支持包、npm 缓存、废纸篓、客厅自己的缩略图/海报/封面缓存。**前端只能传 id，后端不接受任意路径**；每次还要过两道校验——必须落在 `$HOME` 内、且不能是 Desktop/Documents/Movies/Music/Pictures/Downloads 这六个根目录本身。
+4. 删除分口径：缓存类直接删（用的时候自己重建）；废纸篓清空不可恢复；大文件只移进 `~/.Trash`，能拖回来。
+5. 体积是 `du -sk` 实测：量不到就写「没量到」，不填 0 假装干净。扫描并发 3、单项 45 秒超时，页面按 `progress` 轮询进度。
+6. 大文件：`~/Downloads`、`~/Desktop`、`~/Movies` 三层内超过 300 MB 的，最多列 40 个；路径同样要过 realpath 校验。
+7. 清理后不重扫全盘：只重算动过的那几项，30 秒后才在后台校准一次——否则「可清理」会突然掉几 GB，看起来像删了别的东西。
+8. 记录写 `runtime/cleanup.json`（保留 30 条，页面显示 20 条）；`summary()` 给首页那道门提供「可清理 GB / 磁盘可用 / 内存百分比」。
+9. 进程名不让人猜：后端 `GLOSSARY`（约 50 个系统进程 → 中文名 + 一句用途）、`APP_ZH`（常见应用基名）、`lsappinfo list`（拿「访达」「控制中心」这种真实中文显示名，8 秒缓存）三路取中文，`roleOf()` 再从进程名推断角色（网页渲染 / 图形渲染 / 辅助 / 后台工具…）。页面按「中文名 + 用户」聚合，Chrome 那十几个 Helper 合成一行；副行保留英文原名方便 Google，下面一行永远有一句人话（没有词条的就按角色补）。`zh === name` 说明没翻出来——这条可以直接当覆盖率用。
+10. 清理是 job 模式：`POST /clean` 立即回 202 + job，`GET /clean-status` 给进度，页面 600 ms 轮询渲染进度卡（`正在清理 n / m`、当前项、已释放、逐项 ✓/!，完成后原地留成报告并可关掉）。刷新页面会自动接上正在跑的 job；并发再点回 409。
+
+### 提醒
+
+1. 写一句 + 挑个时间，到点弹 macOS 系统通知：`osascript -e 'display notification ...'`，不装第三方工具、不依赖页面。
+2. 提醒由客厅服务守着（launchd 常驻），页面关掉、浏览器退出照弹。Mac 睡眠时不响；醒来后 5 分钟内错过的补一条，更早的记成错过，不半夜补昨天的。
+3. 四种规则：只一次 / 每天 / 工作日 / 每周（选周几）。`nextAt` 全在服务端算，一次性响过后 `enabled=false` 留在列表里（能看能删），重复的自动滚到下一次。
+4. 检查间隔 15 秒（`tickMs`）。一次性提醒的时间过了就不让「打开」，要先改时间。
+5. 延后 10 分钟：一次性的直接改时间；重复的不动原规则，临时插一条一次性的顶上（`snoozedFrom` 记着从哪条来的）。
+6. 通知会挂在「终端 / 脚本编辑器」名下，第一次用要去 系统设置 → 通知 里允许。页面的「试一下通知」先验一次，失败会把 osascript 的原始报错原样带回来，不装作发出去了。
+7. 数据在 `runtime/remind.json`（`{items, log}`；log 留 60 条、页面显示 20 条，可清空）；`summary()` 给首页那道门提供「下一条还有多久 / 今天几条 / 下一条是什么」。
 
 ## 端口
 
@@ -181,7 +226,7 @@ WUWU_RUNTIME_DIR=/tmp/ww-exp PORT=8891 node hub.mjs
 ```bash
 cd ~/D盘/项目/五五客厅
 ./hub.sh start       # 启动（已装 launchd 的话由它托管）
-./hub.sh status      # 看客厅状态（十间房都在这一屏）
+./hub.sh status      # 看客厅状态（十三间房都在这一屏）
 ./hub.sh open        # 起来并打开浏览器
 ./hub.sh stop
 ./hub.sh log         # 跟日志
@@ -202,8 +247,10 @@ cd ~/D盘/项目/五五客厅
 | 笔记库 | `GET /api/notes/list?q=&source=&tag=&sort=`、`POST /api/notes/create`、`/update`、`/delete`、`/tag/rename`、`GET /api/notes/stats`、`GET /api/notes/export?ids=&q=&tag=` |
 | 追更日历 | `GET /api/calendar/overview`、`POST /api/calendar/feed/add`、`/feed/remove`、`/feed/refresh`、`GET /api/calendar/bangumi`、`POST /api/calendar/track/add`、`/track/update`、`/track/remove`、`/seen` |
 | 投屏 | `GET /api/cast/state`、`GET /api/cast/devices`、`GET /api/cast/presets`、`POST /api/cast/start`（`{preset,serial,extra}`）、`POST /api/cast/stop`、`POST /api/cast/record`、`GET /api/cast/log?lines=` |
-| 相册 | `GET /api/photos/list?month=&offset=&limit=`、`POST /api/photos/scan`、`GET /api/photos/scan-status`、`GET /api/photos/thumb?id=`、`GET /api/photos/full?id=`、`GET /api/photos/info?id=`、`POST /api/photos/dlna/discover`、`/dlna/cast` |
-| 首页 | `GET /api/home/summary`（天气/待办/下载/在读/追更/十间房小结一次取全）、`GET/POST /api/home/todos` |
+| 相册 | `GET /api/photos/list?month=&kind=image|video&offset=&limit=`（返回 `counts:{all,image,video,months}`）、`POST /api/photos/scan`、`GET /api/photos/scan-status`、`GET /api/photos/thumb?id=`、`GET /api/photos/full?id=`、`GET /api/photos/info?id=`、`GET /api/photos/ids?month=&kind=`（全选用的 id 全量）、`POST /api/photos/remove`（只删索引，`{id}` 或 `{ids}`）、`POST /api/photos/trash`（移到废纸篓，`{id}` 或 `{ids}`）、`POST /api/photos/dlna/discover`、`/dlna/cast` |
+| 首页 | `GET /api/home/summary`（天气/待办/下载/在读/追更/全部房间小结一次取全）、`GET/POST /api/home/todos` |
+| 清理 | `GET /api/cleanup/state`（内存+磁盘摘要）、`GET /api/cleanup/memory`（组成 + 进程排行）、`GET /api/cleanup/storage`（磁盘 + 清理项 + 分布 + 大文件，扫描中带 `progress`）、`POST /api/cleanup/scan`、`POST /api/cleanup/clean`（`{ids,bigIds}`）、`POST /api/cleanup/kill`（`{pids,force}`）、`GET /api/cleanup/history` |
+| 提醒 | `GET /api/remind/list`（列表 + 下一条 + 通知状态）、`POST /api/remind/add`（`{text,kind,at}` 或 `{text,kind,hh,mm,wd}`）、`POST /api/remind/update`（`{id,patch}`）、`POST /api/remind/done`、`POST /api/remind/snooze`（`{id,minutes}`）、`POST /api/remind/del`、`POST /api/remind/test`、`POST /api/remind/log/clear` |
 | 书房 | `POST /api/book/search-start`、`GET /api/book/search-status?job=`（**进行中就返回 items**，另有 `revision` / `hits` / `rawHits`，只追加不重排） |
 | 视频推荐 | `GET /api/vod/recs`（精选 8 部 + 电影/电视剧/短剧/综艺四区，10 分钟缓存）、`GET /api/vod/img?u=`（海报代理 + 落盘缓存） |
 | 下载播放 | `GET /api/download/file?id=`（只允许该任务自己落盘的文件，支持 Range） |
@@ -235,7 +282,7 @@ vod:    ['/api/', '/hls.min.js', '/proxy']
 ## 文件
 
 ```
-五五客厅/
+大肥猪/
 ├── hub.mjs                  # 单端口服务：客厅页 + 三条转发 + 书房接口 + 新房分发
 ├── hub.sh                   # 启停 / 自启
 ├── config/
@@ -261,6 +308,9 @@ vod:    ['/api/', '/hls.min.js', '/proxy']
 │   ├── 书房.html             # 书房阅读器（末尾带「收笔记」）
 │   ├── 下载中心.html 媒体库.html 笔记库.html 追更日历.html 相册.html 投屏.html
 │   └── assets/room.css       # 六间新房共用的公共样式与主色
+│       assets/motion.js      # 手感层：按下 45ms 硬切入、松手解析式弹簧（wwSpring）
+│       assets/roll.js        # 数字按方向滚动（wwRoll），9→0 仍向上
+│       assets/home-v5.css / v5.css  # 首页与舞台皮肤；圆角只有 2 / 3 / 999 三档
 ├── runtime/                  # 运行时数据（见上）
 └── README.md
 ```

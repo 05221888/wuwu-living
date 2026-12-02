@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────
-   五五客厅 · 旧前端统一外壳（magnet / music / vod）
+   大肥猪 · 旧前端统一外壳（magnet / music / vod）
    只挂外壳，不动人家内部：统一顶栏、返回客厅、页脚、字体与滚动条。
    全部类名以 ww- 开头，避免和三个工程的原有类名撞车。
    ───────────────────────────────────────────────────────────── */
@@ -50,13 +50,24 @@
 }
 .ww-bar .ww-home{
   display:inline-flex;align-items:center;gap:5px;padding:6px 10px;
-  border:1px solid rgba(255,255,255,.06);border-radius:8px;
+  border:1px solid rgba(255,255,255,.06);border-radius:3px;
   font-size:12px;letter-spacing:.1em;color:var(--ww-muted,#918c83);
   text-decoration:none;line-height:1;white-space:nowrap;flex:none;
   transition:color .15s var(--ww-ease),background .15s var(--ww-ease),border-color .15s var(--ww-ease);
 }
 .ww-bar .ww-home:hover{color:var(--ww-ink,#efe9dd);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12)}
 .ww-bar .ww-home svg{width:14px;height:14px;opacity:.8}
+.ww-bar .ww-rooms{
+  display:inline-flex;align-items:center;gap:5px;padding:6px 10px;
+  border:1px solid var(--ww-edge);border-radius:3px;background:var(--ww-soft);
+  font-size:12px;letter-spacing:.06em;color:var(--ww-ink);
+  text-decoration:none;line-height:1;white-space:nowrap;flex:none;
+  transition:background .15s var(--ww-ease),border-color .15s var(--ww-ease);
+}
+.ww-bar .ww-rooms:hover{background:var(--ww-soft);border-color:var(--ww-a)}
+.ww-bar .ww-rooms svg{width:14px;height:14px;opacity:.9}
+html[data-embedded] .ww-rooms,
+.ww-bar[data-embedded] .ww-rooms{display:none}
 /* 嵌入态（iframe 被舞台壳打开）：顶栏返回入口隐藏，舞台头那个才是唯一入口；双保险，按栏标记兜底 */
 html[data-embedded] .ww-home,
 .ww-bar[data-embedded] .ww-home{display:none}
@@ -178,9 +189,19 @@ body[data-room="vod"]   {--ww-a:#a996dd;--ww-soft:rgba(169,150,221,.14);--ww-edg
 @media (max-width:620px){
   .ww-bar{padding:0 10px;gap:8px}
   .ww-bar .ww-sub{display:none}
+  .ww-bar .ww-rooms span{display:none}
   .ww-bar .ww-acts .ww-pill.opt{display:none}
 }
 
 @media (prefers-reduced-motion:reduce){
   .ww-load i{animation:none;opacity:.7}
+}
+
+/* 看视频：顶栏的 backdrop-filter 在 Chromium 里会把 #main 整块压黑。
+   上游 public/index.html 已去掉这一处模糊；这里在经客厅代理时再兜一层，
+   防止旧缓存或未来上游改回去又把放映室变成黑屏。 */
+body[data-room="vod"].ww-shell #top{
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  background:rgba(10,13,11,.94)!important;
 }

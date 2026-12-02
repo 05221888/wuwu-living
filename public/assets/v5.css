@@ -1,0 +1,504 @@
+/* ─────────────────────────────────────────────────────────────
+   大肥猪 · V5「夜里的家」
+   不是又一层皮肤，而是新的语法：
+   · 表面有厚度，靠圆角、描边、阴影分层，不再用发丝线切一切
+   · 黄铜只给主操作；每间房自己的颜色退到图标、数字、状态点
+   · 房里是控制台，不是落地页：题头紧凑，内容先出现
+   · 全站共用一套间距、圆角、按钮和空态
+   ───────────────────────────────────────────────────────────── */
+
+:root{
+  --bg:#0a0d0b;
+  --bg-2:#0e1310;
+  --panel:#111713;
+  --panel-2:#161d18;
+  --panel-3:#1b231d;
+  --ink:#f1ece2;
+  --muted:#b9b4a7;
+  --faint:#8e8f82;
+  --line:rgba(241,236,226,.13);
+  --line2:rgba(241,236,226,.065);
+  --brass:#c9a26b;
+  --brass-2:#e2c08b;
+  --brass-soft:rgba(201,162,107,.12);
+  --on-brass:#1b150d;
+  --ok:#4fb583;
+  --warn:#d6a34a;
+  --danger:#e0705d;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --serif:"Songti SC","STSong","Noto Serif SC",serif;
+  /* 圆角只有三档：2px 小件、3px 面、999 胶囊。规范里「面板 2–3px」是全屋唯一答案。 */
+  --r-xs:2px;
+  --r-sm:3px;
+  --r-md:3px;
+  --r-lg:3px;
+  --r-xl:3px;
+  --r-pill:999px;
+  /* 动效只有两种手感：按下要硬、松开要回弹。中间层用 --dur-fast / --dur-mid。 */
+  --dur-press:45ms;
+  --dur-fast:120ms;
+  --dur-mid:220ms;
+  --dur-slow:380ms;
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --ease-spring:cubic-bezier(.2,.9,.34,1.16);
+  --shadow-1:0 1px 0 rgba(255,255,255,.035) inset,0 8px 24px -18px rgba(0,0,0,.8);
+  --shadow-2:0 24px 64px -34px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.04) inset;
+  --tap:44px;
+  --tap-sm:36px;
+  --magnet:#86a9de;
+  --book:#d8a662;
+  --music:#dc7f70;
+  --vod:#ac9bdd;
+  --download:#62b0aa;
+  --library:#a3b171;
+  --notes:#c4ba9e;
+  --calendar:#c78dab;
+  --photos:#84b9c8;
+  --cast:#e2a873;
+}
+
+/* 房色只做信号：一处图标、一处数字、一处状态灯 */
+body[data-room]{
+  background:
+    radial-gradient(980px 580px at 92% -12%, var(--soft), transparent 64%),
+    radial-gradient(760px 520px at -8% 18%, rgba(201,162,107,.045), transparent 70%),
+    linear-gradient(180deg,#0d1210 0%,#0a0d0b 55%,#080b09 100%);
+}
+
+[hidden]{display:none!important}
+
+html{background:var(--bg)}
+body{
+  color:var(--ink);
+  font:14px/1.65 var(--sans);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+body::before{
+  content:"";
+  position:fixed;inset:0 auto auto 0;width:100%;height:44vh;z-index:0;pointer-events:none;
+  background:radial-gradient(680px 300px at 50% -14%, rgba(241,236,226,.055), transparent 72%);
+}
+body::after{
+  content:"";
+  position:fixed;left:0;right:0;bottom:0;height:22vh;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,.18));
+}
+.grain{opacity:.032;mix-blend-mode:soft-light}
+
+*:focus-visible{outline:2px solid var(--a,var(--brass));outline-offset:3px;border-radius:var(--r-xs)}
+
+/* ── 壳：宽一点，但内容是紧凑的 ───────────────────────────── */
+.wrap{max-width:1280px;padding:24px 38px 40px}
+.wrap::before{display:none}
+
+/* ── 顶栏：像应用，不像杂志刊头 ───────────────────────────── */
+.top{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:14px;flex-wrap:nowrap;
+  padding:10px 0 12px;margin-bottom:18px;
+  border-bottom:0;
+}
+.top::before{
+  content:"";position:absolute;top:-24px;bottom:-12px;left:50%;width:100vw;transform:translateX(-50%);z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,13,11,.92) 0%,rgba(10,13,11,.78) 72%,rgba(10,13,11,0) 100%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  backdrop-filter:blur(18px) saturate(140%);
+}
+.back{
+  min-height:40px;padding:8px 11px;border-radius:var(--r-sm);
+  border:1px solid var(--line2);background:rgba(255,255,255,.025);
+  color:var(--muted);font-size:12px;letter-spacing:.03em;
+}
+.back:hover{color:var(--ink);border-color:var(--line);background:rgba(255,255,255,.06)}
+.ww-home{
+  min-height:40px;padding:8px 11px;border-radius:var(--r-sm);
+  border:1px solid var(--line2);background:rgba(255,255,255,.025);
+  color:var(--muted);font-size:12px;letter-spacing:.03em;
+}
+.ww-home:hover{color:var(--ink);border-color:var(--line);background:rgba(255,255,255,.06)}
+.rooms-nav{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:40px;padding:8px 11px;border-radius:var(--r-sm);
+  border:1px solid var(--line2);background:rgba(255,255,255,.03);
+  color:var(--muted);font-size:12px;letter-spacing:.03em;white-space:nowrap;
+  transition:background .18s,border-color .18s,color .18s;
+}
+.rooms-nav:hover{background:rgba(255,255,255,.07);border-color:var(--line);color:var(--ink)}
+.rooms-nav svg{width:15px;height:15px;flex:0 0 auto}
+.titlebar{gap:10px;min-width:0;flex:1}
+.titlebar h1{
+  font-family:var(--serif);font-size:27px;font-weight:600;letter-spacing:.03em;gap:9px;
+}
+.titlebar h1 i{width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 3px var(--soft)}
+.titlebar .sub{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.top-act{margin-left:auto;gap:8px;flex-wrap:nowrap}
+
+/* ── 题头：控制台的一段说明，不是一张大封面 ───────────────── */
+.lede{
+  position:relative;
+  align-items:flex-end;gap:26px;margin-top:4px;
+  padding:22px 24px 20px;border:1px solid var(--line2);border-radius:var(--r-xl);
+  background:
+    radial-gradient(520px 180px at 92% -32%, var(--soft), transparent 70%),
+    linear-gradient(180deg,rgba(255,255,255,.048),rgba(255,255,255,.015));
+  box-shadow:var(--shadow-1);
+}
+.lede p{max-width:610px;font-size:13.5px;line-height:1.9;color:var(--muted)}
+.figs{gap:30px}
+.fig{min-width:62px}
+.fig b{
+  font-family:var(--sans);font-size:30px;font-weight:650;letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;line-height:1;
+}
+.fig span{font-size:11.5px;letter-spacing:.06em;color:var(--faint);margin-top:5px}
+
+/* ── 分区标题 ─────────────────────────────────────────────── */
+.sec{margin-top:24px}
+.sec-h{gap:9px;margin-bottom:11px}
+.sec-h h2{font-size:13px;font-weight:600;letter-spacing:.06em}
+.sec-h .dot{width:18px;height:2px;border-radius:2px;opacity:.75}
+.sec-h .count{font-size:11.5px;color:var(--faint)}
+
+/* ── 卡片：有表面，有层次 ─────────────────────────────────── */
+.card{
+  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+  border:1px solid var(--line2);border-radius:var(--r-lg);padding:17px 18px;
+  box-shadow:var(--shadow-1);
+}
+.card:hover{border-color:var(--line);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))}
+.card.tight{padding:13px 14px}
+.card.flat{background:rgba(255,255,255,.02)}
+.card .t{font-size:14px;font-weight:650;letter-spacing:.015em}
+.card .s{font-size:12px;color:var(--faint);margin-top:3px}
+.grid{gap:12px}
+.grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* ── 按钮：主操作统一黄铜，次操作是表面 ───────────────────── */
+.btn{
+  min-height:40px;padding:9px 14px;border-radius:var(--r-sm);gap:7px;
+  font-size:12.5px;letter-spacing:.02em;font-weight:500;
+  border:1px solid var(--line2);background:rgba(255,255,255,.035);
+  transition:background .18s,border-color .18s,color .18s,transform .14s;
+}
+.btn:hover{background:rgba(255,255,255,.075);border-color:var(--line)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{
+  background:var(--brass);border-color:var(--brass);color:var(--on-brass);
+  font-weight:650;box-shadow:0 8px 22px -14px rgba(201,162,107,.9);
+}
+.btn.primary:hover{background:var(--brass-2);border-color:var(--brass-2);color:var(--on-brass)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.btn.sm{min-height:32px;padding:5px 9px;font-size:11.5px;border-radius:var(--r-xs)}
+.btn.icon{width:40px;height:40px;padding:0}
+.btn.danger:hover{color:var(--danger);border-color:rgba(224,112,93,.4);background:rgba(224,112,93,.08)}
+
+/* ── 输入：安静、稍微凹陷 ─────────────────────────────────── */
+.input,.select,.textarea{
+  padding:10px 12px;border-radius:var(--r-sm);border:1px solid var(--line2);
+  background:rgba(0,0,0,.16);font-size:13px;color:var(--ink);
+}
+.input:hover,.select:hover,.textarea:hover{border-color:var(--line)}
+.input:focus,.select:focus,.textarea:focus{border-color:var(--edge);background:rgba(0,0,0,.24)}
+.input::placeholder,.textarea::placeholder{color:var(--faint)}
+.search .input{padding-left:34px;border-radius:var(--r-sm)}
+.search svg{left:12px;width:15px;height:15px}
+.search{max-width:440px}
+
+/* ── 标签：不是药丸展柜，允许安静 ─────────────────────────── */
+.chip{
+  min-height:30px;padding:5px 10px;border-radius:var(--r-xs);
+  background:rgba(255,255,255,.045);color:var(--muted);font-size:11.5px;
+}
+.chip.btn-ish{min-height:34px}
+.chip:hover{background:rgba(255,255,255,.075);color:var(--ink)}
+.chip.on{background:var(--brass);border-color:var(--brass);color:var(--on-brass);font-weight:650}
+.chip.on:hover{background:var(--brass-2);color:var(--on-brass)}
+.tag{font-size:11px;padding:3px 8px;border-radius:3px;background:var(--soft);color:var(--a)}
+.pill{font-size:11px;letter-spacing:.04em}
+.pill i{width:6px;height:6px;border-radius:50%}
+
+/* ── 进度：细，但不消失 ───────────────────────────────────── */
+.bar{height:4px;border-radius:3px;background:rgba(255,255,255,.07)}
+.bar>i{background:linear-gradient(90deg,var(--a),var(--a));border-radius:3px}
+.bar.idle>i{background:var(--faint)}
+
+/* ── 空 / 错 / 不可用：三种结构，去掉颜色也能分 ───────────── */
+.empty{
+  padding:46px 22px;border:1px dashed var(--line);border-radius:var(--r-lg);
+  background:rgba(255,255,255,.012);gap:9px;
+}
+.empty b{font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:.04em}
+.empty svg{width:28px;height:28px}
+.empty.error{
+  border-style:solid;border-color:rgba(224,112,93,.5);
+  border-left-width:4px;background:rgba(224,112,93,.055);
+  padding-left:22px;border-radius:var(--r-lg);
+}
+.empty.error b{color:#f2c2b9}
+.empty.error svg{color:#e58b78}
+.empty.unavailable{
+  border-style:dotted;border-color:rgba(214,163,74,.5);
+  border-top-width:4px;background:rgba(214,163,74,.055);
+  padding-left:22px;border-radius:var(--r-lg);
+}
+.empty.unavailable b{color:#e9d39b}
+.empty.unavailable svg{color:var(--warn)}
+/* 加载态：不是「转圈」，是一道带尾巴的黄铜弧。同一个圆环，但看得出方向。 */
+.spinner{width:17px;height:17px;border:0;border-radius:50%;animation:spin .9s linear infinite;
+  background:conic-gradient(from 0deg,rgba(201,162,107,0) 0deg,rgba(201,162,107,0) 110deg,var(--a,var(--brass)) 330deg,rgba(201,162,107,0) 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));}
+.loading{padding:22px 4px;font-size:12px;color:var(--muted)}
+.skeleton{border-radius:3px;background:linear-gradient(100deg,rgba(255,255,255,.035),rgba(255,255,255,.085),rgba(255,255,255,.035));background-size:200% 100%}
+
+/* ── 表格 ─────────────────────────────────────────────────── */
+table.tb{font-size:12.5px}
+table.tb th{font-size:11px;letter-spacing:.05em;padding:0 10px 9px;border-bottom:1px solid var(--line2)}
+table.tb td{padding:11px 10px;border-bottom:1px solid var(--line2)}
+
+/* ── 弹层：像一张抬高了的桌面，不是一块黑纸 ───────────────── */
+.modal{background:rgba(5,7,6,.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:28px}
+.sheet{
+  border-radius:var(--r-xl);border:1px solid var(--line);
+  background:
+    radial-gradient(440px 220px at 88% -18%, var(--soft), transparent 70%),
+    linear-gradient(180deg,#161d18,#111713);
+  padding:24px 26px;box-shadow:var(--shadow-2);
+}
+.sheet-h{gap:12px;margin-bottom:16px}
+.sheet-h h3{font-family:var(--serif);font-size:20px;font-weight:600;letter-spacing:.05em}
+.sheet-h .x{min-width:36px;min-height:36px;border-radius:var(--r-xs);border:1px solid var(--line2);background:rgba(255,255,255,.03)}
+
+/* ── 提示条 ───────────────────────────────────────────────── */
+.toast{
+  border-radius:var(--r-sm);border:1px solid var(--line);
+  background:rgba(17,23,19,.96);padding:10px 16px;font-size:12px;
+  box-shadow:0 18px 44px -20px rgba(0,0,0,.9);
+}
+
+/* ── 页脚：真的收尾，不再是一条分割线 ─────────────────────── */
+.foot{
+  margin-top:28px;padding:16px 2px 0;border-top:1px solid var(--line2);
+  font-size:11.5px;color:var(--faint);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   每间房的小幅修正：共享组件之上，只改这间房真正需要的
+   ───────────────────────────────────────────────────────────── */
+
+/* 下载 */
+body[data-room="download"] .task{
+  border-radius:var(--r-lg);padding:17px 18px;gap:11px;
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));
+  border:1px solid var(--line2);box-shadow:var(--shadow-1);
+}
+body[data-room="download"] .task:hover{border-color:var(--edge);transform:translateY(-1px)}
+body[data-room="download"] .task-h b{font-size:14.5px}
+body[data-room="download"] .state{border-radius:999px;padding:3px 9px}
+body[data-room="download"] .mode-switch button{border-radius:var(--r-xs);min-height:34px}
+
+/* 书库 */
+body[data-room="library"] .poster-card,
+body[data-room="library"] .cont-item,
+body[data-room="library"] .lib-row,
+body[data-room="library"] .file-row{
+  border-radius:var(--r-md);
+}
+body[data-room="library"] .poster-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+body[data-room="library"] .poster-info{padding:13px 14px 14px}
+body[data-room="library"] .poster-info .t{font-size:13.5px}
+body[data-room="library"] .cont-item{background:rgba(255,255,255,.025);border-color:var(--line2)}
+body[data-room="library"] .viewtog{border-radius:var(--r-xs);border-color:var(--line2);background:rgba(0,0,0,.16)}
+body[data-room="library"] .viewtog button{min-height:34px}
+body[data-room="library"] .detail-poster{border-radius:var(--r-md)}
+body[data-room="library"] .file-row{border-color:var(--line2);background:rgba(255,255,255,.018)}
+body[data-room="library"] .file-row.playing{background:var(--soft);border-color:var(--edge)}
+
+/* 笔记 */
+body[data-room="notes"] .note{
+  border-radius:var(--r-lg);padding:17px 18px;gap:9px;
+  border-color:var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));
+  box-shadow:var(--shadow-1);
+}
+body[data-room="notes"] .note:hover{transform:translateY(-2px);border-color:var(--edge)}
+body[data-room="notes"] .note p{font-size:12.5px;line-height:1.85}
+body[data-room="notes"] .note .quote{border-left:2px solid var(--edge);padding-left:12px}
+body[data-room="notes"] .seg{border-radius:var(--r-xs);border-color:var(--line2);background:rgba(0,0,0,.16)}
+body[data-room="notes"] .seg button{min-height:34px}
+body[data-room="notes"] .tag-row{padding:2px 0}
+
+/* 追更 */
+/* 日历的 .lede 已经是外层卡片；再给 .hero 一层卡就是「盒子里套盒子」。 */
+body[data-room="calendar"] .hero{
+  border:0;border-radius:0;padding:0;background:none;box-shadow:none;
+  flex:1 1 480px;
+}
+body[data-room="calendar"] .hero .big{font-family:var(--sans);font-weight:650;letter-spacing:-.04em;font-size:32px}
+body[data-room="calendar"] .week{gap:8px}
+body[data-room="calendar"] .day{
+  border-radius:var(--r-md);padding:11px 11px 13px;min-height:156px;
+  border-color:var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.006));
+}
+body[data-room="calendar"] .day.today{border-color:var(--edge);background:var(--soft)}
+body[data-room="calendar"] .cell{border-radius:var(--r-xs);padding:8px 9px;background:rgba(255,255,255,.018)}
+body[data-room="calendar"] .cell:hover{background:rgba(255,255,255,.05)}
+body[data-room="calendar"] .undo-bar{border-radius:var(--r-sm);border-color:var(--edge)}
+body[data-room="calendar"] .day-more,body[data-room="calendar"] .bili-more,body[data-room="calendar"] .feed-more{border-radius:var(--r-xs)}
+
+/* 相册 */
+body[data-room="photos"] .ph{border-radius:var(--r-md);border-color:var(--line2)}
+body[data-room="photos"] .ph:hover{border-color:var(--edge);transform:translateY(-1px)}
+body[data-room="photos"] .month-h{border-bottom:0;padding-bottom:2px}
+body[data-room="photos"] .month-h h2{font-size:15px}
+body[data-room="photos"] .notice,body[data-room="photos"] .notice-sum{border-radius:var(--r-xs);border-color:var(--line2)}
+body[data-room="photos"] .notice-sum{background:rgba(255,255,255,.018)}
+body[data-room="photos"] .to-top{border-radius:3px;width:40px;height:40px;border-color:var(--line2)}
+
+/* 投屏 */
+body[data-room="cast"] .hero{
+  border-radius:var(--r-lg);padding:22px 24px;margin-top:4px;
+  border:1px solid var(--line2);
+  background:
+    radial-gradient(420px 200px at 96% -26%, var(--soft), transparent 70%),
+    linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));
+  box-shadow:var(--shadow-1);
+}
+body[data-room="cast"] .hero .phone{border-radius:3px;border-color:var(--edge);background:var(--soft)}
+body[data-room="cast"] .hero .phone::before{width:18px;height:2px;border-radius:2px}
+body[data-room="cast"] .hero .meta h2{font-family:var(--sans);font-size:18px;font-weight:650;letter-spacing:-.01em}
+body[data-room="cast"] .presets{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px}
+body[data-room="cast"] .preset{
+  border-radius:var(--r-md);padding:14px 15px;border-color:var(--line2);
+  background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.008));
+}
+body[data-room="cast"] .preset:hover{background:rgba(255,255,255,.05)}
+body[data-room="cast"] .preset.on{box-shadow:inset 3px 0 0 var(--a);border-color:var(--edge);background:var(--soft)}
+body[data-room="cast"] .chip{border-radius:999px;min-height:34px}
+body[data-room="cast"] .toggle{border-radius:var(--r-sm);min-height:34px}
+body[data-room="cast"] .devpick select{border-radius:var(--r-xs);min-height:32px}
+body[data-room="cast"] .shot{border-radius:var(--r-md);border-color:var(--line2)}
+
+/* 书房：页面结构不一样，单独收一收 */
+body:not([data-room]) .page{max-width:1760px;padding:22px 34px 48px}
+body:not([data-room]) .page::before{display:none}
+body:not([data-room]) .top{
+  padding:0 0 13px;margin:0 0 4px;border-bottom:1px solid var(--line2);
+}
+body:not([data-room]) .brand b{font-size:15px;letter-spacing:.12em}
+body:not([data-room]) .hero{
+  gap:28px;padding:24px 24px 22px;margin:12px 0 24px;
+  border:1px solid var(--line2);border-radius:var(--r-xl);
+  background:
+    radial-gradient(520px 220px at 90% -30%, var(--book-soft), transparent 70%),
+    linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));
+  box-shadow:var(--shadow-1);
+}
+body:not([data-room]) .hero h1{font-size:clamp(34px,3.4vw,44px);letter-spacing:.01em}
+body:not([data-room]) .hero h1 span{font-size:.66em}
+body:not([data-room]) .hero .sub{margin-top:9px;font-size:12.8px;line-height:1.85}
+body:not([data-room]) .stats{gap:28px}
+body:not([data-room]) .stat b{font-family:var(--sans);font-size:28px;font-weight:650;letter-spacing:-.04em}
+body:not([data-room]) .stat span{font-size:11px;letter-spacing:.06em}
+body:not([data-room]) .main{grid-template-columns:292px minmax(0,1fr);gap:30px}
+body:not([data-room]) .side{top:16px}
+body:not([data-room]) .card{border-radius:var(--r-lg);border-color:var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.032),rgba(255,255,255,.01));box-shadow:var(--shadow-1)}
+body:not([data-room]) .cap{letter-spacing:.08em}
+body:not([data-room]) .search input{border-radius:var(--r-sm);background:rgba(0,0,0,.16)}
+body:not([data-room]) .search button{border-radius:var(--r-sm);background:var(--brass);color:var(--on-brass);letter-spacing:.02em}
+body:not([data-room]) .search button:hover{background:var(--brass-2)}
+body:not([data-room]) .shelf-item{border-radius:var(--r-sm)}
+body:not([data-room]) .shelf-del{border-radius:3px}
+body:not([data-room]) .rec-more{border-radius:var(--r-sm);background:rgba(255,255,255,.025)}
+body:not([data-room]) .reader-head{
+  border-radius:var(--r-lg);border-color:var(--line2);
+  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+}
+body:not([data-room]) .reader-toolbar{border-radius:var(--r-sm)}
+body:not([data-room]) .reader-body{border-radius:var(--r-sm)}
+
+/* ── 响应式：320 / 768 / 1024 / 1440 ─────────────────────── */
+@media (max-width:1024px){
+  .wrap{padding:20px 24px 34px}
+  .top::before{top:-20px;bottom:-12px}
+  .titlebar h1{font-size:25px}
+  .lede{padding:20px 22px 18px;gap:20px}
+  .figs{gap:24px}
+  body:not([data-room]) .page{padding:18px 24px 42px}
+  body:not([data-room]) .main{grid-template-columns:260px minmax(0,1fr);gap:22px}
+}
+@media (max-width:820px){
+  .top{flex-wrap:wrap;row-gap:9px}
+  .titlebar{order:3;flex-basis:100%;padding-top:2px}
+  .titlebar .sub{display:none}
+  .top-act{margin-left:auto;width:auto;justify-content:flex-end}
+  .lede{padding:18px 18px 16px}
+  .figs{gap:20px}
+  .fig b{font-size:27px}
+  body:not([data-room]) .hero{flex-direction:column;align-items:flex-start;gap:18px;padding:22px 20px}
+  body:not([data-room]) .stats{padding-bottom:0}
+  body:not([data-room]) .main{grid-template-columns:1fr;gap:18px}
+  body:not([data-room]) .side{position:static;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  body:not([data-room]) .side>.card:first-child{grid-column:1/-1}
+}
+@media (max-width:620px){
+  .wrap{padding:16px 15px 26px}
+  .top::before{top:-16px;bottom:-10px}
+  .top{gap:9px;padding:6px 0 10px}
+  .back,.ww-home{min-height:40px;padding:8px 10px;font-size:12px}
+  .rooms-nav{width:40px;padding:0;min-height:40px}
+  .rooms-nav span{display:none}
+  .titlebar h1{font-size:23px}
+  .lede{padding:16px 16px 14px;border-radius:var(--r-lg);gap:16px}
+  .lede p{font-size:13.5px;line-height:1.8}
+  .figs{width:100%;justify-content:space-between;gap:12px}
+  .fig b{font-size:24px}
+  .fig span{font-size:11px}
+  .btn{min-height:40px;padding:9px 13px}
+  .btn.sm{min-height:34px}
+  .chip{min-height:34px;padding:6px 10px}
+  .modal{padding:12px}
+  .sheet{padding:20px 18px;border-radius:var(--r-lg)}
+  .empty{padding:38px 18px}
+  body:not([data-room]) .page{padding:14px 15px 32px}
+  body:not([data-room]) .hero{padding:18px 16px;border-radius:var(--r-lg)}
+  body:not([data-room]) .hero h1{font-size:32px}
+  body:not([data-room]) .side{grid-template-columns:1fr}
+  body:not([data-room]) .side>.card:first-child{grid-column:auto}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+/* ── 手机顶栏：标题回到第一行，操作区单独一行 ─────────────────
+   之前桌面式顶栏在手机上会把标题挤到第三行（回客厅 / 操作 / 标题），
+   不同房间因为按钮数量不同还会跳行。这里只在有 data-room 的房内页生效。 */
+@media (max-width:820px){
+  body[data-room] .titlebar{order:0;flex:1 1 auto;width:auto;min-width:0;padding-top:0}
+  body[data-room] .top-act{order:2;width:100%;justify-content:flex-end;flex-wrap:wrap}
+
+  /* 笔记卡在手机上单列，标题不再被压成「看…」「客…」。 */
+  body[data-room="notes"] #list.grid.c2{grid-template-columns:1fr}
+
+  /* 书房：手机顺序改成 搜索 → 搜索结果 → 书架 → 书源库。
+     side 用 display:contents 拆成三个卡片，stage 插到中间。 */
+  body:not([data-room]) .main{display:flex;flex-direction:column;align-items:stretch}
+  body:not([data-room]) .main .side{display:contents}
+  body:not([data-room]) .main .side .search-card{order:1}
+  body:not([data-room]) .main .stage{order:2}
+  body:not([data-room]) .main .side .card:nth-child(2){order:3}
+  body:not([data-room]) .main .side .source-card{order:4}
+}
+
+/* 标签回胶囊（2026-12-02）：只有短标签走满圆，面板/卡片仍是 3px 方角 */
+html body .chip,
+html body .tag,
+html body .badge,
+html body .tagline,
+html body .kind,
+html body .group-chips button,
+html body .empty-chips button,
+html body .suggest button{border-radius:999px}

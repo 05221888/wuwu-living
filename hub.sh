@@ -1,5 +1,5 @@
 #!/bin/bash
-# 五五客厅 · 启停脚本
+# 大肥猪 · 启停脚本
 # 用法: ./hub.sh start|stop|restart|status|log|open|install|uninstall
 set -u
 

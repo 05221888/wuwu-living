@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>影库 · 大肥猪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%238FA9C4' text-anchor='middle'%3E影%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
+<style>
+  :root{ --a:#8FA9C4; --soft:rgba(143,169,196,.13); --edge:rgba(143,169,196,.36); }
+  body[data-room]{ --a:#8FA9C4; }
+
+  html,body{height:100%}
+  body{display:flex;flex-direction:column;overflow:hidden}
+  .wrap{
+    display:flex;flex-direction:column;flex:1;min-height:0;width:100%;
+    max-width:1240px;padding:22px 40px 0;
+  }
+  .top{flex:none}
+  .titlebar .sub{max-width:340px}
+
+  .seg-bar{display:flex;align-items:center;gap:14px;padding:16px 0 10px;flex-wrap:wrap;flex:none}
+  .seg{
+    display:inline-flex;padding:3px;gap:2px;
+    border:1px solid var(--line2);border-radius:3px;background:rgba(255,255,255,.028);
+  }
+  .seg button{
+    display:inline-flex;align-items:center;gap:7px;
+    font:500 12.5px/1 var(--sans);color:var(--muted);background:transparent;border:0;
+    padding:8px 15px;border-radius:3px;cursor:pointer;transition:.16s;
+  }
+  .seg button:hover{color:var(--ink)}
+  .seg button.on{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
+  .seg button b{
+    font:600 11px/1 var(--sans);font-variant-numeric:tabular-nums;
+    padding:3px 6px;border-radius:3px;background:rgba(255,255,255,.07);color:var(--faint);
+  }
+  .seg button.on b{background:rgba(143,169,196,.22);color:var(--a)}
+  .seg-note{font-size:11.5px;color:var(--faint);letter-spacing:.02em;margin-left:auto}
+
+  .panes{flex:1;min-height:0;position:relative;border-top:1px solid var(--line2)}
+  .panes iframe{
+    position:absolute;inset:0;width:100%;height:100%;border:0;display:block;
+    background:transparent;color-scheme:dark;
+  }
+  .panes iframe[hidden]{display:none}
+  .pane-hint{
+    position:absolute;inset:0;display:grid;place-items:center;
+    font-size:12px;color:var(--faint);letter-spacing:.04em;pointer-events:none;
+  }
+
+  @media (max-width:700px){
+    .wrap{padding:16px 16px 0}
+    .seg button{padding:7px 12px}
+  }
+</style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+</head>
+<body data-room="media">
+<div class="wrap">
+
+  <header class="top">
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <div class="titlebar">
+      <h1><i></i>影库</h1>
+      <span class="sub">下的和在的，一个入口；点开就接着看</span>
+    </div>
+    <div class="top-act" id="acts"></div>
+  </header>
+
+  <div class="seg-bar">
+    <div class="seg" id="seg" role="tablist" aria-label="分段">
+      <button type="button" data-tab="download" class="on" role="tab" aria-selected="true">下载中 <b id="cDl">—</b></button>
+      <button type="button" data-tab="library" role="tab" aria-selected="false">在库里 <b id="cLib">—</b></button>
+    </div>
+    <span class="seg-note" id="segNote">—</span>
+  </div>
+
+  <div class="panes" id="panes">
+    <iframe id="pane-download" data-tab="download" src="/download/?inner=1" title="下载"></iframe>
+    <iframe id="pane-library" data-tab="library" title="媒体库" hidden></iframe>
+  </div>
+
+</div>
+
+<script src="/assets/toast.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var TAB = (function () {
+    var t = new URLSearchParams(location.search).get('tab');
+    return t === 'library' ? 'library' : 'download';
+  })();
+  var LIB_SRC = '/library/?inner=1';
+  var loaded = { download: true, library: false };
+
+  var frames = { download: $('#pane-download'), library: $('#pane-library') };
+  var counts = { dl: 0, lib: 0, speed: 0, paused: 0 };
+
+  /* 把子页面自己的头尾藏掉：只留内容，看起来才像一个房间里的两段 */
+  var INNER_CSS = [
+    '.top{display:none!important}',
+    '.foot{display:none!important}',
+    '.grain{display:none!important}',
+    '#ww-notify-entry,#ww-notify-panel{display:none!important}',
+    'body{background:transparent!important;overflow-y:auto}',
+    '.wrap{max-width:none!important;padding:14px 0 18px!important}',
+    '.wrap::before{display:none!important}',
+    '.lede{padding:6px 0 14px!important}',
+    'body{--a:#8FA9C4!important;--soft:rgba(143,169,196,.13)!important;--edge:rgba(143,169,196,.36)!important;--glow:rgba(143,169,196,.40)!important}'
+  ].join('\n');
+
+  function dress(frame) {
+    try {
+      var doc = frame.contentDocument;
+      if (!doc || !doc.head) return;
+      if (doc.getElementById('ww-media-inner')) return;
+      var st = doc.createElement('style');
+      st.id = 'ww-media-inner';
+      st.textContent = INNER_CSS;
+      doc.head.appendChild(st);
+    } catch (e) {}
+  }
+
+  function callInside(tab, id) {
+    var f = frames[tab];
+    try {
+      var el = f.contentDocument && f.contentDocument.getElementById(id);
+      if (el) { el.click(); return true; }
+      if (window.toast) toast('这一页还在加载，稍等一下', 'info');
+    } catch (e) {
+      if (window.toast) toast('这一页还在加载，稍等一下', 'info');
+    }
+    return false;
+  }
+
+  /* 分段上的动作按钮：直接借子页面自己的入口，不重复实现一遍 */
+  function paintActs() {
+    var host = $('#acts');
+    // 只清自己画的按钮：room-nav 的「标签」入口也挂在这个容器里，整块清掉它就不见了
+    Array.prototype.slice.call(host.querySelectorAll('[data-own]')).forEach(function (b) { b.remove(); });
+    if (TAB === 'download') {
+      host.appendChild(btn('清空已完成', 'ghost', function () { callInside('download', 'btnClear'); }));
+      host.appendChild(btn('加入下载', 'primary', function () { callInside('download', 'btnNew'); }));
+    } else {
+      host.appendChild(btn('重新扫描', 'primary', function () { callInside('library', 'btnScan'); }));
+    }
+    function btn(text, kind, fn) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn' + (kind === 'primary' ? ' primary' : (kind === 'ghost' ? ' ghost' : ''));
+      b.setAttribute('data-own', '1');
+      b.textContent = text;
+      b.addEventListener('click', fn);
+      return b;
+    }
+  }
+
+  function paintTabs() {
+    Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function (b) {
+      var on = b.getAttribute('data-tab') === TAB;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    Object.keys(frames).forEach(function (k) {
+      frames[k].hidden = k !== TAB;
+    });
+    var note;
+    if (TAB === 'download') {
+      note = counts.dl
+        ? (counts.dl + ' 个在跑' + (counts.speed ? ' · 合计 ' + fmtSpeed(counts.speed) : ''))
+        : (counts.paused ? (counts.paused + ' 个暂停着') : '现在没有任务在跑');
+    } else {
+      note = counts.lib ? ('库里 ' + counts.lib + ' 部，看到哪记在本地') : '库里还空着，先下载一部';
+    }
+    $('#segNote').textContent = note;
+    $('#cDl').textContent = counts.dl || '0';
+    $('#cLib').textContent = counts.lib || '0';
+  }
+
+  function fmtSpeed(n) {
+    if (!n) return '0 B/s';
+    var u = ['B/s', 'KB/s', 'MB/s', 'GB/s'], i = 0, v = n;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i += 1; }
+    return (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10) + ' ' + u[i];
+  }
+
+  function switchTo(tab) {
+    if (tab !== 'download' && tab !== 'library') return;
+    TAB = tab;
+    if (tab === 'library' && !loaded.library) {
+      loaded.library = true;
+      frames.library.src = LIB_SRC;
+    }
+    paintTabs();
+    paintActs();
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set('tab', tab);
+      history.replaceState(null, '', u);
+    } catch (e) {}
+  }
+
+  document.getElementById('seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]');
+    if (b) switchTo(b.getAttribute('data-tab'));
+  });
+
+  /* 数字从客厅总览里拿，省得为了两个计数把两个大列表都拉一遍 */
+  function pull() {
+    fetch('/api/home/summary', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var m = j && j.rooms && j.rooms.media;
+        if (!m) return;
+        counts.dl = m.downloading || 0;
+        counts.paused = m.paused || 0;
+        counts.speed = m.speed || 0;
+        counts.lib = m.library || 0;
+        paintTabs();
+      })
+      .catch(function () {});
+  }
+
+  Object.keys(frames).forEach(function (k) {
+    frames[k].addEventListener('load', function () {
+      if (!frames[k].getAttribute('src')) return;
+      dress(frames[k]);
+    });
+  });
+
+  // 子页面里操作完（加任务、扫完盘）数字要跟着变
+  setInterval(pull, 6000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) pull();
+  });
+
+  if (TAB === 'library') {
+    loaded.library = true;
+    frames.library.src = LIB_SRC;
+  }
+  paintTabs();
+  paintActs();
+  pull();
+})();
+</script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
+</body>
+</html>

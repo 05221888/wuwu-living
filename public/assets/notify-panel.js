@@ -1,4 +1,4 @@
-/* 五五客厅 · 消息回看入口（S8 契约第③条）
+/* 大肥猪 · 消息回看入口（S8 契约第③条）
  *
  * 为什么单独一个文件、而不是改 8 个页面的 HTML：
  *   8 页的页脚结构并不统一（书房、投屏没有 <footer>），
@@ -54,7 +54,10 @@
       '#' + PANEL + ' li{list-style:none;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07)}' +
       '#' + PANEL + ' li:last-child{border-bottom:0}' +
       '#' + PANEL + ' time{color:var(--muted,#c9c4bb);margin-right:8px;font-variant-numeric:tabular-nums}' +
-      '#' + PANEL + ' .empty{color:var(--muted,#c9c4bb);opacity:.75}';
+      '#' + PANEL + ' .empty{color:var(--muted,#c9c4bb);opacity:.75}' +
+      '#' + ID + '.is-idle{opacity:.55}' +
+      // 常驻按钮会压住页脚最后一行（地址/更新时间），给 body 让出一条安全带
+      'body{padding-bottom:56px}';
     (document.head || document.documentElement).appendChild(st);
   }
 
@@ -77,8 +80,11 @@
     var btn = document.getElementById(ID);
     if (!btn) return;
     var n = window.Notify.count();
+    // 入口必须一直在（回归契约：关掉浮层后还能回看），
+    // 但没消息时压暗，别和页面主操作抢注意力。
     btn.innerHTML = n ? '消息记录 <b>' + n + '</b>' : '消息记录';
     btn.hidden = false;
+    btn.classList.toggle('is-idle', n === 0);
   }
 
   function mount() {

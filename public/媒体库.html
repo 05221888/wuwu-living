@@ -1,51 +1,90 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>媒体库 · 五五客厅</title>
+<title>媒体库 · 大肥猪</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%239cac69' text-anchor='middle'%3E影%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/room.css">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
 <style>
   /* ── 海报墙 ── */
-  .poster-card{display:flex;flex-direction:column;cursor:pointer;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.042),rgba(255,255,255,.012));transition:.18s}
-  .poster-card:hover{border-color:var(--edge);transform:translateY(-2px)}
+  .poster-card{display:flex;flex-direction:column;cursor:pointer;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.042),rgba(255,255,255,.012));transition:.18s}
+.poster-card:hover{border-color:var(--edge);transform:translateY(-2px)}
+/* 已看进度：压在封面底边，和集数徽标分居左右 */
+.poster .seen{
+  position:absolute;left:8px;right:auto;bottom:8px;padding:2px 6px;border-radius:3px;
+  background:rgba(9,12,10,.78);border:1px solid rgba(156,172,105,.45);
+  font-size:11px;letter-spacing:.02em;color:#cfd8b0;backdrop-filter:blur(6px);
+}
+.poster .seen + .ep{left:auto;right:8px}
   .poster{position:relative;aspect-ratio:2/3;background:
     radial-gradient(90% 70% at 50% 0%,var(--soft),transparent 70%),
     linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
     overflow:hidden}
-  .poster img{width:100%;height:100%;object-fit:cover}
+.poster img{width:100%;height:100%;object-fit:cover}
+.poster .frame{position:absolute;inset:0;z-index:1}
   .poster .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-family:var(--serif);color:var(--a)}
   .poster .ph b{font-size:46px;font-weight:600;line-height:1;text-shadow:0 0 26px var(--soft)}
   .poster .ph span{font-family:var(--sans);font-size:11px;letter-spacing:.14em;color:rgba(239,233,223,.48)}
-  .poster .rate{position:absolute;top:8px;left:8px;background:rgba(11,12,14,.8);color:var(--a);font-size:11px;padding:2px 7px;border-radius:6px;letter-spacing:.04em}
-  .poster .ep{position:absolute;bottom:8px;right:8px;background:rgba(11,12,14,.8);color:var(--muted);font-size:11px;padding:2px 7px;border-radius:6px}
-  .poster .card-del{position:absolute;top:8px;right:8px;z-index:3;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(239,233,221,.2);border-radius:2px;background:rgba(10,13,11,.78);color:rgba(239,233,221,.62);font:13px/1 var(--sans);opacity:.9;transition:.16s}
+  .poster .rate{position:absolute;top:8px;left:8px;background:rgba(11,12,14,.8);color:var(--a);font-size:11px;padding:2px 7px;border-radius:3px;letter-spacing:.04em}
+  .poster .ep{position:absolute;bottom:8px;right:8px;background:rgba(11,12,14,.8);color:var(--muted);font-size:11px;padding:2px 7px;border-radius:3px}
+  /* 移出是破坏性操作：不要让它常驻在每一张封面上（手机尤其容易误触）。
+     桌面悬停/键盘聚焦时才露出来，触屏设备收进详情弹窗。 */
+  .poster .card-del{position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(239,233,221,.2);border-radius:2px;background:rgba(10,13,11,.78);color:rgba(239,233,221,.62);font:13px/1 var(--sans);opacity:0;transition:.16s}
+  .poster-card:hover .card-del,.poster-card:focus-within .card-del{opacity:1}
   .poster .card-del:hover,.poster .card-del:focus-visible{color:var(--danger);border-color:rgba(222,66,23,.55);background:rgba(222,66,23,.14);outline:none}
   .poster-info{padding:12px 13px 13px;display:flex;flex-direction:column;gap:5px}
   .poster-info .t{font-size:13.5px;font-weight:600;letter-spacing:.02em;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .poster-info .s{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .viewtog{display:inline-flex;border:1px solid var(--line);border-radius:2px;overflow:hidden;flex:0 0 auto}
+  .viewtog button{background:transparent;border:0;color:var(--muted);font:11px/1 var(--sans);padding:7px 10px;cursor:pointer;letter-spacing:.05em}
+  .viewtog button.on{background:var(--soft);color:var(--ink)}
+  .viewtog button+button{border-left:1px solid var(--line)}
+  /* 列表视图：没有海报的片子不该在墙上占一整块 2:3 的空卡 */
+  .lib-list{display:flex;flex-direction:column;gap:8px}
+  .lib-row{display:flex;align-items:center;gap:12px;padding:9px 11px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.018);cursor:pointer;transition:.16s}
+  .lib-row:hover{border-color:var(--edge);background:rgba(255,255,255,.04)}
+  .lib-row .thumb{width:42px;height:58px;flex:0 0 auto;border-radius:3px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;font-family:var(--serif);color:var(--a);font-size:20px}
+  .lib-row .thumb img{width:100%;height:100%;object-fit:cover}
+  .lib-row .grow{flex:1;min-width:0}
+  .lib-row .t{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lib-row .s{font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lib-row .pg{height:2px;border-radius:2px;background:var(--line);margin-top:7px;overflow:hidden}
+  .lib-row .pg i{display:block;height:100%;background:var(--a)}
+  .lib-row .tail{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+  .lib-row .seenp{font-size:11px;color:var(--muted);white-space:nowrap}
+  .lib-row .row-del{width:26px;height:26px;border:1px solid var(--line);border-radius:2px;background:transparent;color:var(--faint);cursor:pointer;line-height:1}
+  .lib-row .row-del:hover{color:var(--danger);border-color:rgba(222,66,23,.55)}
+  @media(max-width:760px){.viewtog button{padding:7px 9px}.lib-row{gap:9px;padding:8px}.lib-row .thumb{width:36px;height:50px}.lib-row .t{font-size:13px}.lib-row .row-del{display:none}}
 
   /* ── 继续观看横条 ── */
   .continue{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
-  .cont-item{display:flex;gap:11px;min-width:310px;max-width:310px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:rgba(255,255,255,.025);transition:.16s}
+  .cont-item{display:flex;gap:11px;min-width:310px;max-width:310px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;cursor:pointer;background:rgba(255,255,255,.025);transition:.16s}
   .cont-item:hover{border-color:var(--edge);background:rgba(255,255,255,.05)}
-  .cont-thumb{width:46px;height:66px;border-radius:6px;background:var(--soft);flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:var(--a);font-family:var(--serif);font-size:20px}
-  .cont-thumb img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+  .cont-thumb{width:46px;height:66px;border-radius:3px;background:var(--soft);flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:var(--a);font-family:var(--serif);font-size:20px}
+.cont-thumb img{width:100%;height:100%;object-fit:cover;border-radius:3px}
+.cont-thumb .frame{position:absolute;inset:0;z-index:1}
+.cont-thumb{position:relative}
+.cont-play{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:#f2ede3;background:rgba(8,11,9,.42);opacity:0;transition:.16s;border-radius:3px;
+}
+.cont-item:hover .cont-play,.cont-item:focus-visible .cont-play{opacity:1}
   .cont-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
   .cont-body .t{font-size:12.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cont-body .s{font-size:11px;color:var(--faint)}
 
   /* ── 详情弹层 ── */
   .detail-body{display:flex;gap:18px}
-  .detail-poster{width:152px;flex:0 0 auto;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--a);font-family:var(--serif);font-size:42px}
+  .detail-poster{width:152px;flex:0 0 auto;aspect-ratio:2/3;border-radius:3px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--a);font-family:var(--serif);font-size:42px}
   .detail-poster img{width:100%;height:100%;object-fit:cover}
   .detail-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
   .meta-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .meta-row .big-rate{font-family:var(--serif);font-size:20px;color:var(--a)}
   .intro{font-size:12.5px;line-height:1.85;color:var(--muted)}
   .files{display:flex;flex-direction:column;gap:8px}
-  .file-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line2);border-radius:9px}
+  .file-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line2);border-radius:3px}
   .file-row.playing{border-color:var(--edge);background:var(--soft)}
   .file-row .info{flex:1;min-width:0}
   .file-row .name{font-size:12.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -54,7 +93,7 @@
 
   /* ── 内嵌播放器 ── */
   .player{margin-top:16px}
-  .player video{width:100%;max-height:46vh;background:#000;border-radius:10px;display:block}
+  .player video{width:100%;max-height:46vh;background:#000;border-radius:3px;display:block}
   .player-bar{display:flex;align-items:center;gap:10px;margin-top:8px}
   .player-bar span{font-size:11px;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -74,22 +113,28 @@
     .poster-info .s{font-size:11px}
     .poster .rate{font-size:11px;padding:2px 6px;top:6px;left:6px}
     .poster .ep{font-size:11px;padding:2px 6px;bottom:6px;right:6px}
-    .poster .card-del{top:6px;right:6px;width:22px;height:22px;font-size:12px}
+    .poster .card-del{top:6px;right:6px;width:22px;height:22px;font-size:12px;display:none}
+    /* 横滑只露出半张卡，看着像坏了；手机改成上下排，两部都看得全 */
+    #continueRow{display:grid;grid-template-columns:1fr;gap:8px}
+    #continueRow .cont-item{width:100%;max-width:none}
     .toolbar .stat-inline{margin-left:0;flex:0 1 auto;min-width:0;white-space:nowrap;font-size:11px}
     .toolbar .search{flex:1 1 100%;min-width:0}
+    .lib-row .t{font-size:14px}
+    .lib-row .s,.lib-row .seenp,.poster-info .s,.toolbar .stat-inline,.cont-body .s{font-size:12px}
     #btnRestore{flex:0 0 auto;white-space:nowrap;padding:9px 10px}
     .detail-body{flex-direction:column}
     .detail-poster{width:110px}
     .cont-item{min-width:260px;max-width:260px}
   }
 </style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
 </head>
 <body data-room="library">
 <div class="grain" aria-hidden="true"></div>
 
 <div class="wrap">
   <header class="top">
-    <a class="ww-home" href="/" title="返回五五客厅" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
     <div class="titlebar">
       <h1><i></i>媒体库</h1>
       <span class="sub">本地影片聚合 · 豆瓣刮削 · 断点续播</span>
@@ -108,7 +153,7 @@
       <div class="fig"><b id="fTotal">—</b><span>个文件</span></div>
       <div class="fig"><b id="fMovies">—</b><span>电影</span></div>
       <div class="fig"><b id="fSeries">—</b><span>剧集</span></div>
-      <div class="fig"><b id="fScraped">—</b><span>已匹配豆瓣</span></div>
+      <div class="fig"><b id="fScraped">—</b><span>部有简介</span></div>
     </div>
   </section>
 
@@ -127,12 +172,16 @@
     </label>
     <span class="stat-inline" id="scanInfo"></span>
     <button class="btn sm ghost" id="btnRestore" type="button" hidden>恢复已隐藏 <span id="hiddenCount">0</span> 部</button>
+    <div class="viewtog" id="viewTog" role="group" aria-label="切换海报墙或列表">
+      <button type="button" data-view="grid">海报</button>
+      <button type="button" data-view="list">列表</button>
+    </div>
   </div>
 
   <div id="list" class="grid auto"></div>
 
   <footer class="foot">
-    <span>数据落在 runtime/library.json · 海报缓存 runtime/library/posters · 重启客厅也在</span>
+    <span>影片和海报都留在这台电脑上 · 重启客厅仍在</span>
     <span id="updated">—</span>
   </footer>
 </div>
@@ -173,7 +222,13 @@
 <script>
 (function () {
   'use strict';
-  var S = { items: [], q: '', detail: null, current: null, reportTimer: null, scanPoll: null };
+  var S = { items: [], q: '', detail: null, current: null, reportTimer: null, scanPoll: null,
+    view: (function () {
+      try {
+        var v = localStorage.getItem('ww.library.view');
+        return v === 'list' || v === 'grid' ? v : 'auto';
+      } catch (e) { return 'auto'; }
+    })() };
   var $ = function (s, el) { return (el || document).querySelector(s); };
 
   var TYPE_NAME = { movie: '电影', tv: '剧集', drama: '剧集' };
@@ -185,7 +240,14 @@
     });
   }
 
-  function titleOf(g) { return (g.scrape && g.scrape.title) || g.localTitle || '未命名'; }
+  function titleOf(g) {
+    var raw = (g.scrape && g.scrape.title) || g.localTitle || '未命名';
+    // 有些文件名用「字.字.字」隔开（下载器为躲识别很常见），
+    // 直接显示就是「x u u 9 2 c o m」这种一字一顿的标题，读起来费劲。
+    var parts = String(raw).trim().split(/\s+/);
+    if (parts.length > 2 && parts.every(function (x) { return x.length === 1; })) raw = parts.join('');
+    return String(raw).replace(/[-_\s]+$/, '') || '未命名';
+  }
   function yearOf(g) { return (g.scrape && g.scrape.year) || g.year || ''; }
   function typeOf(g) {
     var t = (g.scrape && g.scrape.type) || g.kind;
@@ -221,10 +283,16 @@
         var sc = d.scan || {};
         $('#scanInfo').textContent = sc.running
           ? (sc.message || '正在扫描…') + '（已找到 ' + sc.found + ' 个文件）'
-          : (sc.message || '已扫描') + ' · 已匹配 ' + (S.items || []).filter(function (g) { return g.scrape; }).length + ' 部';
+          : (sc.message || '已扫描') + ' · ' + (S.items || []).filter(function (g) { return g.scrape; }).length + ' 部有简介';
         $('#updated').textContent = d.updatedAt ? '更新于 ' + new Date(d.updatedAt).toTimeString().slice(0, 8) : '—';
         paintHidden(d.hiddenCount);
         paintContinue();
+        // 一部海报都没刮到时，海报墙只是四块 2:3 的空格子；自动先给列表。
+        // 用户手动切过一次就会存下明确偏好，不再自动改。
+        if (S.view === 'auto') {
+          var withPoster = S.items.filter(function (g) { return !!g.posterUrl; }).length;
+          S.view = withPoster >= Math.ceil(S.items.length / 2) ? 'grid' : 'list';
+        }
         paint();
         firstLoad = false;   // 首屏成功后才停止铺骨架，之后的操作刷新不再闪
       })
@@ -296,19 +364,25 @@
     $('#continueRow').innerHTML = watched.map(function (w, i) {
       var g = w.g, f = w.f;
       var ratio = f.progress.duration > 0 ? Math.min(1, f.progress.seconds / f.progress.duration) : 0;
-      var thumb = g.posterUrl
-        ? '<img src="' + esc(g.posterUrl) + '" alt="">'
-        : '<span>' + esc((titleOf(g) || '影').slice(0, 1)) + '</span>';
+      // 继续观看优先给「电影正放到的那一帧」：用户是靠画面认片的，
+      // 一个字母缩略图等于让他重新读一遍标题。
+      var fi = Math.max(0, (g.files || []).indexOf(f));
+      var frameUrl = '/api/library/frame?id=' + encodeURIComponent(g.id) + '&i=' + fi + '&w=480';
+      var thumb = '<span>' + esc((titleOf(g) || '影').slice(0, 1)) + '</span>' +
+        '<img class="frame" src="' + esc(frameUrl) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
       var ep = f.episode ? '第 ' + f.episode + ' 集' : '继续观看';
-      return '<div class="cont-item" data-id="' + esc(g.id) + '" data-i="' + i + '">' +
-        '<div class="cont-thumb">' + thumb + '</div>' +
+      return '<div class="cont-item" data-id="' + esc(g.id) + '" data-file="' + fi + '" tabindex="0" role="button" aria-label="继续观看 ' + esc(titleOf(g)) + '">' +
+        '<div class="cont-thumb">' + thumb + '<i class="cont-play" aria-hidden="true">▶</i></div>' +
         '<div class="cont-body"><div class="t">' + esc(titleOf(g)) + '</div>' +
         '<div class="s">' + esc(ep) + ' · 看到 ' + Math.round(ratio * 100) + '%</div>' +
         '<div class="bar thin"><i style="width:' + Math.round(ratio * 100) + '%"></i></div></div>' +
         '</div>';
     }).join('');
     Array.prototype.forEach.call($('#continueRow').children, function (c) {
-      c.onclick = function () { openDetail(c.getAttribute('data-id')); };
+      c.onclick = function () { openDetail(c.getAttribute('data-id'), Number(c.getAttribute('data-file'))); };
+      c.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); }
+      };
     });
   }
 
@@ -319,7 +393,45 @@
     return hay.indexOf(q) >= 0;
   }
 
+  function seenOf(g) {
+    var seen = 0;
+    (g.files || []).forEach(function (f) {
+      if (f.progress && f.progress.duration > 0) {
+        seen = Math.max(seen, Math.min(1, f.progress.seconds / f.progress.duration));
+      }
+    });
+    return seen;
+  }
+
+  function rowCard(g) {
+    var seen = seenOf(g);
+    var meta = [yearOf(g), typeOf(g)].filter(Boolean).join(' · ') || '本地文件';
+    if (g.kind === 'series' && g.fileCount) meta += ' · ' + g.fileCount + ' 集';
+    var thumb = g.posterUrl
+      ? '<img src="' + esc(g.posterUrl) + '" alt="" loading="lazy">'
+      : esc((titleOf(g) || '影').slice(0, 1));
+    return '<div class="lib-row" data-id="' + esc(g.id) + '">' +
+      '<div class="thumb">' + thumb + '</div>' +
+      '<div class="grow"><div class="t">' + esc(titleOf(g)) + '</div><div class="s">' + esc(meta) + '</div>' +
+      (seen > 0 ? '<div class="pg"><i style="width:' + Math.round(seen * 100) + '%"></i></div>' : '') +
+      '</div>' +
+      '<div class="tail">' + (seen > 0 ? '<span class="seenp">看到 ' + Math.round(seen * 100) + '%</span>' : '') +
+      '<button class="row-del" type="button" data-del="' + esc(g.id) + '" title="移出媒体库（不删本地文件）" aria-label="移出媒体库">×</button></div>' +
+      '</div>';
+  }
+
+  function paintViewTog() {
+    var box = $('#viewTog');
+    if (!box) return;
+    Array.prototype.forEach.call(box.children, function (b) {
+      var on = b.getAttribute('data-view') === S.view;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
   function paint() {
+    paintViewTog();
     var list = $('#list');
     var shown = S.items.filter(match);
     if (!shown.length) {
@@ -331,18 +443,41 @@
         '</div>';
       return;
     }
+    if (S.view === 'list') {
+      list.className = 'lib-list';
+      list.innerHTML = shown.map(rowCard).join('');
+      Array.prototype.forEach.call(list.children, function (c) {
+        var gid = c.getAttribute('data-id');
+        var g = groupById(gid);
+        c.onclick = function (e) {
+          if (e.target.closest && e.target.closest('[data-del]')) return;
+          openDetail(gid);
+        };
+        var del = c.querySelector('[data-del]');
+        if (del) del.onclick = function (e) {
+          e.preventDefault(); e.stopPropagation();
+          if (g) deleteGroup(g.id, titleOf(g));
+        };
+      });
+      return;
+    }
     list.className = 'grid auto';
     list.innerHTML = shown.map(function (g) {
       var rate = g.scrape && g.scrape.rate ? g.scrape.rate : '';
+      // 没刮到海报就用第一帧顶上——比大字母更能帮人认出这部片。
       var img = g.posterUrl
         ? '<img src="' + esc(g.posterUrl) + '" alt="" loading="lazy">'
         : '<div class="ph"><b>' + esc((titleOf(g) || '影').slice(0, 1)) + '</b><span>暂无海报</span></div>';
       var epBadge = g.kind === 'series' ? '<span class="ep">' + g.fileCount + ' 集</span>' : '';
       var meta = [yearOf(g), typeOf(g)].filter(Boolean).join(' · ');
+      // 正在看的片子，在墙上也要看得出来 —— 否则「继续观看」只在上面一条，
+      // 用户还得自己回忆这部片看到哪了。
+      var seen = seenOf(g);
+      var seenBadge = seen > 0 ? '<span class="seen">看到 ' + Math.round(seen * 100) + '%</span>' : '';
       return '<div class="poster-card" data-id="' + esc(g.id) + '">' +
         '<div class="poster">' + img +
         '<button class="card-del" type="button" data-del="' + esc(g.id) + '" title="移出媒体库（不删本地文件）" aria-label="移出媒体库">×</button>' +
-        (rate ? '<span class="rate">★ ' + esc(rate) + '</span>' : '') + epBadge +
+        (rate ? '<span class="rate">★ ' + esc(rate) + '</span>' : '') + epBadge + seenBadge +
         '</div>' +
         '<div class="poster-info"><div class="t">' + esc(titleOf(g)) + '</div>' +
         '<div class="s">' + esc(meta || '本地文件') + '</div></div>' +
@@ -366,7 +501,8 @@
 
   /* ── 详情 ── */
 
-  function openDetail(id) {
+  function openDetail(id, playIndex) {
+    S.pendingPlay = (typeof playIndex === 'number' && isFinite(playIndex)) ? playIndex : null;
     wwFetch('/api/library/detail?id=' + encodeURIComponent(id), { cache: 'no-store', timeout: 30000 })
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -375,6 +511,13 @@
         renderDetail(d.item);
         $('#modal').classList.add('on');
         $('#modal').setAttribute('aria-hidden', 'false');
+        // 「继续观看」点了就该接着看，不该再让他在详情里找一次播放按钮
+        if (S.pendingPlay != null) {
+          var idx = S.pendingPlay;
+          S.pendingPlay = null;
+          var row = $('#dFiles').children[idx];
+          if (row) playFile(d.item, d.item.files[idx], row);
+        }
       })
       .catch(function (e) { toast(wwDescribeError(e), 'err'); });
   }
@@ -388,7 +531,7 @@
     // 海报
     var $p = $('#dPoster');
     if (g.posterUrl) {
-      $p.innerHTML = '<img src="' + esc(g.posterUrl) + '" alt="">';
+      $p.innerHTML = '<img src="' + esc(g.posterUrl) + '" alt="" loading="lazy" decoding="async">';
     } else {
       $p.textContent = (titleOf(g) || '影').slice(0, 1);
     }
@@ -547,7 +690,7 @@
         var sc = d.scan || {};
         $('#scanInfo').textContent = sc.running
           ? (sc.message || '正在扫描…') + '（已找到 ' + sc.found + ' 个文件）'
-          : (sc.message || '已扫描') + ' · 已匹配 ' + (S.items || []).filter(function (g) { return g.scrape; }).length + ' 部';
+          : (sc.message || '已扫描') + ' · ' + (S.items || []).filter(function (g) { return g.scrape; }).length + ' 部有简介';
         if (sc.running) {
           S.scanPoll = setTimeout(pollStatus, 1800);
         } else {
@@ -574,6 +717,15 @@
 
   $('#btnClose').onclick = function () { close(false); };
   $('#modal').onclick = function (e) { if (e.target.id === 'modal') close(false); };
+  var viewTog = $('#viewTog');
+  if (viewTog) Array.prototype.forEach.call(viewTog.children, function (b) {
+    b.onclick = function () {
+      S.view = b.getAttribute('data-view');
+      try { localStorage.setItem('ww.library.view', S.view); } catch (e) {}
+      paint();
+    };
+  });
+
   $('#btnRestore').onclick = restoreHidden;
   $('#btnDelete').onclick = function () {
     if (S.detail) deleteGroup(S.detail.id, titleOf(S.detail));
@@ -610,5 +762,7 @@
   }, 30000);
 })();
 </script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
 </body>
 </html>

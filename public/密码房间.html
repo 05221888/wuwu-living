@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资料 · 大肥猪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%23B07FD6' text-anchor='middle'%3E锁%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
+<style>
+  :root{ --a:var(--vault,#B07FD6); --soft:rgba(176,127,214,.10); }
+  body[data-room]{ --a:#B07FD6; }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 24px 60px}
+  .top{margin-bottom:18px}
+  .titlebar h1{font-family:var(--serif)}
+  .card{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);box-shadow:var(--shadow-1);padding:26px}
+  .login-wrap{max-width:420px;margin:9vh auto 0}
+  .lockmark{width:52px;height:52px;border-radius:3px;display:flex;align-items:center;justify-content:center;
+    background:var(--soft);border:1px solid var(--line);color:var(--a);font-size:24px;margin-bottom:16px}
+  .card h2{font:600 18px/1.4 var(--serif);margin:0 0 6px}
+  .card p.sub{color:var(--muted);font-size:12.5px;margin:0 0 20px}
+  .field{display:flex;gap:9px;flex-wrap:wrap}
+  .field input, .filters input[type=text], .filters select{
+    flex:1 1 220px;min-width:0;height:42px;padding:0 13px;border-radius:var(--r-sm);
+    border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:13px var(--sans);outline:none}
+  .field input:focus,.filters input:focus,.filters select:focus{border-color:var(--a)}
+  .btn{height:42px;padding:0 16px;border-radius:var(--r-sm);border:1px solid var(--line);
+    background:var(--panel-2);color:var(--ink);font:13px var(--sans);cursor:pointer;transition:.16s}
+  .btn:hover{border-color:var(--a);color:var(--a)}
+  .btn.primary{background:var(--a);color:#120b18;border-color:transparent;font-weight:600}
+  .btn.primary[disabled]{opacity:.55;cursor:wait}
+  .btn.sm{height:32px;font-size:12px;padding:0 11px}
+  /* 房中房 tab：地区信息 / TOP30作品，同页切换不新窗 */
+  .room-tabs{display:flex;gap:6px;margin:0 0 16px;border-bottom:1px solid var(--line);padding-bottom:0}
+  .room-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);
+    font:13px var(--sans);padding:8px 14px 10px;cursor:pointer;transition:.16s;margin-bottom:-1px}
+  .room-tabs button:hover{color:var(--a)}
+  .room-tabs button.on{color:var(--a);border-bottom-color:var(--a);font-weight:600}
+  #pane-top30{display:none}
+  #pane-top30.on{display:block}
+  #top30Frame{width:100%;height:calc(100vh - 190px);min-height:560px;border:1px solid var(--line);
+    border-radius:var(--r-md);background:var(--panel);display:block}
+  .err{margin-top:12px;color:var(--danger);font-size:12.5px;min-height:1em}
+  .okmsg{color:var(--ok)}
+  .hint{font-size:11.5px;color:var(--faint);margin-top:18px;line-height:1.8}
+  /* 房间内容 */
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:11px 16px;min-width:96px}
+  .stat b{font-size:20px;color:var(--a);font-weight:700;line-height:1.2;display:block}
+  .stat span{font-size:11px;color:var(--faint)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:14px;margin-bottom:14px}
+  .filters{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .filters select{flex:0 1 150px}
+  .filters input[type=text]{flex:1 1 220px}
+  .item .contact{font-size:11px;color:var(--muted);margin-top:7px;display:flex;gap:8px;flex-wrap:wrap}
+  .item .contact a{color:var(--a);text-decoration:none;border-bottom:1px dotted rgba(176,127,214,.4)}
+  .item .phcount{position:absolute;top:7px;right:7px;background:rgba(0,0,0,.6);color:#fff;
+    font-size:10px;padding:2px 6px;border-radius:3px}
+  .item .phwrap{position:relative}
+  /* 翻页按钮：贴屏幕左右两侧、垂直居中，整条半屏高热区，不在顶部 */
+  .lb-nav{position:absolute;top:50%;transform:translateY(-50%);font-size:40px;color:#fff;
+    cursor:pointer;background:rgba(255,255,255,.06);border:0;width:72px;height:60vh;min-height:240px;
+    border-radius:3px;line-height:1;display:flex;align-items:center;justify-content:center;
+    transition:background .15s;z-index:2}
+  .lb-nav:hover{background:rgba(255,255,255,.16)}
+  .lb-prev{left:0;border-radius:0 3px 3px 0}
+  .lb-next{right:0;border-radius:3px 0 0 3px}
+  .lb-count{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);color:#ccc;font-size:13px;z-index:2}
+  .res-head{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 12px;color:var(--muted);font-size:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .item{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;transition:.16s}
+  .item:hover{border-color:var(--a);transform:translateY(-2px)}
+  .item .ph{width:100%;height:150px;object-fit:cover;background:var(--panel-2);display:block;cursor:zoom-in}
+  .item .ph.miss{display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:11px}
+  .item .bd{padding:11px 12px}
+  .item .ttl{font-size:13px;color:var(--ink);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .meta{font-size:11.5px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+  .item .price{color:var(--a);font-weight:600}
+  .item .svc{font-size:11px;color:var(--faint);margin-top:6px;line-height:1.5;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .empty{text-align:center;color:var(--faint);padding:50px 16px;font-size:13px}
+  .more{display:block;margin:18px auto 0}
+  /* 灯箱 */
+  .lb{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.88)}
+  .lb[open]{display:flex}
+  .lb img{max-width:82vw;max-height:84vh;object-fit:contain}
+  #lbClose{position:absolute;top:14px;right:20px;font-size:28px;color:#fff;cursor:pointer;background:none;border:0;z-index:2}
+  /* 设置抽屉 */
+  .sheet{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;
+    background:rgba(5,7,6,.62);backdrop-filter:blur(4px)}
+  .sheet[open]{display:flex}
+  .sheet .card{width:min(420px,calc(100vw - 32px))}
+  .sheet .row{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+  [hidden]{display:none!important}
+  @media(max-width:560px){.wrap{padding:20px 12px 44px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.item .ph{height:120px}}
+</style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+</head>
+<body data-room="vault">
+<div class="wrap">
+  <header class="top">
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <div class="titlebar">
+      <h1>资料</h1>
+      <span class="sub">地区信息。</span>
+    </div>
+    <div class="top-act">
+      <button class="btn sm" id="settingsBtn" type="button" hidden>设置</button>
+      <button class="btn sm" id="lockBtn" type="button" hidden>🔒 锁定</button>
+    </div>
+  </header>
+
+  <!-- 锁定态 -->
+  <section class="card login-wrap" id="login">
+    <div class="lockmark">🔒</div>
+    <h2>资料</h2>
+    <p class="sub">请输入访问密码。</p>
+    <form class="field" id="loginForm" autocomplete="off">
+      <input id="pw" type="password" placeholder="密码" required autocomplete="current-password">
+      <button class="btn primary" id="unlockBtn" type="submit">解锁</button>
+    </form>
+    <div class="err" id="err"></div>
+    <p class="hint">解锁状态只留在当前浏览器会话；客厅一重启就要重新输入。</p>
+  </section>
+
+  <!-- 解锁态：自包含房间内容 -->
+  <div id="opened" hidden>
+    <div class="room-tabs" id="roomTabs">
+      <button type="button" class="on" data-pane="area">地区信息</button>
+      <button type="button" data-pane="top30">TOP30 作品</button>
+    </div>
+    <div id="pane-area">
+    <div class="stats" id="stats"></div>
+    <div class="panel">
+      <div class="filters">
+        <input type="text" id="q" placeholder="搜地区 / 联系方式 / 备注…">
+        <select id="fProv"><option value="">全部省份</option></select>
+        <select id="fCity"><option value="">全部城市</option></select>
+        <select id="fSort">
+          <option value="default">默认顺序</option>
+          <option value="priceAsc">价格从低到高</option>
+          <option value="priceDesc">价格从高到低</option>
+          <option value="ageAsc">年龄从小到大</option>
+          <option value="ageDesc">年龄从大到小</option>
+          <option value="lookDesc">颜值从高到低</option>
+        </select>
+        <button class="btn sm" id="dedupBtn" type="button" aria-pressed="false">🔁 去重</button>
+        <button class="btn sm" id="resetBtn" type="button">重置</button>
+      </div>
+    </div>
+    <div class="res-head"><span id="count"></span><span>按地区筛选</span></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>没有匹配的记录</div>
+    <button class="btn more" id="moreBtn" type="button" hidden>显示更多</button>
+    </div><!-- /pane-area -->
+    <div id="pane-top30">
+      <iframe id="top30Frame" title="TOP30 演员作品" loading="lazy"></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- 图片灯箱 -->
+<div class="lb" id="lb" role="dialog" aria-label="图片预览">
+  <button id="lbClose" type="button" aria-label="关闭">×</button>
+  <button class="lb-nav lb-prev" id="lbPrev" type="button" aria-label="上一张">‹</button>
+  <img id="lbImg" src="" alt="">
+  <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="下一张">›</button>
+  <div class="lb-count" id="lbCount"></div>
+</div>
+
+<!-- 设置：改密码 -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="设置">
+  <div class="card">
+    <h2>设置</h2>
+    <p class="sub">修改访问密码。改完当前所有会话立即失效，需要用新密码重新解锁。</p>
+    <form id="pwForm" autocomplete="off">
+      <div class="field" style="margin-bottom:10px">
+        <input id="oldPw" type="password" placeholder="当前密码" required autocomplete="current-password">
+      </div>
+      <div class="field">
+        <input id="newPw" type="password" placeholder="新密码（至少 4 位）" required minlength="4" autocomplete="new-password">
+      </div>
+      <div class="err" id="pwErr"></div>
+      <div class="row">
+        <button class="btn sm" id="pwCancel" type="button">取消</button>
+        <button class="btn primary" id="pwSubmit" type="submit">保存新密码</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var login=$('#login'), opened=$('#opened'), err=$('#err');
+  var settingsBtn=$('#settingsBtn'), lockBtn=$('#lockBtn');
+  var grid=$('#grid'), empty=$('#empty'), moreBtn=$('#moreBtn'), count=$('#count');
+  var q=$('#q'), fProv=$('#fProv'), fCity=$('#fCity'), stats=$('#stats'), dedupBtn=$('#dedupBtn');
+  var lb=$('#lb'), lbImg=$('#lbImg'), lbCount=$('#lbCount'), fSort=$('#fSort');
+  var ALL=[], SHOWN=0, PAGE=60;
+  var LB_PHOTOS=[], LB_IDX=0, CARD_PHOTOS=[];
+  var DEDUP=false, DEDUP_CACHE=null;
+
+  function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
+  function photoUrl(p){var n=String(p||'').split('/').pop();return '/api/vault/photo/'+encodeURIComponent(n)}
+
+  fetch('/api/vault/state').then(function(r){return r.json()}).then(function(d){
+    if(d && d.ok && !d.locked) showOpened();
+  }).catch(function(){});
+
+  function showOpened(){
+    login.hidden=true; opened.hidden=false;
+    settingsBtn.hidden=false; lockBtn.hidden=false;
+    loadData();
+  }
+
+  // 房中房：同页 tab 切换，iframe 懒加载（首次点才请求，认证靠 cookie 自动带）
+  (function initRoomTabs(){
+    var tabs=document.querySelectorAll('#roomTabs button');
+    var paneArea=document.getElementById('pane-area'), paneTop=document.getElementById('pane-top30');
+    var frame=document.getElementById('top30Frame'), loaded=false;
+    tabs.forEach(function(btn){
+      btn.addEventListener('click',function(){
+        tabs.forEach(function(b){b.classList.toggle('on',b===btn)});
+        var isTop=btn.getAttribute('data-pane')==='top30';
+        paneArea.style.display=isTop?'none':'';
+        paneTop.classList.toggle('on',isTop);
+        if(isTop && !loaded){ frame.src='/api/vault/doc/top30'; loaded=true; }
+      });
+    });
+  })();
+
+  function loadData(){
+    fetch('/api/vault/data').then(function(r){return r.json()}).then(function(d){
+      if(!d.ok){ err.textContent=d.error||'数据读取失败'; return; }
+      ALL=d.records||[];
+      stats.innerHTML='<div class="stat"><b>'+ALL.length+'</b><span>条记录</span></div>'+
+        '<div class="stat"><b>'+uniq('province')+'</b><span>省份</span></div>'+
+        '<div class="stat"><b>'+uniq('city')+'</b><span>城市</span></div>';
+      var provs={}; ALL.forEach(function(r){if(r.province)provs[r.province]=1});
+      fProv.innerHTML='<option value="">全部省份</option>'+Object.keys(provs).sort().map(function(p){return '<option>'+esc(p)+'</option>'}).join('');
+      render(true);
+    }).catch(function(e){err.textContent='网络错误：'+(e.message||e)});
+  }
+  function uniq(k){var s={};ALL.forEach(function(r){if(r[k])s[r[k]]=1});return Object.keys(s).length}
+
+  function numOf(v){var m=String(v==null?'':v).match(/\d+/);return m?parseInt(m[0],10):NaN}
+  function hasPhoto(r){return !!(r.photos&&r.photos.length)}
+  // 去重：qq/wx/tel 任一相同即视为同一人，每组留一条（优先有照片、字段全的）
+  function dedupList(src){
+    if(DEDUP_CACHE && DEDUP_CACHE.src===src) return DEDUP_CACHE.out;
+    var best={}, out=[];
+    function keyOf(r){
+      var ks=[];
+      if(r.qq)ks.push('q:'+String(r.qq).trim());
+      if(r.wx)ks.push('w:'+String(r.wx).trim());
+      if(r.tel)ks.push('t:'+String(r.tel).trim());
+      return ks; // 一条记录可能命中多个组，全部登记
+    }
+    function score(r){return (hasPhoto(r)?100:0)+(r.photos?Math.min(r.photos.length,5):0)+(r.price?3:0)+(r.service?2:0)+(r.addr?1:0)}
+    // 先按"质量分"降序，保证每组代表优先是有照片/信息全的；记录原始位置以便恢复顺序
+    var scored=src.map(function(r,i){return {r:r,i:i,s:score(r)}}).sort(function(a,b){return b.s-a.s||a.i-b.i});
+    scored.forEach(function(o){
+      var r=o.r;
+      var keys=keyOf(r);
+      if(!keys.length){ out.push(r); return; } // 无任何联系方式的保留
+      var groups=keys.map(function(k){return best[k]});
+      // 若已在某组里出现过（已有更优代表），跳过
+      var dupOf=groups.find(function(g){return g&&g!==r});
+      if(dupOf) return;
+      // 成为这些组的代表（若后来者更优会替换，但简单起见先到先得+首轮已按照片排过则够用）
+      keys.forEach(function(k){best[k]=r});
+      out.push(r);
+    });
+    DEDUP_CACHE={src:src,out:out};
+    return out;
+  }
+  function filtered(){
+    var kw=q.value.trim().toLowerCase(), pv=fProv.value, ct=fCity.value;
+    var source=DEDUP?dedupList(ALL):ALL;
+    var list=source.filter(function(r){
+      if(pv && r.province!==pv) return false;
+      if(ct && r.city!==ct) return false;
+      if(kw){
+        var hay=[r.area,r.city,r.addr,r.age,r.look,r.price,r.service,r.qq,r.wx,r.tel,r.raw].join(' ').toLowerCase();
+        if(hay.indexOf(kw)<0) return false;
+      }
+      return true;
+    });
+    var sort=fSort.value, key=null, dir=1;
+    if(sort==='priceAsc'){key='pmin';dir=1}
+    else if(sort==='priceDesc'){key='pmax';dir=-1}
+    else if(sort==='ageAsc'){key='amin';dir=1}
+    else if(sort==='ageDesc'){key='amax';dir=-1}
+    else if(sort==='lookDesc'){key='look';dir=-1}
+    // 先无照片沉底（ Permanent），再按所选排序
+    list.sort(function(a,b){
+      var pa=hasPhoto(a)?0:1, pb=hasPhoto(b)?0:1;
+      if(pa!==pb) return pa-pb; // 有照片的永远在前
+      if(!key) return 0;
+      var va=numOf(a[key]), vb=numOf(b[key]);
+      var na=isNaN(va), nb=isNaN(vb);
+      if(na&&nb) return 0; if(na) return 1; if(nb) return -1; // 无值沉底
+      return (va-vb)*dir;
+    });
+    return list;
+  }
+
+  function render(reset){
+    if(reset) SHOWN=0;
+    var list=filtered(), slice=list.slice(SHOWN, SHOWN+PAGE);
+    CARD_PHOTOS=slice.map(function(r){return r.photos||[]}); // 灯箱按索引查这里，避免 JSON 塞 DOM 被转义
+    var dedupNote=DEDUP?'（去重省 '+(ALL.length-dedupList(ALL).length)+' 条）':'';
+    count.textContent='共 '+list.length+' 条'+dedupNote+' · 已显示 '+Math.min(SHOWN+slice.length,list.length);
+    if(!slice.length){ grid.innerHTML=''; empty.hidden=false; moreBtn.hidden=true; return; }
+    empty.hidden=true;
+    grid.innerHTML+=slice.map(function(r){
+      var photos=r.photos||[];
+      var ph=photos.length?photoUrl(photos[0]):'';
+      var img=ph
+        ?'<div class="phwrap"><img class="ph" loading="lazy" src="'+esc(ph)+'" data-idx="'+(slice.indexOf(r))+'" alt="">'+
+          (photos.length>1?'<span class="phcount">1/'+photos.length+'</span>':'')+'</div>'
+        :'<div class="ph miss">无照片</div>';
+      var c=[];
+      if(r.qq) c.push('<span>QQ <a href="javascript:;" data-copy="'+esc(r.qq)+'">'+esc(r.qq)+'</a></span>');
+      if(r.wx) c.push('<span>微信 <a href="javascript:;" data-copy="'+esc(r.wx)+'">'+esc(r.wx)+'</a></span>');
+      if(r.tel) c.push('<span>电话 <a href="tel:'+esc(r.tel)+'">'+esc(r.tel)+'</a></span>');
+      if(r.addr) c.push('<span>'+esc(r.addr)+'</span>');
+      return '<div class="item">'+img+'<div class="bd">'+
+        '<div class="ttl">'+esc(r.area||r.city||'未填地区')+'</div>'+
+        '<div class="meta"><span>'+esc(r.age||'—')+'</span><span>'+esc(r.look||'—')+'</span>'+
+        '<span class="price">'+esc(r.price||'—')+'</span></div>'+
+        '<div class="svc">'+esc(r.service||r.raw||'')+'</div>'+
+        (c.length?'<div class="contact">'+c.join('')+'</div>':'')+'</div></div>';
+    }).join('');
+    SHOWN+=slice.length;
+    moreBtn.hidden = SHOWN>=list.length;
+    bindLightbox();
+  }
+
+  function bindLightbox(){
+    Array.prototype.forEach.call(grid.querySelectorAll('img.ph[data-idx]'),function(im){
+      if(im.dataset.bound) return; im.dataset.bound='1';
+      im.addEventListener('click',function(){
+        LB_PHOTOS=(CARD_PHOTOS[Number(im.dataset.idx)]||[]).slice();
+        LB_IDX=0; showLB(); lb.setAttribute('open','');
+      });
+    });
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-copy]'),function(a){
+      if(a.dataset.bound) return; a.dataset.bound='1';
+      a.addEventListener('click',function(){
+        var v=a.dataset.copy;
+        if(navigator.clipboard) navigator.clipboard.writeText(v).then(function(){flash(a)});
+        else flash(a);
+      });
+    });
+  }
+  function flash(a){var t=a.textContent;a.textContent='已复制';setTimeout(function(){a.textContent=t},900)}
+  function showLB(){
+    if(!LB_PHOTOS.length) return;
+    lbImg.src=photoUrl(LB_PHOTOS[LB_IDX]);
+    lbCount.textContent=(LB_IDX+1)+' / '+LB_PHOTOS.length;
+  }
+  $('#lbPrev').onclick=function(){if(LB_PHOTOS.length){LB_IDX=(LB_IDX-1+LB_PHOTOS.length)%LB_PHOTOS.length;showLB()}};
+  $('#lbNext').onclick=function(){if(LB_PHOTOS.length){LB_IDX=(LB_IDX+1)%LB_PHOTOS.length;showLB()}};
+
+  q.addEventListener('input',function(){grid.innerHTML='';render(true)});
+  fProv.addEventListener('change',function(){
+    var pv=fProv.value; var cities={}; ALL.forEach(function(r){if((!pv||r.province===pv)&&r.city)cities[r.city]=1});
+    fCity.innerHTML='<option value="">全部城市</option>'+Object.keys(cities).sort().map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
+    grid.innerHTML='';render(true);
+  });
+  fCity.addEventListener('change',function(){grid.innerHTML='';render(true)});
+  fSort.addEventListener('change',function(){grid.innerHTML='';render(true)});
+  dedupBtn.addEventListener('click',function(){
+    DEDUP=!DEDUP;
+    dedupBtn.setAttribute('aria-pressed',DEDUP?'true':'false');
+    dedupBtn.classList.toggle('primary',DEDUP);
+    grid.innerHTML='';render(true);
+  });
+  $('#resetBtn').onclick=function(){q.value='';fProv.value='';fCity.value='';fSort.value='default';DEDUP=false;dedupBtn.setAttribute('aria-pressed','false');dedupBtn.classList.remove('primary');fCity.innerHTML='<option value="">全部城市</option>';grid.innerHTML='';render(true)};
+  moreBtn.onclick=function(){render(false)};
+  $('#lbClose').onclick=function(){lb.removeAttribute('open');lbImg.src=''};
+  lb.addEventListener('click',function(e){if(e.target===lb){lb.removeAttribute('open');lbImg.src=''}});
+
+  $('#loginForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var pw=$('#pw').value; err.textContent='';
+    var btn=$('#unlockBtn'); btn.disabled=true; btn.textContent='校验中…';
+    fetch('/api/vault/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})})
+      .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+      .then(function(o){ if(!o.ok||!o.d.ok){err.textContent=o.d.error||'解锁失败';return} $('#pw').value=''; showOpened(); })
+      .catch(function(e){err.textContent='网络错误：'+(e.message||e)})
+      .then(function(){btn.disabled=false;btn.textContent='解锁'});
+  });
+
+  lockBtn.addEventListener('click',function(){fetch('/api/vault/lock',{method:'POST'}).then(function(){location.reload()})});
+
+  settingsBtn.addEventListener('click',function(){ $('#pwErr').textContent=''; sheet.setAttribute('open','') });
+  $('#pwCancel').addEventListener('click',function(){ sheet.removeAttribute('open') });
+  sheet.addEventListener('click',function(e){ if(e.target===sheet) sheet.removeAttribute('open') });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){if(sheet.hasAttribute('open'))sheet.removeAttribute('open');if(lb.hasAttribute('open')){lb.removeAttribute('open');lbImg.src=''}} });
+
+  $('#pwForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var pe=$('#pwErr'); pe.className='err'; pe.textContent='';
+    var btn=$('#pwSubmit'); btn.disabled=true; btn.textContent='保存中…';
+    fetch('/api/vault/passwd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({oldPassword:$('#oldPw').value,newPassword:$('#newPw').value})})
+      .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+      .then(function(o){
+        if(!o.ok||!o.d.ok){pe.textContent=o.d.error||'保存失败';return}
+        $('#oldPw').value='';$('#newPw').value='';
+        pe.className='err okmsg';pe.textContent='密码已更新，请用新密码重新解锁。';
+        setTimeout(function(){location.reload()},900);
+      }).catch(function(){pe.textContent='网络错误'})
+      .then(function(){btn.disabled=false;btn.textContent='保存新密码'});
+  });
+})();
+</script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
+</body>
+</html>

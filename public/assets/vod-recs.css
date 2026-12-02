@@ -47,11 +47,18 @@
   background:linear-gradient(90deg,var(--vr-brass),transparent);
 }
 #vr-board .vr-eyebrow{
-  display:block;
-  color:var(--vr-a);
-  font-size:11px;
-  letter-spacing:.24em;
-  text-transform:uppercase;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  color:var(--vr-sub);
+  font-size:12px;
+  letter-spacing:.12em;
+}
+#vr-board .vr-eyebrow::before{
+  content:"";
+  width:18px;height:1px;
+  background:var(--vr-a);
+  opacity:.85;
 }
 #vr-board .vr-h1{
   margin:14px 0 0;
@@ -174,7 +181,7 @@
   position:absolute;left:7px;top:7px;z-index:2;
   padding:1px 6px;
   border:1px solid rgba(239,233,221,.2);
-  border-radius:2px;
+  border-radius:999px;
   background:rgba(6,9,7,.62);
   color:var(--vr-ink);
   font-size:11px;

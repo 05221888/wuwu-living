@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 五五客厅 · 四合一服务
+ * 大肥猪 · 四合一服务
  *
  * 对外只有一个地址：http://127.0.0.1:8890
  *   /            客厅
@@ -39,6 +39,9 @@ import { writeJsonSync } from './lib/json_store.mjs';
 import { acquireInstanceLock, installInstanceLockCleanup } from './lib/instance_lock.mjs';
 import { homeSummary, homeTodos } from './lib/home.mjs';
 import { readShelf, addToShelf, removeFromShelf, touchShelfProgress } from './lib/book_shelf.mjs';
+import { runtimePath } from './lib/runtime_dir.mjs';
+import { sendPrepared } from './lib/http_compress.mjs';
+import { ensureThumb, widthParam } from './lib/img_thumb.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -51,7 +54,7 @@ const RUNTIME_DIR = process.env.WUWU_RUNTIME_DIR
 const INSTANCE_LOCK = path.join(RUNTIME_DIR, '.instance.lock');
 if (process.env.WUWU_ALLOW_MULTI_INSTANCE !== '1') {
   try {
-    acquireInstanceLock(INSTANCE_LOCK, { label: '五五客厅' });
+    acquireInstanceLock(INSTANCE_LOCK, { label: '大肥猪' });
     installInstanceLockCleanup(INSTANCE_LOCK);
   } catch (e) {
     console.error(`[boot] ${e.message || e}`);
@@ -99,7 +102,10 @@ const BOOK_FILE = path.join(ROOT, 'public', '书房.html');
 //   今天因此误判过多次（有人改完首页以为立刻生效、有人拿 mtime 判生效）。
 //   现在把「快照时刻」记下来，经 /api/ping 暴露，让「改了≠生效」变成可读信号。
 const PAGE_HTML = fs.readFileSync(PAGE_FILE, 'utf8');
-const BOOK_HTML = fs.readFileSync(BOOK_FILE, 'utf8');
+const BOOK_HTML = fs.readFileSync(BOOK_FILE, 'utf8')
+  // 书房是启动快照，V5 皮肤在这里一次性注入，避免每请求重写
+  .replace('</head>', '  <link rel="stylesheet" href="/assets/v5.css?v=5.7">\n</head>')
+  .replace('</body>', '  <script src="/assets/room-nav.js?v=5.5"></script>\n</body>');
 const SNAPSHOT_AT = Date.now();
 /* ★ 2026-11-22 加内容哈希：只比 mtime 会把「touch 一下没改内容」误报成 stale。
  *   实测：首页与书房被 touch 后 mtime 变了、内容一字未改，/api/ping 却报 stale=true，
@@ -132,7 +138,7 @@ const ACTION_LOG = _logPath('actions.log');
 
 const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
 const apps = cfg.apps || {};
-const ORDER = ['magnet', 'book', 'music', 'vod'];
+const ORDER = ['magnet', 'book', 'music', 'vod', 'listen'];
 
 // 每个 Web 项目页面里需要改写到前缀下的本地绝对路径。
 // 只改引号/反引号紧跟的路径，避免误伤正文与外部 URL。
@@ -152,19 +158,33 @@ const STATIC_PAGE_TTL = 5000;
 const BOOK_TTL_OK = 300 * 1000;    // 查到了：书籍数据不是秒级变化，5 分钟足够
 const BOOK_TTL_FAIL = 15 * 1000;   // 查失败：只冻 15 秒就重试，绝不把「失败」当「新鲜」缓存 5 分钟
 const bookCache = { t: 0, data: null, pending: null, ttl: BOOK_TTL_OK, failed: false, lastError: null };
+/* 冷启动记忆：书房统计要跑一次 python 查询（数百毫秒到 2 秒）。
+   上一次的真实快照落盘后，重启即用旧值（stale 由 age 自动算出），
+   用户不必盯着「获取中…」等第一轮查询。文件可重建，坏了就回到空缓存。 */
+const BOOK_INFO_FILE = runtimePath(ROOT, 'book-info.json');
+try {
+  const snap = JSON.parse(fs.readFileSync(BOOK_INFO_FILE, 'utf8'));
+  if (snap && snap.data && typeof snap.at === 'number') {
+    bookCache.data = snap.data;
+    bookCache.t = snap.at;
+    bookCache.ttl = BOOK_TTL_OK;
+    bookCache.warm = true;
+  }
+} catch { /* 首次运行 / 文件损坏：按无缓存处理 */ }
 const searchJobs = new Map();
 let searchJobSeq = 0;
 
 /* ───────────────────────── 小工具 ───────────────────────── */
 
 function sendJson(res, code, obj) {
-  const body = JSON.stringify(obj);
-  res.writeHead(code, {
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-    'content-length': Buffer.byteLength(body),
+  const body = Buffer.from(JSON.stringify(obj));
+  // 大列表（书源 7k 条、相册 1k 张、媒体库分组）JSON 也会到几十 KB；
+  // 这些是纯文本，gzip 后通常只剩 1/5。小响应（<1KB）prepare 会跳过，不浪费 CPU。
+  return sendPrepared(res.req, res, body, {
+    type: 'application/json; charset=utf-8',
+    code,
+    cacheControl: 'no-store',
   });
-  res.end(body);
 }
 
 function roomBootPlaceholder(roomId) {
@@ -173,14 +193,18 @@ function roomBootPlaceholder(roomId) {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name} · 加载中</title><style>body{margin:0;min-height:100vh;background:#151311;color:#d8d2c7;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif}main{text-align:center;padding:24px}h1{font-size:18px;font-weight:600;margin:0 0 10px}p{font-size:13px;color:#8b8b8b;margin:0}</style></head><body><main><h1>${name}</h1><p>房间加载中，稍后再试…</p></main></body></html>`;
 }
 
-function sendHtml(res, html, code = 200) {
+/**
+ * HTML 响应：gzip + 内容 ETag。
+ * 走 no-cache 而不是 no-store：允许浏览器存副本、每次导航回源校验，
+ * 命中 304 时连 body 都不发 —— 改页面立刻生效，又不用重下 100KB。
+ */
+function sendHtml(req, res, html, code = 200) {
   const buf = Buffer.isBuffer(html) ? html : Buffer.from(String(html));
-  res.writeHead(code, {
-    'content-type': 'text/html; charset=utf-8',
-    'cache-control': 'no-store',
-    'content-length': buf.length,
+  return sendPrepared(req, res, buf, {
+    type: 'text/html; charset=utf-8',
+    code,
+    cacheControl: 'no-cache',
   });
-  res.end(buf);
 }
 
 // 请求体读取统一走 lib/http_body.mjs：按 Buffer 拼（不切坏跨块汉字）、
@@ -540,6 +564,9 @@ function kickBookRefresh() {
       bookCache.ttl = okData ? BOOK_TTL_OK : BOOK_TTL_FAIL;
       bookCache.data = data;
       bookCache.failed = !okData;
+      if (okData) {
+        try { writeJsonSync(BOOK_INFO_FILE, { at: bookCache.t, data }); } catch { /* 缓存写不进不影响接口 */ }
+      }
       return data;
     })
     .catch((e) => {
@@ -695,7 +722,7 @@ function bookGroups() {
 const READER_BASE = (apps.book && apps.book.base) || 'http://127.0.0.1:1122';
 const BOOK_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
 
-/* ★ 2026-11-20：五五客厅不启动 Reader.app。
+/* ★ 2026-11-20：大肥猪不启动 Reader.app。
    书房永远用本地多源引擎；只有在 Reader 已经自己运行时，才把它的 Web 引擎当兜底。
    这里不保留任何 `open -a Reader` 的路径。 */
 
@@ -1897,6 +1924,11 @@ async function appStatus(id) {
         const d = await getJson(app.base + '/api/pool', 5000);
         return { total: d.pool.total, active: d.pool.active };
       });
+    } else if (id === 'listen') {
+      stats = await cachedExtra(id, 20000, async () => {
+        const d = await getJson(app.base + '/api/stats', 1500);
+        return { books: d.books, pending: d.pending, minutes: d.minutes };
+      });
     } else if (id === 'music') {
       // probe 已经证明它能回包，这里只为拿明细；超时跟 probe 保持一致，别单独放大到 5s
       stats = await cachedExtra(id, 20000, async () => {
@@ -1929,7 +1961,7 @@ async function appStatus(id) {
 async function allStatus() {
   const list = await Promise.all(ORDER.map((id) => appStatus(id).catch(() => null)));
   const rooms = await roomSummaries().catch(() => ({}));
-  const roomApps = ROOM_LIST.map((r) => {
+  const roomApps = ROOM_LIST.filter((r) => !r.hidden).map((r) => {
     const s = rooms[r.id] || {};
     return {
       id: r.id,
@@ -2054,10 +2086,10 @@ h1{font:600 26px/1.3 "Songti SC",serif;margin:0 0 10px}p{color:#918c83;margin:0 
 .ww-home:hover{color:#efe9df;border-color:rgba(255,255,255,.18)}
 html[data-embedded] .ww-home{display:none}
 </style><body><div><h1>${name}暂时没开</h1><p>客厅没连上里面的服务。回客厅点一下这扇门，它会自己启动。</p>
-<a class="ww-home" href="/" title="返回五五客厅" aria-label="返回五五客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a></div>
+<a class="ww-home" href="/" title="返回大肥猪" aria-label="返回大肥猪"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a></div>
 <script>(function(){var a=document.querySelector('.ww-home');if(a)a.addEventListener('click',function(e){try{if(window.top!==window){e.preventDefault();window.parent.postMessage({type:'wuwu:close'},location.origin);}}catch(_){}});})();</script>
 </body></html>`;
-  sendHtml(res, html, 502);
+  sendHtml(req, res, html, 502);
 }
 
 /**
@@ -2142,6 +2174,57 @@ function injectMagnetDownload(html) {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+})();
+</script>
+`;
+  const at = html.lastIndexOf('</body>');
+  if (at === -1) return html + script;
+  return html.slice(0, at) + script + html.slice(at);
+}
+
+/**
+ * 「带一条磁力进来」：别的房间（密码房的 TOP30 作品页）把磁力送过来，
+ * 落地就自动填进磁力房的粘贴框并点「解析并选文件」，不用人再粘一次。
+ *
+ * 用法：/magnet/?ww_magnet=<encodeURIComponent(磁力链)>
+ * 和「加入下载」一样不动 /Users/wuwu/D盘/magnet-search 里的任何代码，只在转发回来的 HTML 末尾补脚本。
+ *
+ * 三个必须做对的点：
+ *   · 上游的解析按钮是「异步等 /api/sources 回来才绑 onclick」，按钮在 DOM 里出现得比事件早，
+ *     所以判定条件是 typeof btn.onclick === 'function'，光看按钮存在会点了没反应；
+ *   · 参数用完就从地址栏抹掉，刷新/回退不重复解析（解析一次要等 swarm 元数据，最长 120s）；
+ *   · 用户自己已经填了粘贴框就不抢（先到先得），只在空的时候代填。
+ */
+function injectMagnetAutoParse(html) {
+  if (!html.includes('id="magnetBox"') || html.includes('wuwu-autoparse-injected')) return html;
+  const script = `
+<!-- wuwu-autoparse-injected: 从密码房带磁力进来，落地自动解析 -->
+<script>
+(function () {
+  'use strict';
+  var raw = '';
+  try { raw = new URL(location.href).searchParams.get('ww_magnet') || ''; } catch (e) {}
+  raw = String(raw).trim();
+  if (!raw) return;
+  // 先把参数从地址栏摘掉，再干活
+  try {
+    var u = new URL(location.href);
+    u.searchParams.delete('ww_magnet');
+    history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
+  } catch (e) {}
+
+  var tries = 0;
+  (function go() {
+    var box = document.getElementById('magnetBox');
+    var btn = document.getElementById('pasteGo');
+    if (!box || !btn || typeof btn.onclick !== 'function') {
+      if (++tries < 96) return setTimeout(go, 250);
+      return;
+    }
+    if (box.value) return;
+    box.value = raw;
+    btn.click();
+  })();
 })();
 </script>
 `;
@@ -2304,7 +2387,7 @@ function injectVodNote(html) {
 /* ── 视频房海报代理：/api/vod/img?u=<原始图片地址>
    采集站海报常带防盗链/证书问题，这里统一取一次、落盘缓存，前端只吃本地缓存。 ── */
 const VOD_IMG_DIR = path.join(RUNTIME_DIR, 'vod', 'posters');
-async function serveVodImage(res, rawUrl) {
+async function serveVodImage(res, rawUrl, widthRaw) {
   let u = String(rawUrl || '').trim();
   if (!/^https?:\/\//i.test(u)) {
     u = 'https://' + u.replace(/^\/\//, '');
@@ -2314,15 +2397,44 @@ async function serveVodImage(res, rawUrl) {
   try { origin = new URL(u).origin + '/'; } catch { return sendJson(res, 400, { ok: false, message: '图片地址不合法' }); }
   const key = createHash('sha1').update(u).digest('hex');
   const cached = path.join(VOD_IMG_DIR, key + '.img');
+  // 视频首页一屏要几十张海报；原图单张常 30–80KB，2.3MB 的移动端首屏就是这么来的。
+  // ?w= 走同一份原图缓存，再用 sips 出 240/360px 的小图（磁盘也只留一份原图）。
+  const wantW = widthParam(widthRaw, { min: 160, max: 720, fallback: 0 });
+
+  async function serveCached() {
+    if (wantW) {
+      try {
+        const thumb = await ensureThumb(cached, VOD_IMG_DIR, wantW);
+        const st = fs.statSync(thumb);
+        // 小原图重编码成 JPEG 反而可能更大（实测 16.9KB 的 240px 小图出成 22KB），
+        // 缩略图只有真的更小才发，否则回原图，省流量不能变成涨流量。
+        if (st.size < fs.statSync(cached).size) {
+          res.writeHead(200, {
+            'content-type': 'image/jpeg',
+            'content-length': String(st.size),
+            'cache-control': 'public, max-age=86400',
+            'x-img-cache': 'thumb',
+          });
+          return fs.createReadStream(thumb).pipe(res);
+        }
+      } catch { /* sips 失败就回原图，不能因为省流量把图弄没 */ }
+    }
+    const typeFile = cached + '.type';
+    const ct = fs.existsSync(typeFile) ? fs.readFileSync(typeFile, 'utf8').trim() : 'image/jpeg';
+    const st = fs.statSync(cached);
+    res.writeHead(200, {
+      'content-type': ct,
+      'content-length': String(st.size),
+      'cache-control': 'public, max-age=86400',
+      'x-img-cache': 'hit',
+    });
+    return fs.createReadStream(cached).pipe(res);
+  }
+
   try {
     fs.mkdirSync(VOD_IMG_DIR, { recursive: true });
     const stat = fs.statSync(cached);
-    if (stat.size > 0) {
-      const typeFile = cached + '.type';
-      const ct = fs.existsSync(typeFile) ? fs.readFileSync(typeFile, 'utf8').trim() : 'image/jpeg';
-      res.writeHead(200, { 'content-type': ct, 'cache-control': 'public, max-age=86400', 'x-img-cache': 'hit' });
-      return fs.createReadStream(cached).pipe(res);
-    }
+    if (stat.size > 0) return await serveCached();
   } catch { /* 没缓存就走网络 */ }
   try {
     const ctrl = new AbortController();
@@ -2348,13 +2460,17 @@ async function serveVodImage(res, rawUrl) {
       fs.writeFileSync(typeTmp, ct);
       fs.renameSync(typeTmp, cached + '.type');
     } catch { /* 缓存失败不影响本次响应 */ }
+    // 缓存成功：交给统一出口（需要缩略图就现场生成一次）；缓存失败就直接回本次 buffer。
+    try {
+      const st = fs.statSync(cached);
+      if (st.size > 0) return await serveCached();
+    } catch { /* fallthrough */ }
     res.writeHead(200, { 'content-type': ct, 'content-length': String(buf.length), 'cache-control': 'public, max-age=86400', 'x-img-cache': 'miss' });
     return res.end(buf);
   } catch (e) {
     return sendJson(res, 502, { ok: false, message: '海报取不到：' + (e.message || e) });
   }
 }
-
 /* ── 统一外壳：三个旧前端套同一套顶栏/页脚（lib/legacy_shell.mjs 由子代理产出，缺了就原样返回） ── */
 let legacyShellMod;
 async function applyShellSafe(html, id) {
@@ -2499,7 +2615,10 @@ async function proxy(req, res, id, app, prefix) {
     const rewritten = rewriteText(text, prefix, REWRITE[id] || [], m3u8);
     let finalText = rewritten;
     if (/text\/html/.test(ct)) {
-      if (id === 'magnet') finalText = injectMagnetDownload(finalText);
+      if (id === 'magnet') {
+        finalText = injectMagnetDownload(finalText);
+        finalText = injectMagnetAutoParse(finalText);
+      }
       if (id === 'vod') {
         finalText = injectVodNote(finalText);
         finalText = injectVodRecs(finalText);
@@ -2552,12 +2671,12 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
 
   try {
-    if (p === '/' || p === '/五五客厅') {
-      return sendHtml(res, PAGE_HTML);
+    if (p === '/' || p === '/大肥猪' || p === encodeURI('/大肥猪')) {
+      return sendHtml(req, res, PAGE_HTML);
     }
 
     if (p === '/book' || p === '/book/') {
-      return sendHtml(res, BOOK_HTML);
+      return sendHtml(req, res, BOOK_HTML);
     }
 
     if (p === '/api/status') {
@@ -2810,8 +2929,12 @@ const server = http.createServer(async (req, res) => {
     /* 站点图标：浏览器会自动请求 /favicon.ico，这里统一给一个，避免 404 噪音 */
     if (p === '/favicon.ico' || p === '/favicon.svg' || p === '/apple-touch-icon.png') {
       try {
-        const icon = fs.readFileSync(path.join(ROOT, 'public', 'favicon.svg'));
-        res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=604800' });
+        // 2026-12-02 大肥猪：站点图标统一用同一张猪头 PNG（来自用户提供的图标）
+        const rel = p === '/apple-touch-icon.png'
+          ? path.join('public', 'apple-touch-icon.png')
+          : path.join('public', 'assets', 'icon-pig-64.png');
+        const icon = fs.readFileSync(path.join(ROOT, rel));
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' });
         return res.end(icon);
       } catch {
         res.writeHead(204).end();
@@ -2832,7 +2955,7 @@ const server = http.createServer(async (req, res) => {
 
     /* ── 视频房海报：统一代理 + 落盘缓存 ── */
     if (p === '/api/vod/img') {
-      return serveVodImage(res, url.searchParams.get('u') || '');
+      return serveVodImage(res, url.searchParams.get('u') || '', url.searchParams.get('w'));
     }
 
     /* ── 视频房推荐首页：真实采集站数据，10 分钟缓存 ── */
@@ -2854,12 +2977,12 @@ const server = http.createServer(async (req, res) => {
     const pendingRoom = ROOM_LIST.find((r) => (p === `/${r.id}/` || p.startsWith(`/${r.id}/`) || p === `/api/${r.id}` || p.startsWith(`/api/${r.id}/`)))?.id;
     if (pendingRoom && !roomsReady().includes(pendingRoom)) {
       if (p.startsWith('/api/')) return sendJson(res, 200, { ok: false, message: `房间 ${pendingRoom} 加载中` });
-      return sendHtml(res, roomBootPlaceholder(pendingRoom), 200);
+      return sendHtml(req, res, roomBootPlaceholder(pendingRoom), 200);
     }
     if (await roomRoutes(req, res, url)) return;
 
     // 三个 Web 项目：同一个端口下的三条通道
-    for (const id of ['magnet', 'music', 'vod']) {
+    for (const id of ['magnet', 'music', 'vod', 'listen']) {
       const app = apps[id];
       if (!app) continue;
       const prefix = prefixOf(id, app);
@@ -2904,7 +3027,7 @@ server.on('error', (e) => {
 
 server.listen(PORT, BIND, () => {
   console.log(`[boot] bind ok in ${Date.now() - bootStartedAt}ms → http://${BIND === '0.0.0.0' ? '127.0.0.1' : BIND}:${PORT}`);
-  console.log(`五五客厅  →  http://${BIND === '0.0.0.0' ? '127.0.0.1' : BIND}:${PORT}`);
+  console.log(`大肥猪  →  http://${BIND === '0.0.0.0' ? '127.0.0.1' : BIND}:${PORT}`);
   console.log(`  /magnet/  /music/  /vod/  /book/`);
   console.log(`  /download/  /library/  /notes/  /calendar/  /photos/`);
 

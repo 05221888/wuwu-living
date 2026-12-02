@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具箱 · 大肥猪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%23B98B5E' text-anchor='middle'%3E工%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
+<style>
+  :root{ --a:#B98B5E; --soft:rgba(185,139,94,.13); --edge:rgba(185,139,94,.36); }
+  body[data-room]{ --a:#B98B5E; }
+  .wrap{max-width:1080px}
+
+  .lede{padding:22px 0 6px}
+  .lede p{max-width:560px;font-size:13px;line-height:1.95}
+  .figs{gap:24px}
+  .fig b{font-size:26px}
+
+  .jump{display:flex;gap:6px;margin:16px 0 2px;flex-wrap:wrap}
+  .jump a{font-size:12px;color:var(--muted);padding:6px 11px;border:1px solid var(--line2);border-radius:3px;transition:.16s}
+  .jump a:hover{color:var(--ink);border-color:var(--line)}
+
+  .grid.c2{gap:14px}
+  .tool{padding:15px 16px 14px;display:flex;flex-direction:column;min-height:0}
+  .tool-h{display:flex;align-items:baseline;gap:8px;margin-bottom:3px}
+  .tool-h b{font-size:13.5px;font-weight:600;letter-spacing:.02em;color:var(--ink)}
+  .tool-h span{margin-left:auto;font-size:10.5px;letter-spacing:.1em;color:rgba(185,139,94,.72)}
+  .tool .s{font-size:11.5px;color:var(--faint);line-height:1.7;margin-bottom:10px}
+
+  .tool .textarea{min-height:96px;font:12.5px/1.72 var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace)}
+  .tool .input{font:12.5px/1.5 var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace)}
+  .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .row.mt{margin-top:9px}
+  .row .btn{white-space:nowrap}
+  .chips-w{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:11px}
+  .stat{padding:9px 10px;border:1px solid var(--line2);border-radius:3px;background:rgba(255,255,255,.02)}
+  .stat b{display:block;font-family:var(--serif);font-size:19px;font-weight:600;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+  .stat span{display:block;font-size:10.5px;color:var(--faint);margin-top:3px}
+
+  .out{margin-top:10px;padding:10px 11px;border:1px solid var(--line2);border-radius:3px;background:rgba(0,0,0,.22);
+    font:12px/1.75 var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);color:var(--muted);
+    white-space:pre-wrap;word-break:break-all;max-height:190px;overflow:auto}
+  .out:empty{display:none}
+  .out mark{background:rgba(185,139,94,.28);color:var(--ink);border-radius:2px}
+
+  .kv2{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.06);font-size:12px}
+  .kv2:last-child{border-bottom:0}
+  .kv2 span{color:var(--faint)}
+  .kv2 b{font-weight:600;font-variant-numeric:tabular-nums;word-break:break-all;text-align:right}
+
+  .swatch{height:52px;border-radius:3px;border:1px solid var(--line2);margin:9px 0}
+
+  .big{font-family:var(--serif);font-size:34px;line-height:1.15;color:var(--ink);letter-spacing:.02em;min-height:44px;
+    display:flex;align-items:center;justify-content:center;padding:8px 0 4px;text-align:center}
+  .big.roll{color:var(--a);opacity:.72}
+
+  .thumb{max-width:100%;max-height:180px;border-radius:3px;border:1px solid var(--line2);margin-top:10px;display:block}
+  .qrbox{display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .qrbox img{width:132px;height:132px;border-radius:3px;background:#f4efe6;padding:6px}
+  .qrbox .qx{font-size:11.5px;color:var(--faint);line-height:1.8;word-break:break-all;max-width:210px}
+
+  .range{display:flex;align-items:center;gap:9px;font-size:11.5px;color:var(--faint);flex-wrap:wrap}
+  .range input[type=range]{width:118px;accent-color:var(--a)}
+  .range b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:11.5px}
+
+
+  /* ── 表情包工坊 ── */
+  .card.wide{grid-column:1 / -1}
+  .ew{display:grid;grid-template-columns:minmax(0,1fr) 306px;gap:16px;margin-top:10px;align-items:start}
+  .ew-stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .ew-frame{
+    position:relative;display:flex;align-items:center;justify-content:center;min-height:360px;padding:16px;
+    border:1px solid var(--line2);border-radius:3px;
+    background:radial-gradient(120% 100% at 50% 0%,rgba(255,255,255,.028),transparent 62%),#100e0b;
+  }
+  #ewCv{max-width:100%;max-height:430px;display:block;touch-action:none;cursor:crosshair;border-radius:3px;
+    background-color:#191612;background-image:
+      linear-gradient(45deg,rgba(255,255,255,.055) 25%,transparent 25%),
+      linear-gradient(-45deg,rgba(255,255,255,.055) 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,rgba(255,255,255,.055) 75%),
+      linear-gradient(-45deg,transparent 75%,rgba(255,255,255,.055) 75%);
+    background-size:14px 14px;background-position:0 0,0 7px,7px -7px,-7px 0;
+    box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.07)}
+  .ew-drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+    border:1px dashed var(--line);border-radius:3px;background:rgba(12,10,8,.6);color:var(--faint);font-size:12.5px;
+    text-align:center;padding:20px;cursor:pointer;transition:.16s}
+  .ew-drop:hover{color:var(--muted);border-color:var(--edge)}
+  .ew-drop b{font-size:14px;font-weight:500;color:var(--muted)}
+  .ew-drop.off{display:none}
+  .ew-cursor{position:absolute;display:none;border:1px solid rgba(255,255,255,.9);border-radius:50%;pointer-events:none;mix-blend-mode:difference;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+  .ew-bar{display:flex;gap:10px;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;padding:0 2px}
+  .ew-bar .z{margin-left:auto}
+  .ew-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .ew-tabs{display:flex;gap:2px;padding:3px;border:1px solid var(--line2);border-radius:3px;background:rgba(255,255,255,.02)}
+  .ew-tabs button{flex:1;font-size:12px;color:var(--muted);padding:7px 0;border-radius:3px;transition:.14s}
+  .ew-tabs button.on{background:var(--soft);color:var(--ink)}
+  .ew-pane{display:flex;flex-direction:column;gap:9px}
+  .ew-pane[hidden]{display:none}
+  .ew-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .ew-range{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--faint)}
+  .ew-range input{flex:1;min-width:60px;accent-color:var(--a)}
+  .ew-range b{color:var(--ink);font-size:11px;min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+  .ew-seg{display:flex;gap:4px}
+  .ew-seg button{flex:1;font-size:11.5px;padding:6px 0;border:1px solid var(--line2);border-radius:3px;color:var(--muted);transition:.14s}
+  .ew-seg button.on{border-color:var(--edge);background:var(--soft);color:var(--ink)}
+  .ew-hint{font-size:10.5px;color:var(--faint);line-height:1.75}
+  .ew-num{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:var(--faint);flex:1;min-width:0}
+  .ew-num input{width:100%;font:12px var(--mono);padding:6px 8px;border:1px solid var(--line2);border-radius:3px;background:rgba(255,255,255,.02);color:var(--ink)}
+  .ew-check{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+  .ew-presets{display:flex;gap:5px}
+  .ew-presets button{flex:1;font-size:11px;padding:5px 0;border:1px solid var(--line2);border-radius:3px;color:var(--muted);transition:.14s}
+  .ew-presets button:hover{border-color:var(--edge);color:var(--ink)}
+  .ew-frames{display:flex;gap:6px;flex-wrap:wrap;min-height:54px;padding:6px;border:1px solid var(--line2);border-radius:3px;background:rgba(0,0,0,.2)}
+  .ew-th{position:relative;width:46px;height:46px;border-radius:3px;overflow:hidden;background:#1a1611;border:1px solid var(--line2)}
+  .ew-th img{width:100%;height:100%;object-fit:contain;display:block}
+  .ew-th button{position:absolute;right:0;top:0;width:15px;height:15px;line-height:13px;text-align:center;font-size:11px;
+    background:rgba(0,0,0,.65);color:#e8e2d6;border-radius:0 0 0 3px}
+  .ew-none{font-size:11px;color:var(--faint);padding:13px 4px;width:100%;text-align:center}
+  .ew-foot{display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line2)}
+  @media (max-width:880px){
+    .ew{grid-template-columns:minmax(0,1fr)}
+    .ew-frame{min-height:280px;padding:10px}
+    #ewCv{max-height:340px}
+  }
+  @media (max-width:880px){ .grid.c2{grid-template-columns:minmax(0,1fr)} .stats{grid-template-columns:repeat(2,minmax(0,1fr))} }
+</style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+</head>
+<body data-room="tools">
+<div class="wrap">
+
+  <header class="top">
+    <a class="back" href="/"><span>返回客厅</span></a>
+    <h1><span class="dot"></span>工具箱</h1>
+    <div class="tools">
+      <span class="pill ok"><i></i>全在本机</span>
+    </div>
+  </header>
+
+  <section class="lede">
+    <p>十四件小事：数一数字、理一理行、拆一段磁力、抠一张图、攒一版动图。全在浏览器里算完，一个字都不往外发 —— 只有二维码要服务端画一下，因为浏览器自己画不划算。</p>
+    <div class="figs">
+      <div class="fig"><b>14</b><span>件工具</span></div>
+      <div class="fig"><b>0</b><span>字上传</span></div>
+      <div class="fig"><b>0</b><span>个外部请求</span></div>
+    </div>
+  </section>
+
+  <nav class="jump" aria-label="分区">
+    <a href="#s-text">文字</a>
+    <a href="#s-code">编码</a>
+    <a href="#s-local">本机</a>
+    <a href="#s-fun">随机</a>
+  </nav>
+
+  <!-- ══════════ 文字 ══════════ -->
+  <section class="sec" id="s-text">
+    <div class="sec-h"><span class="dot"></span><h2>文字</h2><span class="count">四件</span></div>
+    <div class="grid c2">
+
+      <div class="card tool">
+        <div class="tool-h"><b>字数统计</b><span>边打边算</span></div>
+        <div class="s">中文按字、英文按词，顺带估个阅读时长。</div>
+        <textarea class="textarea" id="cntIn" placeholder="把稿子贴进来……"></textarea>
+        <div class="stats">
+          <div class="stat"><b id="cntZi">0</b><span>字</span></div>
+          <div class="stat"><b id="cntWord">0</b><span>词</span></div>
+          <div class="stat"><b id="cntLine">0</b><span>行</span></div>
+          <div class="stat"><b id="cntRead">0 分</b><span>读完</span></div>
+        </div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>行整理</b><span>洗一遍</span></div>
+        <div class="s">去空行、去重、排序，或者把标题换成 camelCase。</div>
+        <textarea class="textarea" id="lineIn" placeholder="一行一条，随便贴"></textarea>
+        <div class="chips-w">
+          <button class="chip btn-ish" type="button" data-line="blank">去空行</button>
+          <button class="chip btn-ish" type="button" data-line="dup">去重</button>
+          <button class="chip btn-ish" type="button" data-line="sort">排序</button>
+          <button class="chip btn-ish" type="button" data-line="rev">倒序</button>
+          <button class="chip btn-ish" type="button" data-line="trim">去首尾空格</button>
+          <button class="chip btn-ish" type="button" data-line="num">加编号</button>
+        </div>
+        <div class="chips-w">
+          <button class="chip btn-ish" type="button" data-case="camel">camelCase</button>
+          <button class="chip btn-ish" type="button" data-case="snake">snake_case</button>
+          <button class="chip btn-ish" type="button" data-case="kebab">kebab-case</button>
+          <button class="chip btn-ish" type="button" data-case="title">Title Case</button>
+          <button class="chip btn-ish" type="button" data-case="upper">大写</button>
+          <button class="chip btn-ish" type="button" data-case="lower">小写</button>
+        </div>
+        <div class="row mt"><button class="btn sm" type="button" id="lineCopy">复制结果</button></div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>正则试一下</b><span>高亮命中</span></div>
+        <div class="s">左边写规则，下边贴文本，命中处会亮起来。</div>
+        <div class="row">
+          <input class="input" id="rePat" placeholder="\d{4}-\d{2}-\d{2}" style="flex:1;min-width:0">
+          <input class="input" id="reFlag" value="g" style="width:64px;text-align:center">
+        </div>
+        <textarea class="textarea" id="reIn" style="margin-top:9px" placeholder="要匹配的文本"></textarea>
+        <div class="out" id="reOut"></div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>JSON</b><span>美化 / 压缩</span></div>
+        <div class="s">贴进来，选一种，顺手把转义也处理了。</div>
+        <textarea class="textarea" id="jsonIn" placeholder='{"a":1}'></textarea>
+        <div class="chips-w">
+          <button class="chip btn-ish" type="button" data-json="pretty">美化</button>
+          <button class="chip btn-ish" type="button" data-json="min">压缩</button>
+          <button class="chip btn-ish" type="button" data-json="esc">转义成字符串</button>
+          <button class="chip btn-ish" type="button" data-json="unesc">还原转义</button>
+        </div>
+        <div class="row mt"><button class="btn sm" type="button" id="jsonCopy">复制结果</button><span class="pill" id="jsonMsg"></span></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══════════ 编码 ══════════ -->
+  <section class="sec" id="s-code">
+    <div class="sec-h"><span class="dot"></span><h2>编码</h2><span class="count">四件</span></div>
+    <div class="grid c2">
+
+      <div class="card tool">
+        <div class="tool-h"><b>Base64</b><span>中文也不乱</span></div>
+        <div class="s">按 UTF-8 走，粘中文不会变成乱码。</div>
+        <textarea class="textarea" id="b64In" placeholder="文字或 base64"></textarea>
+        <div class="chips-w">
+          <button class="chip btn-ish" type="button" data-b64="enc">编码</button>
+          <button class="chip btn-ish" type="button" data-b64="dec">解码</button>
+          <button class="chip btn-ish" type="button" data-b64="url">URL-safe</button>
+        </div>
+        <div class="row mt"><button class="btn sm" type="button" id="b64Copy">复制结果</button></div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>网址拆开看</b><span>参数成表</span></div>
+        <div class="s">一条长链接，哪部分是域名、哪些是参数，一眼看完。</div>
+        <input class="input" id="urlIn" placeholder="https://example.com/a/b?x=1&y=2">
+        <div class="row mt"><button class="btn sm" type="button" id="urlGo">拆</button><button class="btn sm ghost" type="button" id="urlCopy">复制参数 JSON</button></div>
+        <div id="urlOut" class="mt" style="margin-top:9px"></div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>时间戳</b><span>现在就在走</span></div>
+        <div class="s">秒和毫秒都认，贴什么都能对回本地时间。</div>
+        <div class="kv2"><span>现在</span><b id="tsNow">—</b></div>
+        <input class="input" id="tsIn" placeholder="1796140000000 或 2026-12-02 09:30" style="margin-top:8px">
+        <div class="row mt"><button class="btn sm" type="button" id="tsGo">换算</button><button class="btn sm ghost" type="button" id="tsCopy">复制秒级</button></div>
+        <div id="tsOut" style="margin-top:9px"></div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>颜色</b><span>三种写法</span></div>
+        <div class="s">HEX、RGB、HSL 互转，底下就是它本来的样子。</div>
+        <div class="row">
+          <input class="input" id="colIn" value="#B98B5E" style="flex:1;min-width:0">
+          <button class="btn sm" type="button" id="colGo">转</button>
+          <button class="btn sm ghost" type="button" id="colRand">随机</button>
+        </div>
+        <div class="swatch" id="colSwatch"></div>
+        <div class="kv2"><span>HEX</span><b id="colHex">—</b></div>
+        <div class="kv2"><span>RGB</span><b id="colRgb">—</b></div>
+        <div class="kv2"><span>HSL</span><b id="colHsl">—</b></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══════════ 本机 ══════════ -->
+  <section class="sec" id="s-local">
+    <div class="sec-head sec-h"><span class="dot"></span><h2>本机</h2><span class="count">五件</span></div>
+    <div class="grid c2">
+
+      <div class="card tool wide" id="ewCard">
+        <div class="tool-h"><b>表情包工坊</b><span>抠图 · 改尺寸 · 做动图</span></div>
+        <div class="s">丢一张图进来，自动去掉背景，再用笔刷把边修干净；调好尺寸，攒几帧就能存成透明底的 GIF。全程在这台电脑上算，图不出门。</div>
+
+        <div class="ew">
+          <div class="ew-stage">
+            <div class="ew-frame" id="ewFrame">
+              <canvas id="ewCv" width="1" height="1"></canvas>
+              <div class="ew-cursor" id="ewCursor"></div>
+              <div class="ew-drop" id="ewDrop">
+                <b>把图片拖进来</b>
+                <span>也可以 ⌘V 粘贴，或者点这里选一张</span>
+              </div>
+            </div>
+            <div class="ew-bar">
+              <span id="ewInfo">还没有图</span>
+              <span class="z" id="ewZoom"></span>
+            </div>
+          </div>
+
+          <aside class="ew-side">
+            <div class="ew-tabs" id="ewTabs">
+              <button type="button" data-tab="cut" class="on">抠图</button>
+              <button type="button" data-tab="size">尺寸</button>
+              <button type="button" data-tab="gif">动图</button>
+            </div>
+
+            <div class="ew-pane" data-pane="cut">
+              <div class="ew-row">
+                <button class="btn sm" type="button" id="ewAuto">自动去背景</button>
+                <button class="btn sm ghost" type="button" id="ewUndo">撤销</button>
+              </div>
+              <label class="ew-range">容差 <input type="range" id="ewTol" min="4" max="90" value="34"><b id="ewTolv">34</b></label>
+              <div class="ew-seg" id="ewSeg">
+                <button type="button" data-brush="erase" class="on">橡皮</button>
+                <button type="button" data-brush="restore">找回</button>
+                <button type="button" data-brush="wand">点选</button>
+              </div>
+              <label class="ew-range">笔刷 <input type="range" id="ewBrush" min="6" max="90" value="26"><b id="ewBrushv">26</b></label>
+              <div class="ew-hint">橡皮把像素擦成透明，找回把原来的补回来；「点选」是点一下背景色，把整块同色的地方去掉。纯色底的图，自动一遍就差不多。</div>
+            </div>
+
+            <div class="ew-pane" data-pane="size" hidden>
+              <div class="ew-row" style="align-items:flex-end">
+                <label class="ew-num">宽 <input type="number" id="ewW" min="8" max="2048" value="0"></label>
+                <label class="ew-num">高 <input type="number" id="ewH" min="8" max="2048" value="0"></label>
+              </div>
+              <label class="ew-check"><input type="checkbox" id="ewLock" checked> 锁住比例</label>
+              <div class="ew-presets" id="ewPresets">
+                <button type="button" data-px="128">128</button>
+                <button type="button" data-px="240">240</button>
+                <button type="button" data-px="320">320</button>
+                <button type="button" data-px="512">512</button>
+              </div>
+              <div class="ew-row"><button class="btn sm" type="button" id="ewApply">按这个尺寸重画</button></div>
+              <div class="ew-hint">表情包常用 240 或 320 的方图；缩放会自动高质量重采样，透明边不会糊。</div>
+            </div>
+
+            <div class="ew-pane" data-pane="gif" hidden>
+              <div class="ew-row">
+                <button class="btn sm" type="button" id="ewAddFrame">把当前图加一帧</button>
+                <button class="btn sm ghost" type="button" id="ewClearFrames">清空</button>
+              </div>
+              <div class="ew-frames" id="ewFrames"><div class="ew-none">还没有帧</div></div>
+              <label class="ew-range">每帧 <input type="range" id="ewDelay" min="40" max="600" step="20" value="140"><b id="ewDelayv">140ms</b></label>
+              <div class="ew-row">
+                <button class="btn sm" type="button" id="ewGif" disabled>存成 GIF</button>
+                <span class="ew-hint" id="ewGifInfo"></span>
+              </div>
+              <div class="ew-hint">想两张图连着动：抠好第一张加一帧，再「换一张」抠第二张，尺寸一致就会拼在一起。</div>
+            </div>
+
+            <div class="ew-foot">
+              <button class="btn sm" type="button" id="ewSavePng" disabled>存 PNG</button>
+              <button class="btn sm ghost" type="button" id="ewCopy" disabled>复制图</button>
+              <button class="btn sm ghost" type="button" id="ewChange">换一张</button>
+              <input type="file" id="ewFile" accept="image/*" hidden>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>磁力拆解</b><span>认 BTIH</span></div>
+        <div class="s">一条磁力粘进来，取出 info hash 和文件名，顺手丢给搜磁力。</div>
+        <textarea class="textarea" id="mgIn" placeholder="magnet:?xt=urn:btih:..."></textarea>
+        <div class="row mt">
+          <button class="btn sm" type="button" id="mgGo">拆</button>
+          <button class="btn sm ghost" type="button" id="mgCopy">复制 BTIH</button>
+          <button class="btn sm ghost" type="button" id="mgOpen">去搜磁力</button>
+        </div>
+        <div id="mgOut" style="margin-top:9px"></div>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>压一张图</b><span>不出本机</span></div>
+        <div class="s">选张图，调质量，转成 WebP，看前后差多少。</div>
+        <div class="row">
+          <label class="btn sm" style="cursor:pointer">选图<input type="file" id="imgFile" accept="image/*" hidden></label>
+          <span class="range">质量 <input type="range" id="imgQ" min="40" max="95" value="82"><b id="imgQv">82</b></span>
+          <span class="range">最长边 <input type="range" id="imgW" min="640" max="2400" step="160" value="1600"><b id="imgWv">1600</b></span>
+        </div>
+        <div class="row mt"><button class="btn sm" type="button" id="imgGo" disabled>压</button><button class="btn sm ghost" type="button" id="imgSave" disabled>下载</button></div>
+        <div id="imgMsg" class="s" style="margin-top:9px"></div>
+        <img class="thumb" id="imgPrev" alt="" hidden>
+      </div>
+
+      <div class="card tool">
+        <div class="tool-h"><b>二维码</b><span>给手机扫</span></div>
+        <div class="s">一段链接或一句话，变成能扫的方块。</div>
+        <textarea class="textarea" id="qrIn" placeholder="https://…" style="min-height:70px"></textarea>
+        <div class="row mt">
+          <button class="btn sm" type="button" id="qrGo">生成</button>
+          <button class="btn sm ghost" type="button" id="qrSave">存下来</button>
+        </div>
+        <div class="qrbox">
+          <img id="qrImg" alt="二维码" hidden>
+          <div class="qx" id="qrTip">生成后可以右键存图，或者点「存下来」。</div>
+        </div>
+      </div>
+
+      <div class="card tool" style="justify-content:flex-start">
+        <div class="tool-h"><b>剪贴板小抄</b><span>顺手复制</span></div>
+        <div class="s">常要粘的几句话，点一下就进剪贴板。</div>
+        <textarea class="textarea" id="snipIn" style="min-height:60px" placeholder="一行一条，比如常用地址、常用回复"></textarea>
+        <div class="row mt"><button class="btn sm" type="button" id="snipSave">存下这几条</button></div>
+        <div class="chips-w" id="snipList"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══════════ 随机 ══════════ -->
+  <section class="sec" id="s-fun">
+    <div class="sec-h"><span class="dot"></span><h2>随机</h2><span class="count">一件</span></div>
+    <div class="card tool">
+      <div class="tool-h"><b>抛一下</b><span>让天决定</span></div>
+      <div class="s">硬币、骰子、抽签，选不出来的时候用。</div>
+      <div class="big" id="rndBig">准备好了</div>
+      <div class="row">
+        <button class="btn sm" type="button" data-rnd="coin">抛硬币</button>
+        <button class="btn sm" type="button" data-rnd="dice">掷骰子</button>
+        <button class="btn sm" type="button" data-rnd="pick">抽签</button>
+        <span class="pill" id="rndHist"></span>
+      </div>
+      <textarea class="textarea" id="rndPool" style="min-height:64px;margin-top:9px" placeholder="抽签的候选，一行一个（空着就抽「写稿、看书、看片、睡觉」）"></textarea>
+    </div>
+  </section>
+
+</div>
+
+<script src="/assets/toast.js"></script>
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function say(t, k) { if (window.toast) toast(t, k || 'good'); }
+
+  function copy(text) {
+    if (!text) { say('没东西可复制', 'info'); return; }
+    var done = function () { say('复制好了'); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { say('这台浏览器不让复制', 'err'); }
+      document.body.removeChild(ta);
+    }
+  }
+  function kv(root, rows) {
+    root.innerHTML = rows.map(function (r) {
+      return '<div class="kv2"><span>' + r[0] + '</span><b>' + escapeHtml(String(r[1] == null ? '—' : r[1])) + '</b></div>';
+    }).join('');
+  }
+  function escapeHtml(s) {
+    return s.replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; });
+  }
+
+  /* ── 1 字数 ── */
+  var cntIn = $('#cntIn');
+  function countNow() {
+    var t = cntIn.value;
+    var zi = (t.match(/[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+    var word = (t.match(/[A-Za-z0-9_'-]+/g) || []).length;
+    var lines = t ? t.split(/\n/).length : 0;
+    $('#cntZi').textContent = zi.toLocaleString();
+    $('#cntWord').textContent = word.toLocaleString();
+    $('#cntLine').textContent = lines.toLocaleString();
+    var total = zi + word;
+    var min = total ? Math.max(1, Math.round(total / 400)) : 0;
+    $('#cntRead').textContent = min + ' 分';
+  }
+  cntIn.addEventListener('input', countNow);
+  countNow();
+
+  /* ── 2 行整理 ── */
+  var lineIn = $('#lineIn');
+  $$('[data-line]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = lineIn.value;
+      var arr = t.split(/\r?\n/);
+      var k = b.getAttribute('data-line');
+      if (k === 'blank') arr = arr.filter(function (x) { return x.trim() !== ''; });
+      if (k === 'dup') { var seen = {}; arr = arr.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; }); }
+      if (k === 'sort') arr = arr.slice().sort(function (a, b) { return a.localeCompare(b, 'zh-Hans-CN'); });
+      if (k === 'rev') arr = arr.slice().reverse();
+      if (k === 'trim') arr = arr.map(function (x) { return x.trim(); });
+      if (k === 'num') arr = arr.map(function (x, i) { return (i + 1) + '. ' + x; });
+      lineIn.value = arr.join('\n');
+    });
+  });
+  $$('[data-case]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-case');
+      lineIn.value = lineIn.value.split(/\r?\n/).map(function (w) {
+        var words = w.replace(/[_\-\s]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return w;
+        if (k === 'camel') return words[0].toLowerCase() + words.slice(1).map(cap).join('');
+        if (k === 'snake') return words.map(function (x) { return x.toLowerCase(); }).join('_');
+        if (k === 'kebab') return words.map(function (x) { return x.toLowerCase(); }).join('-');
+        if (k === 'title') return words.map(cap).join(' ');
+        if (k === 'upper') return w.toUpperCase();
+        if (k === 'lower') return w.toLowerCase();
+        return w;
+      }).join('\n');
+      function cap(x) { return x.charAt(0).toUpperCase() + x.slice(1).toLowerCase(); }
+    });
+  });
+  $('#lineCopy').addEventListener('click', function () { copy(lineIn.value); });
+
+  /* ── 3 正则 ── */
+  var rePat = $('#rePat'), reFlag = $('#reFlag'), reIn = $('#reIn'), reOut = $('#reOut');
+  function runRe() {
+    var pat = rePat.value, flag = reFlag.value.replace(/[^gimsuy]/g, '');
+    var text = reIn.value;
+    if (!pat || !text) { reOut.innerHTML = ''; return; }
+    var re;
+    try { re = new RegExp(pat, flag.indexOf('g') >= 0 ? flag : flag + 'g'); }
+    catch (e) { reOut.textContent = '这条规则写不通：' + e.message; return; }
+    var hits = [], m, guard = 0;
+    while ((m = re.exec(text)) && guard++ < 3000) {
+      if (m[0] === '') re.lastIndex += 1;
+      hits.push({ i: m.index, s: m[0], g: m.slice(1) });
+    }
+    if (!hits.length) { reOut.textContent = '一条都没命中。'; return; }
+    var html = '', last = 0;
+    hits.slice(0, 400).forEach(function (h) {
+      html += escapeHtml(text.slice(last, h.i)) + '<mark>' + escapeHtml(h.s) + '</mark>';
+      last = h.i + h.s.length;
+    });
+    html += escapeHtml(text.slice(last));
+    var head = hits.length + ' 处命中' + (hits[0].g.length ? '，第一处分组：' + hits[0].g.map(function (x) { return x == null ? '—' : x; }).join(' / ') : '');
+    reOut.innerHTML = '<div style="color:var(--a);margin-bottom:6px">' + escapeHtml(head) + '</div>' + html;
+  }
+  [rePat, reFlag, reIn].forEach(function (el) {
+    el.addEventListener('input', runRe);
+    el.addEventListener('keyup', runRe);
+  });
+
+  /* ── 4 JSON ── */
+  var jsonIn = $('#jsonIn'), jsonMsg = $('#jsonMsg'), jsonOut = null;
+  function ensureJsonOut() {
+    if (!jsonOut) {
+      jsonOut = document.createElement('div');
+      jsonOut.className = 'out';
+      jsonIn.closest('.tool').appendChild(jsonOut);
+    }
+    return jsonOut;
+  }
+  $$('[data-json]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-json');
+      var t = jsonIn.value.trim();
+      var o = ensureJsonOut();
+      jsonMsg.textContent = '';
+      try {
+        if (k === 'pretty') { o.textContent = JSON.stringify(JSON.parse(t), null, 2); }
+        if (k === 'min') { o.textContent = JSON.stringify(JSON.parse(t)); }
+        if (k === 'esc') { o.textContent = JSON.stringify(t); }
+        if (k === 'unesc') {
+          var v = JSON.parse(t);
+          o.textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2);
+        }
+        jsonMsg.textContent = '好了';
+      } catch (e) {
+        o.textContent = '不是合法 JSON：' + e.message;
+        jsonMsg.textContent = '出错了';
+      }
+    });
+  });
+  $('#jsonCopy').addEventListener('click', function () {
+    var o = ensureJsonOut();
+    copy(o.textContent);
+  });
+
+  /* ── 5 Base64 ── */
+  var b64In = $('#b64In'), b64Out = null;
+  function ensureB64Out() {
+    if (!b64Out) {
+      b64Out = document.createElement('div');
+      b64Out.className = 'out';
+      b64In.closest('.tool').appendChild(b64Out);
+    }
+    return b64Out;
+  }
+  $$('[data-b64]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-b64');
+      var o = ensureB64Out(), t = b64In.value;
+      try {
+        if (k === 'enc') {
+          var bytes = new TextEncoder().encode(t);
+          var bin = '';
+          bytes.forEach(function (x) { bin += String.fromCharCode(x); });
+          o.textContent = btoa(bin);
+        } else if (k === 'dec') {
+          var src = t.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
+          while (src.length % 4) src += '=';
+          var raw = atob(src);
+          var arr = new Uint8Array(raw.length);
+          for (var i = 0; i < raw.length; i += 1) arr[i] = raw.charCodeAt(i);
+          o.textContent = new TextDecoder().decode(arr);
+        } else {
+          var b1 = btoa(unescape(encodeURIComponent(t)));
+          o.textContent = b1.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+      } catch (e) {
+        o.textContent = '这段不是 base64：' + e.message;
+      }
+    });
+  });
+  $('#b64Copy').addEventListener('click', function () { copy(ensureB64Out().textContent); });
+
+  /* ── 6 网址 ── */
+  var urlIn = $('#urlIn'), urlOut = $('#urlOut'), urlParams = {};
+  function runUrl() {
+    urlParams = {};
+    var t = urlIn.value.trim();
+    if (!t) { urlOut.innerHTML = ''; return; }
+    var u;
+    try { u = new URL(t); } catch (e) { urlOut.innerHTML = '<div class="kv2"><span>看不了</span><b>这不是一条完整网址</b></div>'; return; }
+    var rows = [
+      ['协议', u.protocol.replace(':', '')],
+      ['主机', u.hostname],
+      ['端口', u.port || '（默认）'],
+      ['路径', u.pathname || '/'],
+      ['参数', (u.search || '').length ? '…' : '（没有）'],
+    ];
+    if (u.hash) rows.push(['锚点', u.hash.slice(1)]);
+    var html = rows.map(function (r) {
+      return '<div class="kv2"><span>' + r[0] + '</span><b>' + escapeHtml(r[1]) + '</b></div>';
+    }).join('');
+    var keys = Array.from(u.searchParams.keys());
+    if (keys.length) {
+      html += '<div class="out" style="max-height:150px;margin-top:8px">' + keys.map(function (k) {
+        urlParams[k] = u.searchParams.get(k);
+        return escapeHtml(k) + ' = ' + escapeHtml(String(u.searchParams.get(k)));
+      }).join('\n') + '</div>';
+    }
+    urlOut.innerHTML = html;
+  }
+  urlIn.addEventListener('input', runUrl);
+  $('#urlGo').addEventListener('click', runUrl);
+  $('#urlCopy').addEventListener('click', function () { copy(JSON.stringify(urlParams, null, 2)); });
+
+  /* ── 7 时间戳 ── */
+  var tsIn = $('#tsIn'), tsOut = $('#tsOut');
+  function pad(n) { return ('0' + n).slice(-2); }
+  function fmt(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  setInterval(function () {
+    var now = Date.now();
+    $('#tsNow').textContent = now + '　·　' + fmt(now);
+  }, 1000);
+  $('#tsNow').textContent = Date.now() + '　·　' + fmt(Date.now());
+  tsIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') runTs(); });
+  function runTs() {
+    var t = tsIn.value.trim();
+    if (!t) { tsOut.innerHTML = ''; return; }
+    var ms = NaN, how = '';
+    if (/^\d+$/.test(t)) {
+      var n = Number(t);
+      if (t.length >= 13) { ms = n; how = '按毫秒'; } else { ms = n * 1000; how = '按秒'; }
+    } else {
+      var d = new Date(t.replace(/-/g, '/'));
+      if (!isNaN(d.getTime())) { ms = d.getTime(); how = '按日期读的'; }
+    }
+    if (isNaN(ms)) { tsOut.innerHTML = '<div class="kv2"><span>看不懂</span><b>换成 1700000000 或 2026-12-02 09:30 试试</b></div>'; return; }
+    var diff = ms - Date.now();
+    var rel;
+    if (Math.abs(diff) < 60000) rel = '就是现在';
+    else {
+      var mins = Math.round(Math.abs(diff) / 60000);
+      var days = Math.floor(mins / 1440);
+      var hrs = Math.floor((mins % 1440) / 60);
+      var mm = mins % 60;
+      var body = days ? days + ' 天 ' + hrs + ' 小时' : (hrs ? hrs + ' 小时 ' + mm + ' 分' : mm + ' 分');
+      rel = diff > 0 ? body + '后' : body + '前';
+    }
+    kv(tsOut, [
+      ['日期', fmt(ms)],
+      ['秒', Math.floor(ms / 1000)],
+      ['毫秒', ms],
+      ['相对', rel],
+      ['读法', how],
+      ['星期', '周' + '日一二三四五六'[new Date(ms).getDay()]],
+    ]);
+  }
+  $('#tsGo').addEventListener('click', runTs);
+  $('#tsCopy').addEventListener('click', function () {
+    var t = tsIn.value.trim();
+    if (/^\d+$/.test(t)) copy(String(Math.floor(Number(t.length >= 13 ? Number(t) : Number(t)) / (t.length >= 13 ? 1000 : 1))));
+    else if (t) copy(String(Math.floor(new Date(t.replace(/-/g, '/')).getTime() / 1000)));
+    else copy(String(Math.floor(Date.now() / 1000)));
+  });
+
+  /* ── 8 颜色 ── */
+  function hex2rgb(h) {
+    h = h.trim().replace(/^#/, '');
+    if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+  }
+  function rgb2hsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+  }
+  function runColor(hexMaybe) {
+    var raw = hexMaybe || $('#colIn').value;
+    var c = hex2rgb(raw);
+    if (!c) { say('这个颜色写法看不懂', 'err'); return; }
+    var hex = '#' + [c.r, c.g, c.b].map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').toUpperCase();
+    var hsl = rgb2hsl(c.r, c.g, c.b);
+    $('#colSwatch').style.background = hex;
+    $('#colHex').textContent = hex;
+    $('#colRgb').textContent = 'rgb(' + c.r + ', ' + c.g + ', ' + c.b + ')';
+    $('#colHsl').textContent = 'hsl(' + hsl.h + ', ' + hsl.s + '%, ' + hsl.l + '%)';
+    $('#colIn').value = hex;
+  }
+  $('#colGo').addEventListener('click', function () { runColor(); });
+  $('#colRand').addEventListener('click', function () {
+    var v = Math.floor(Math.random() * 0xffffff);
+    runColor('#' + ('000000' + v.toString(16)).slice(-6));
+  });
+  $('#colIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') runColor(); });
+  runColor('#B98B5E');
+
+  /* ── 9 磁力 ── */
+  var mgIn = $('#mgIn'), mgOut = $('#mgOut'), mgHash = '';
+  function runMag() {
+    var t = mgIn.value.trim();
+    var m = t.match(/xt=urn:btih:([a-zA-Z0-9]+)/i);
+    if (!m) { mgOut.innerHTML = '<div class="kv2"><span>没认出</span><b>里面没有 urn:btih</b></div>'; mgHash = ''; return; }
+    var raw = m[1];
+    var hex = raw;
+    if (raw.length === 32) {
+      var abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', bits = '';
+      raw.toUpperCase().split('').forEach(function (ch) {
+        var v = abc.indexOf(ch); if (v < 0) return;
+        bits += ('00000' + v.toString(2)).slice(-5);
+      });
+      hex = '';
+      for (var i = 0; i + 4 <= bits.length; i += 4) hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+      hex = hex.slice(0, 40).toLowerCase();
+    }
+    mgHash = hex.toLowerCase();
+    var dn = '';
+    try { dn = decodeURIComponent((t.match(/dn=([^&]+)/) || [])[1] || ''); } catch (e) { dn = (t.match(/dn=([^&]+)/) || [])[1] || ''; }
+    var trs = t.match(/tr=/g) || [];
+    var size = (t.match(/xl=(\d+)/) || [])[1];
+    kv(mgOut, [
+      ['BTIH', mgHash],
+      ['长度', mgHash.length + ' 位（标准 40）'],
+      ['文件名', dn || '（没写）'],
+      ['大小', size ? (Number(size) / 1073741824).toFixed(2) + ' GB' : '（没写）'],
+      ['Tracker', trs.length + ' 个'],
+    ]);
+  }
+  mgIn.addEventListener('input', runMag);
+  $('#mgGo').addEventListener('click', runMag);
+  $('#mgCopy').addEventListener('click', function () { runMag(); copy(mgHash); });
+  $('#mgOpen').addEventListener('click', function () {
+    runMag();
+    if (!mgHash) { say('先粘一条磁力', 'info'); return; }
+    window.open('/magnet/?q=' + encodeURIComponent(mgHash), '_blank');
+  });
+
+  /* ── 10 图片压缩 ── */
+  var imgFile = $('#imgFile'), imgQ = $('#imgQ'), imgW = $('#imgW'), imgPrev = $('#imgPrev');
+  var imgBlob = null, imgName = 'image';
+  imgQ.addEventListener('input', function () { $('#imgQv').textContent = imgQ.value; });
+  imgW.addEventListener('input', function () { $('#imgWv').textContent = imgW.value; });
+  imgFile.addEventListener('change', function () {
+    var f = imgFile.files && imgFile.files[0];
+    if (!f) return;
+    imgName = (f.name || 'image').replace(/\.[^.]+$/, '');
+    $('#imgMsg').textContent = '载入中…（原图 ' + (f.size / 1024).toFixed(0) + ' KB）';
+    var url = URL.createObjectURL(f);
+    var im = new Image();
+    im.onload = function () {
+      imgPrev.src = url;
+      imgPrev.hidden = false;
+      window.__srcImg = im;
+      window.__srcSize = f.size;
+      $('#imgGo').disabled = false;
+      $('#imgMsg').textContent = im.naturalWidth + '×' + im.naturalHeight + '　·　原图 ' + (f.size / 1024).toFixed(0) + ' KB';
+    };
+    im.onerror = function () { $('#imgMsg').textContent = '这张图读不出来'; };
+    im.src = url;
+  });
+  $('#imgGo').addEventListener('click', function () {
+    var im = window.__srcImg;
+    if (!im) return;
+    var maxW = Number(imgW.value), q = Number(imgQ.value) / 100;
+    var scale = Math.min(1, maxW / Math.max(im.naturalWidth, im.naturalHeight));
+    var w = Math.round(im.naturalWidth * scale), h = Math.round(im.naturalHeight * scale);
+    var cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(im, 0, 0, w, h);
+    cv.toBlob(function (b) {
+      if (!b) { $('#imgMsg').textContent = '压不出来，换张图试试'; return; }
+      imgBlob = b;
+      var before = window.__srcSize || 0;
+      var ratio = before ? Math.round((1 - b.size / before) * 100) : 0;
+      $('#imgMsg').textContent = w + '×' + h + '　·　' + (before / 1024).toFixed(0) + ' KB → ' + (b.size / 1024).toFixed(0) + ' KB' +
+        (ratio > 0 ? '（小了 ' + ratio + '%）' : '（没变小，试试降质量）');
+      imgPrev.src = URL.createObjectURL(b);
+      $('#imgSave').disabled = false;
+    }, 'image/webp', q);
+  });
+  $('#imgSave').addEventListener('click', function () {
+    if (!imgBlob) return;
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(imgBlob);
+    a.download = imgName + '.webp';
+    a.click();
+  });
+
+  /* ── 11 二维码 ── */
+  var qrImg = $('#qrImg'), qrTip = $('#qrTip');
+  function runQr() {
+    var t = $('#qrIn').value.trim();
+    if (!t) { say('先写点内容', 'info'); return; }
+    var url = '/api/tools/qr?size=560&text=' + encodeURIComponent(t);
+    qrImg.onload = function () {
+      qrImg.hidden = false;
+      qrTip.textContent = t.length > 40 ? t.slice(0, 40) + '…' : t;
+    };
+    qrImg.onerror = function () { say('这张二维码没画出来', 'err'); };
+    qrImg.src = url;
+  }
+  $('#qrGo').addEventListener('click', runQr);
+  $('#qrSave').addEventListener('click', function () {
+    if (qrImg.hidden) { say('先点「生成」', 'info'); return; }
+    fetch(qrImg.src).then(function (r) { return r.blob(); }).then(function (b) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = 'qrcode.png';
+      a.click();
+    }).catch(function () { say('存不下来，右键图片试试', 'err'); });
+  });
+
+  /* ── 12 剪贴板小抄 ── */
+  var SNIP = 'ww.tools.snips.v1';
+  function loadSnips() { try { return JSON.parse(localStorage.getItem(SNIP) || '[]'); } catch (e) { return []; } }
+  function paintSnips() {
+    var list = loadSnips();
+    var box = $('#snipList');
+    box.innerHTML = '';
+    if (!list.length) return;
+    list.forEach(function (s, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip btn-ish';
+      b.textContent = s.length > 16 ? s.slice(0, 16) + '…' : s;
+      b.title = s;
+      b.addEventListener('click', function () { copy(s); });
+      b.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        var arr = loadSnips(); arr.splice(i, 1);
+        localStorage.setItem(SNIP, JSON.stringify(arr));
+        paintSnips();
+        say('删掉了', 'info');
+      });
+      box.appendChild(b);
+    });
+  }
+  $('#snipSave').addEventListener('click', function () {
+    var lines = $('#snipIn').value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!lines.length) { say('先写几条', 'info'); return; }
+    var arr = loadSnips().concat(lines).slice(-24);
+    localStorage.setItem(SNIP, JSON.stringify(arr));
+    $('#snipIn').value = '';
+    paintSnips();
+    say('存好了，点一下就复制（右键删）');
+  });
+  paintSnips();
+
+  /* ── 13 随机 ── */
+  var rndHist = [];
+  function roll(kind) {
+    var big = $('#rndBig');
+    big.classList.add('roll');
+    var tick = 0;
+    var timer = setInterval(function () {
+      tick += 1;
+      if (kind === 'coin') big.textContent = Math.random() > 0.5 ? '正' : '反';
+      if (kind === 'dice') big.textContent = String(1 + Math.floor(Math.random() * 6));
+      if (kind === 'pick') {
+        var pool = poolNow();
+        big.textContent = pool[Math.floor(Math.random() * pool.length)];
+      }
+      if (tick > 8) {
+        clearInterval(timer);
+        big.classList.remove('roll');
+        var final;
+        if (kind === 'coin') final = Math.random() > 0.5 ? '正面' : '反面';
+        if (kind === 'dice') final = String(1 + Math.floor(Math.random() * 6)) + ' 点';
+        if (kind === 'pick') { var p = poolNow(); final = p[Math.floor(Math.random() * p.length)]; }
+        big.textContent = final;
+        rndHist.unshift(final);
+        rndHist = rndHist.slice(0, 4);
+        $('#rndHist').textContent = rndHist.join(' · ');
+      }
+    }, 55);
+  }
+  function poolNow() {
+    var t = $('#rndPool').value;
+    var arr = t.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return arr.length ? arr : ['写稿', '看书', '看片', '睡觉'];
+  }
+  $$('[data-rnd]').forEach(function (b) {
+    b.addEventListener('click', function () { roll(b.getAttribute('data-rnd')); });
+  });
+})();
+</script>
+<script>
+/* 表情包工坊：抠图 / 改尺寸 / 做动图。
+   全部在浏览器里算：自动去背景是从四边走连通域，笔刷直接改画布像素（橡皮用 destination-out，
+   找回用原始图带圆形剪裁重画）。只有 GIF 打包要服务端，因为调色板和 LZW 不值得自己写。 */
+(function () {
+  'use strict';
+  var card = document.getElementById('ewCard');
+  if (!card) return;
+  function $(s) { return card.querySelector(s); }
+
+  var cv = $('#ewCv');
+  var ctx = cv.getContext('2d', { willReadFrequently: true });
+  var off = document.createElement('canvas');
+  var octx = off.getContext('2d', { willReadFrequently: true });
+
+  var src = null;          // 原图
+  var W = 0, H = 0;        // 当前工作尺寸（最长边最多 1000，笔刷才跟得上）
+  var brush = 26, tol = 34, mode = 'erase';
+  var hist = [], frames = [];
+  var drawing = false, last = null;
+  var MAXSIDE = 1000;
+
+  function say(msg, kind) { if (window.toast) toast(msg, kind || 'info'); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  /* ── 载入 ── */
+  function loadFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { say('这个不是图片', 'err'); return; }
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      src = img;
+      var k = Math.min(1, MAXSIDE / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      W = Math.max(1, Math.round((img.naturalWidth || 1) * k));
+      H = Math.max(1, Math.round((img.naturalHeight || 1) * k));
+      resetCanvas();
+      $('#ewDrop').classList.add('off');
+      $('#ewSavePng').disabled = false;
+      $('#ewCopy').disabled = false;
+      hist = [];
+      setTab('cut');
+      updateInfo(); syncSizeInputs(); paintFrames();
+      say('图进来了，先点「自动去背景」', 'good');
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); say('这张图读不进来', 'err'); };
+    img.src = url;
+  }
+
+  function resetCanvas() {
+    cv.width = W; cv.height = H;
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(src, 0, 0, W, H);
+    off.width = W; off.height = H;
+    octx.clearRect(0, 0, W, H);
+    octx.drawImage(src, 0, 0, W, H);
+  }
+
+  function updateInfo() {
+    $('#ewInfo').textContent = W ? (W + ' × ' + H + ' · 帧 ' + frames.length) : '还没有图';
+    var r = cv.getBoundingClientRect();
+    $('#ewZoom').textContent = W && r.width ? '显示比例 ' + Math.round(r.width / W * 100) + '%' : '';
+  }
+
+  /* ── 撤销 ── */
+  function snap() {
+    if (!W) return;
+    try {
+      hist.push({ w: W, h: H, d: ctx.getImageData(0, 0, W, H) });
+      if (hist.length > 8) hist.shift();
+    } catch (e) {}
+  }
+
+  function undo() {
+    var s = hist.pop();
+    if (!s) { say('没有可撤销的了', 'info'); return; }
+    cv.width = s.w; cv.height = s.h;
+    ctx.putImageData(s.d, 0, 0);
+    W = s.w; H = s.h;
+    if (off.width !== W || off.height !== H) {
+      off.width = W; off.height = H;
+      octx.clearRect(0, 0, W, H);
+      octx.drawImage(src, 0, 0, W, H);
+    }
+    updateInfo(); syncSizeInputs();
+  }
+
+  /* ── 去背景 ── */
+  function flood(d, w, h, p0, thr, seen) {
+    var i0 = p0 * 4;
+    var r0 = d[i0], g0 = d[i0 + 1], b0 = d[i0 + 2];
+    var stack = [p0];
+    seen[p0] = 1;
+    var n = 0;
+    while (stack.length) {
+      var p = stack.pop();
+      var i = p * 4;
+      d[i + 3] = 0;
+      n += 1;
+      var x = p % w;
+      var y = (p - x) / w;
+      if (x > 0) test(p - 1);
+      if (x < w - 1) test(p + 1);
+      if (y > 0) test(p - w);
+      if (y < h - 1) test(p + w);
+    }
+    return n;
+
+    function test(q) {
+      if (seen[q]) return;
+      var j = q * 4;
+      if (Math.abs(d[j] - r0) <= thr && Math.abs(d[j + 1] - g0) <= thr && Math.abs(d[j + 2] - b0) <= thr) {
+        seen[q] = 1;
+        stack.push(q);
+      }
+    }
+  }
+
+  function feather(d, w, h) {
+    var row = w * 4;
+    for (var y = 0; y < h; y += 1) {
+      for (var x = 0; x < w; x += 1) {
+        var i = (y * w + x) * 4;
+        if (d[i + 3] === 0) continue;
+        var edge = false;
+        if (x > 0 && d[i - 1 + 3] === 0) edge = true;
+        else if (x < w - 1 && d[i + 4 + 3] === 0) edge = true;
+        else if (y > 0 && d[i - row + 3] === 0) edge = true;
+        else if (y < h - 1 && d[i + row + 3] === 0) edge = true;
+        if (edge) d[i + 3] = Math.round(d[i + 3] * 0.55);
+      }
+    }
+  }
+
+  function autoCut() {
+    if (!W) { say('先放一张图进来', 'info'); return; }
+    snap();
+    var img = ctx.getImageData(0, 0, W, H);
+    var d = img.data;
+    var seen = new Uint8Array(W * H);
+    var thr = tol * 2;
+    var y, x;
+    for (x = 0; x < W; x += 1) {
+      if (!seen[x]) flood(d, W, H, x, thr, seen);
+      var bot = (H - 1) * W + x;
+      if (!seen[bot]) flood(d, W, H, bot, thr, seen);
+    }
+    for (y = 0; y < H; y += 1) {
+      var l = y * W;
+      if (!seen[l]) flood(d, W, H, l, thr, seen);
+      var rr = l + W - 1;
+      if (!seen[rr]) flood(d, W, H, rr, thr, seen);
+    }
+    feather(d, W, H);
+    ctx.putImageData(img, 0, 0);
+    say('背景去掉了，边不对就换「橡皮 / 找回」修一下', 'good');
+  }
+
+  function wand(x, y) {
+    var img = ctx.getImageData(0, 0, W, H);
+    var d = img.data;
+    var seen = new Uint8Array(W * H);
+    var p = clamp(Math.round(y), 0, H - 1) * W + clamp(Math.round(x), 0, W - 1);
+    var n = flood(d, W, H, p, tol * 2, seen);
+    if (!n) { say('这一块已经透明了', 'info'); return; }
+    feather(d, W, H);
+    ctx.putImageData(img, 0, 0);
+  }
+
+  /* ── 笔刷 ── */
+  function canvasPoint(e) {
+    var r = cv.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * cv.width / r.width,
+      y: (e.clientY - r.top) * cv.height / r.height,
+      r: r
+    };
+  }
+
+  function radiusPx() {
+    var r = cv.getBoundingClientRect();
+    return (brush / 2) * (cv.width / Math.max(1, r.width));
+  }
+
+  function paintAt(x, y) {
+    var rad = radiusPx();
+    if (mode === 'restore') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(off, 0, 0, W, H);
+      ctx.restore();
+      return;
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    var g = ctx.createRadialGradient(x, y, rad * 0.55, x, y, rad);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function strokeTo(a, b) {
+    var rad = radiusPx();
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var step = Math.max(1, rad * 0.45);
+    var n = Math.ceil(dist / step);
+    for (var i = 1; i <= n; i += 1) paintAt(a.x + dx * i / n, a.y + dy * i / n);
+  }
+
+  function moveCursor(e) {
+    var ring = $('#ewCursor');
+    var r = cv.getBoundingClientRect();
+    var f = $('#ewFrame').getBoundingClientRect();
+    var d = brush;
+    ring.style.display = 'block';
+    ring.style.width = d + 'px';
+    ring.style.height = d + 'px';
+    ring.style.left = (r.left - f.left + (e.clientX - r.left) - d / 2) + 'px';
+    ring.style.top = (r.top - f.top + (e.clientY - r.top) - d / 2) + 'px';
+  }
+
+  cv.addEventListener('pointerdown', function (e) {
+    if (!W) return;
+    e.preventDefault();
+    var p = canvasPoint(e);
+    if (mode === 'wand') { snap(); wand(p.x, p.y); return; }
+    snap();
+    drawing = true;
+    last = p;
+    paintAt(p.x, p.y);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  cv.addEventListener('pointermove', function (e) {
+    if (!W) return;
+    moveCursor(e);
+    if (!drawing) return;
+    var p = canvasPoint(e);
+    strokeTo(last, p);
+    last = p;
+  });
+
+  ['pointerup', 'pointercancel'].forEach(function (k) {
+    cv.addEventListener(k, function () { drawing = false; last = null; });
+  });
+
+  cv.addEventListener('pointerleave', function () { $('#ewCursor').style.display = 'none'; });
+
+  /* ── 尺寸 ── */
+  function syncSizeInputs() {
+    $('#ewW').value = W || 0;
+    $('#ewH').value = H || 0;
+  }
+
+  function applySize(nw, nh) {
+    if (!src) { say('先放一张图进来', 'info'); return; }
+    nw = clamp(Math.round(nw), 8, 2048);
+    nh = clamp(Math.round(nh), 8, 2048);
+    var tmp = document.createElement('canvas');
+    tmp.width = W; tmp.height = H;
+    tmp.getContext('2d').drawImage(cv, 0, 0);
+
+    if (frames.length && (nw !== cv.width || nh !== cv.height)) {
+      frames = [];
+      paintFrames();
+      say('尺寸改了，旧帧清掉了（GIF 每帧得同尺寸）', 'info');
+    }
+    cv.width = nw; cv.height = nh;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, nw, nh);
+    ctx.drawImage(tmp, 0, 0, nw, nh);
+
+    off.width = nw; off.height = nh;
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.clearRect(0, 0, nw, nh);
+    octx.drawImage(src, 0, 0, nw, nh);
+
+    W = nw; H = nh;
+    hist = [];
+    updateInfo(); syncSizeInputs();
+  }
+
+  $('#ewApply').addEventListener('click', function () {
+    applySize(+$('#ewW').value || W, +$('#ewH').value || H);
+  });
+
+  $('#ewW').addEventListener('input', function () {
+    if (!$('#ewLock').checked || !W) return;
+    var v = +$('#ewW').value;
+    if (v > 0) $('#ewH').value = Math.max(8, Math.round(v * H / W));
+  });
+
+  $('#ewH').addEventListener('input', function () {
+    if (!$('#ewLock').checked || !H) return;
+    var v = +$('#ewH').value;
+    if (v > 0) $('#ewW').value = Math.max(8, Math.round(v * W / H));
+  });
+
+  $('#ewPresets').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-px]');
+    if (!b) return;
+    var px = +b.getAttribute('data-px');
+    applySize(px, px);
+  });
+
+  /* ── 帧 / 动图 ── */
+  function paintFrames() {
+    var box = $('#ewFrames');
+    box.innerHTML = '';
+    if (!frames.length) {
+      box.innerHTML = '<div class="ew-none">还没有帧</div>';
+    } else {
+      frames.forEach(function (f, i) {
+        var d = document.createElement('div');
+        d.className = 'ew-th';
+        d.innerHTML = '<img alt="第 ' + (i + 1) + ' 帧" src="' + f.url + '"><button type="button" aria-label="删掉第 ' + (i + 1) + ' 帧">×</button>';
+        d.querySelector('button').addEventListener('click', function () {
+          frames.splice(i, 1);
+          paintFrames(); updateInfo();
+        });
+        box.appendChild(d);
+      });
+    }
+    $('#ewGif').disabled = !frames.length;
+    $('#ewGifInfo').textContent = frames.length ? (frames.length + ' 帧') : '';
+    updateInfo();
+  }
+
+  function addFrame() {
+    if (!W) { say('先放一张图进来', 'info'); return; }
+    if (frames.length >= 80) { say('80 帧够了，再多文件太大', 'info'); return; }
+    frames.push({ url: cv.toDataURL('image/png'), w: W, h: H });
+    paintFrames();
+    say('加了一帧，共 ' + frames.length + ' 帧', 'good');
+  }
+
+  $('#ewAddFrame').addEventListener('click', addFrame);
+  $('#ewClearFrames').addEventListener('click', function () {
+    frames = []; paintFrames(); say('帧清空了', 'info');
+  });
+
+  $('#ewDelay').addEventListener('input', function () {
+    $('#ewDelayv').textContent = this.value + 'ms';
+  });
+
+  $('#ewGif').addEventListener('click', function () {
+    if (!frames.length) return;
+    var bad = frames.find(function (f) { return f.w !== frames[0].w || f.h !== frames[0].h; });
+    if (bad) {
+      say('帧尺寸不一样（' + frames[0].w + '×' + frames[0].h + ' 和 ' + bad.w + '×' + bad.h + '），GIF 每帧得同尺寸，先统一再存', 'err');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    var old = btn.textContent;
+    btn.textContent = '打包中…';
+    fetch('/api/tools/gif', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ frames: frames.map(function (f) { return f.url; }), delay: +$('#ewDelay').value })
+    }).then(function (r) {
+      if (r.ok) return r.blob();
+      return r.json().then(function (j) { throw new Error(j.message || '打包失败'); });
+    }).then(function (b) {
+      saveBlob(b, '表情包-' + stamp() + '.gif');
+      $('#ewGifInfo').textContent = frames.length + ' 帧 · ' + Math.round(b.size / 1024) + ' KB';
+      say('GIF 好了', 'good');
+    }).catch(function (e) {
+      say(e.message || '打包失败', 'err');
+    }).finally(function () {
+      btn.disabled = false;
+      btn.textContent = old;
+    });
+  });
+
+  /* ── 存 / 复制 ── */
+  function stamp() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function saveBlob(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  $('#ewSavePng').addEventListener('click', function () {
+    if (!W) return;
+    cv.toBlob(function (b) { if (b) saveBlob(b, '表情包-' + stamp() + '.png'); }, 'image/png');
+  });
+
+  $('#ewCopy').addEventListener('click', function () {
+    if (!W) return;
+    cv.toBlob(function (b) {
+      if (!b) return;
+      if (!navigator.clipboard || !window.ClipboardItem) { say('这个浏览器不让直接复制，存下来吧', 'err'); return; }
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(function () {
+        say('图复制走了', 'good');
+      }).catch(function () {
+        saveBlob(b, '表情包-' + stamp() + '.png');
+        say('浏览器不让写剪贴板，已经存成 PNG 了', 'info');
+      });
+    }, 'image/png');
+  });
+
+  /* ── 标签 / 控件 ── */
+  function setTab(name) {
+    Array.prototype.forEach.call(card.querySelectorAll('#ewTabs button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === name);
+    });
+    Array.prototype.forEach.call(card.querySelectorAll('.ew-pane'), function (p) {
+      p.hidden = p.getAttribute('data-pane') !== name;
+    });
+  }
+
+  $('#ewTabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]');
+    if (b) setTab(b.getAttribute('data-tab'));
+  });
+
+  $('#ewSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-brush]');
+    if (!b) return;
+    mode = b.getAttribute('data-brush');
+    Array.prototype.forEach.call(card.querySelectorAll('#ewSeg button'), function (x) { x.classList.toggle('on', x === b); });
+    cv.style.cursor = mode === 'wand' ? 'pointer' : 'crosshair';
+  });
+
+  $('#ewTol').addEventListener('input', function () { tol = +this.value; $('#ewTolv').textContent = this.value; });
+  $('#ewBrush').addEventListener('input', function () { brush = +this.value; $('#ewBrushv').textContent = this.value; });
+  $('#ewAuto').addEventListener('click', autoCut);
+  $('#ewUndo').addEventListener('click', undo);
+
+  $('#ewDrop').addEventListener('click', function () { $('#ewFile').click(); });
+  $('#ewChange').addEventListener('click', function () { $('#ewFile').click(); });
+  $('#ewFile').addEventListener('change', function () {
+    if (this.files && this.files[0]) loadFile(this.files[0]);
+    this.value = '';
+  });
+
+  /* 拖进来 */
+  card.addEventListener('dragover', function (e) { e.preventDefault(); });
+  card.addEventListener('drop', function (e) {
+    e.preventDefault();
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadFile(f);
+  });
+
+  /* 粘贴 */
+  window.addEventListener('paste', function (e) {
+    var t = document.activeElement;
+    if (t && /INPUT|TEXTAREA/.test(t.tagName)) return;
+    var items = (e.clipboardData && e.clipboardData.items) || [];
+    for (var i = 0; i < items.length; i += 1) {
+      if (items[i].type && items[i].type.indexOf('image/') === 0) {
+        var f = items[i].getAsFile();
+        if (f) { loadFile(f); e.preventDefault(); return; }
+      }
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+    var t = document.activeElement;
+    if (t && /INPUT|TEXTAREA/.test(t.tagName)) return;
+    if (!W) return;
+    e.preventDefault();
+    undo();
+  });
+
+  updateInfo();
+  paintFrames();
+})();
+</script>
+
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
+</body>
+</html>

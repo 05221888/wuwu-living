@@ -1,21 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>笔记库 · 五五客厅</title>
+<title>笔记库 · 大肥猪</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%23c0b79c' text-anchor='middle'%3E记%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/room.css">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
 <style>
   .note{
     display:flex;flex-direction:column;gap:8px;cursor:pointer;
     background:linear-gradient(180deg,rgba(255,255,255,.042),rgba(255,255,255,.012));
-    border:1px solid var(--line);border-radius:11px;padding:15px 16px;transition:.18s;
+    border:1px solid var(--line);border-radius:3px;padding:15px 16px;transition:.18s;
   }
   .note:hover{border-color:var(--edge);background:rgba(255,255,255,.055);transform:translateY(-1px)}
   .note-h{display:flex;align-items:baseline;gap:8px}
   .note-h b{font-size:14.5px;font-weight:600;letter-spacing:.02em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .note-h .kind{font-size:11px;color:var(--a);background:var(--soft);padding:2px 6px;border-radius:4px;flex:0 0 auto}
+  .note-h .kind{font-size:11px;color:var(--a);background:var(--soft);padding:2px 6px;border-radius:999px;flex:0 0 auto}
   .note-h .when{margin-left:auto;font-size:11px;color:var(--faint);flex:0 0 auto}
   .note p{margin:0;font-size:12.5px;line-height:1.85;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .note .quote{border-left:2px solid var(--edge);padding-left:10px;font-family:var(--serif);color:#cbc4b8}
@@ -23,7 +24,7 @@
   .note-f .src{font-size:11px;color:var(--faint);margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}
   .note-f .src a{color:var(--muted);text-decoration:none}
   .note-f .src a:hover{color:var(--a)}
-  .note .act{color:var(--faint);opacity:0;transition:.16s;background:none;border:0;cursor:pointer;padding:3px;border-radius:5px;line-height:1}
+  .note .act{color:var(--faint);opacity:0;transition:.16s;background:none;border:0;cursor:pointer;padding:3px;border-radius:3px;line-height:1}
   .note:hover .act{opacity:1}
   .note .act:hover{background:rgba(255,255,255,.08);color:var(--ink)}
   .note .act.danger:hover{color:#f0b3a9}
@@ -38,7 +39,7 @@
   .toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
   .stat-inline{font-size:11px;color:var(--faint);letter-spacing:.04em}
   .tip{font-size:11px;color:var(--faint);line-height:1.8}
-  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
   .seg button{background:none;border:0;color:var(--muted);font:inherit;font-size:11px;padding:6px 11px;cursor:pointer}
   .seg button.on{background:var(--soft);color:var(--a)}
   .tag-list{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow:auto;margin:6px 0 12px}
@@ -47,16 +48,20 @@
   .tag-row .c{color:var(--faint);font-size:11px;margin-left:auto}
   @media (max-width:640px){
     .note-f .src{max-width:100%}
-    .note .act{opacity:.8}
+    .note .act{opacity:.9;padding:7px;min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+    .note .acts{gap:4px}
+    .note-h .when,.note-h .kind,.note-f .src,.stat-inline,.tip,.tag-row .c{font-size:12px}
+    .seg button{min-height:36px;padding:8px 12px;font-size:12px}
   }
 </style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
 </head>
 <body data-room="notes">
 <div class="grain" aria-hidden="true"></div>
 
 <div class="wrap">
   <header class="top">
-    <a class="ww-home" href="/" title="返回五五客厅" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
     <div class="titlebar">
       <h1><i></i>笔记库</h1>
       <span class="sub">划线、随手记、随想，都收在这一处</span>
@@ -101,7 +106,7 @@
   <div id="list" class="grid c2"></div>
 
   <footer class="foot">
-    <span>数据落在 runtime/notes.json · 重启客厅也在</span>
+    <span>笔记只存在这台电脑上 · 重启客厅仍在</span>
     <span id="updated">—</span>
   </footer>
 </div>
@@ -209,10 +214,10 @@
 
   function renderKinds(kinds) {
     var el = $('#kinds');
-    var html = '<span class="chip btn-ish' + (!S.kind ? ' on' : '') + '" data-kind="">全部来源</span>';
+    var html = '<button type="button" class="chip btn-ish' + (!S.kind ? ' on' : '') + '" aria-pressed="' + (!S.kind ? 'true' : 'false') + '" data-kind="">全部来源</button>';
     kinds.forEach(function (k) {
       if (!k.count && k.kind !== S.kind) return;
-      html += '<span class="chip btn-ish' + (S.kind === k.kind ? ' on' : '') + '" data-kind="' + k.kind + '">' + esc(k.name) + ' ' + k.count + '</span>';
+      html += '<button type="button" class="chip btn-ish' + (S.kind === k.kind ? ' on' : '') + '" aria-pressed="' + (S.kind === k.kind ? 'true' : 'false') + '" data-kind="' + k.kind + '">' + esc(k.name) + ' ' + k.count + '</button>';
     });
     el.innerHTML = html;
     Array.prototype.forEach.call(el.children, function (c) {
@@ -224,7 +229,7 @@
     var el = $('#tags');
     var html = '<span class="stat-inline">标签</span>';
     tags.slice(0, 14).forEach(function (t) {
-      html += '<span class="chip btn-ish' + (S.tag === t.name ? ' on' : '') + '" data-tag="' + esc(t.name) + '">#' + esc(t.name) + ' <i style="opacity:.5;font-style:normal">' + t.count + '</i></span>';
+      html += '<button type="button" class="chip btn-ish' + (S.tag === t.name ? ' on' : '') + '" aria-pressed="' + (S.tag === t.name ? 'true' : 'false') + '" data-tag="' + esc(t.name) + '">#' + esc(t.name) + ' <i style="opacity:.5;font-style:normal">' + t.count + '</i></button>';
     });
     html += '<button class="chip btn-ish" id="btnTagMgr" type="button">管理</button>';
     el.innerHTML = html;
@@ -422,6 +427,25 @@
       .finally(function () { $('#btnSave').disabled = false; });
   }
 
+  // 键盘：/ 聚焦搜索，Esc 清空并退回全部（输入框里按 Esc 也先清词，再按一次退出）
+  document.addEventListener('keydown', function (e) {
+    var q = $('#q');
+    if (!q) return;
+    var tag = (e.target && e.target.tagName || '').toLowerCase();
+    var typing = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
+    if (e.key === '/' && !typing) {
+      e.preventDefault(); q.focus(); q.select();
+      return;
+    }
+    if (e.key === 'Escape' && (document.activeElement === q || typing)) {
+      if (q.value) {
+        e.preventDefault();
+        q.value = ''; S.q = '';
+        load();
+      }
+    }
+  });
+
   /* 标签管理 */
   function openTagMgr() {
     var sel = $('#tFrom');
@@ -502,6 +526,17 @@
   load();
   setInterval(function () { if (!S.q && !S.kind && !S.tag) load(); }, 30000);
 })();
+
+  // 桌面习惯：按 / 直接跳到搜索框，不用先摸鼠标再点。
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    var q = document.getElementById('q');
+    if (q) { e.preventDefault(); q.focus(); q.select(); }
+  });
 </script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
 </body>
 </html>

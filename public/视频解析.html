@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频解析 · 大肥猪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c0e'/%3E%3Ctext x='32' y='44' font-size='28' font-family='serif' fill='%236FBFB4' text-anchor='middle'%3E析%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/room.css?v=20261202b">
+<style>
+  :root{ --a:var(--jiexi,#6FBFB4); --soft:rgba(111,191,180,.10); }
+  body[data-room]{ --a:#6FBFB4; }
+  .wrap{max-width:920px;margin:0 auto;padding:34px 22px 80px}
+  .top{margin-bottom:20px}
+  .titlebar h1{font-family:var(--serif)}
+  .field{display:flex;gap:9px;flex-wrap:wrap}
+  .field input{
+    flex:1 1 320px;min-width:0;height:46px;padding:0 14px;border-radius:var(--r-sm);
+    border:1px solid var(--line);background:var(--panel);color:var(--ink);font:14px var(--sans);
+  }
+  .field input::placeholder{color:var(--faint)}
+  .field input:focus{border-color:var(--a);outline:none}
+  .btn{
+    height:46px;padding:0 20px;border-radius:var(--r-sm);border:1px solid var(--line);
+    background:var(--panel-2);color:var(--ink);font:13px var(--sans);cursor:pointer;transition:.16s;
+  }
+  .btn:hover{border-color:var(--a);color:var(--a)}
+  .btn.primary{background:var(--a);color:#08110f;border-color:transparent;font-weight:600}
+  .btn.primary[disabled]{opacity:.55;cursor:wait}
+  .btn.sm{height:34px;padding:0 12px;font-size:12px}
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0 4px}
+  .chip{font-size:11px;color:var(--muted);border:1px solid var(--line2);border-radius:3px;padding:3px 10px;background:var(--panel)}
+  .note{font-size:11.5px;color:var(--faint);margin:14px 0 0;line-height:1.8}
+  .state{margin:22px 0;padding:14px 16px;border:1px dashed var(--line);border-radius:var(--r-md);color:var(--muted);font-size:13px;background:var(--panel)}
+  .state.err{border-color:var(--danger);color:var(--danger)}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--a);border-radius:50%;vertical-align:-2px;margin-right:7px;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .card{margin-top:24px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);box-shadow:var(--shadow-1);overflow:hidden}
+  .card-hd{padding:16px 18px;border-bottom:1px solid var(--line2);display:flex;gap:14px;align-items:flex-start}
+  .card-hd img{width:96px;height:60px;object-fit:cover;border-radius:var(--r-xs);border:1px solid var(--line);background:var(--sunken);flex:none}
+  .card-hd .meta{min-width:0}
+  .card-hd h2{font:600 16px/1.4 var(--sans);margin:0 0 4px;color:var(--ink)}
+  .card-hd .site{font-size:11px;color:var(--a);letter-spacing:.06em}
+  .card-hd .desc{font-size:11.5px;color:var(--faint);margin-top:4px;word-break:break-all}
+  .player-wrap{background:#000;position:relative}
+  .player-wrap video{width:100%;max-height:62vh;display:block;background:#000}
+  .streams{padding:14px 18px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .streams .lbl{font-size:11px;color:var(--faint);margin-right:2px}
+  .qbtn{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);border-radius:var(--r-xs);padding:6px 12px;font-size:12px;cursor:pointer}
+  .qbtn:hover{border-color:var(--a)}
+  .qbtn.on{background:var(--a);color:#08110f;border-color:transparent;font-weight:600}
+  .actions{padding:0 18px 18px;display:flex;gap:9px;flex-wrap:wrap}
+  .eps{padding:0 18px 18px}
+  .eps h3{font-size:12px;color:var(--muted);margin:0 0 8px;font-weight:500}
+  .eps ul{list-style:none;padding:0;margin:0;display:flex;gap:7px;flex-wrap:wrap}
+  .eps button{font-size:11.5px}
+  .empty-hint{text-align:center;color:var(--faint);padding:40px 16px;font-size:13px}
+  @media(max-width:560px){.card-hd img{width:72px;height:46px}.wrap{padding:24px 14px 70px}}
+</style>
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+</head>
+<body data-room="jiexi">
+<div class="wrap">
+  <header class="top">
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <div class="titlebar">
+      <h1>视频解析</h1>
+      <span class="sub">粘贴一条公开分享链接，在线看、切清晰度、下载。</span>
+    </div>
+    <div class="top-act"></div>
+  </header>
+  <form id="f" class="field" autocomplete="off">
+    <input id="link" name="text" type="text" placeholder="粘贴 B站 / 抖音 / 快手 / 小红书 / 视频号 分享链接" maxlength="4000" required>
+    <button class="btn primary" id="go" type="submit">解析</button>
+  </form>
+  <div class="chips" id="chips"></div>
+  <div class="state" id="state" hidden></div>
+  <section class="card" id="card" hidden></section>
+  <p class="note" id="note">说明：解析服务由第三方「解万」提供，本房间只做安全转发；会员清晰度能否拿到取决于该服务，本站不存储任何视频。</p>
+</div>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var f=$('#f'), link=$('#link'), go=$('#go'), state=$('#state'), card=$('#card'), chips=$('#chips');
+  var cur=null, player=null, lastText='';
+
+  function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
+  function fmtSize(n){n=Number(n)||0;if(!n)return'';var u=['B','KB','MB','GB'],i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return(n>=10||i===0?n.toFixed(0):n.toFixed(1))+u[i]}
+  function setState(msg,err){state.hidden=!msg;state.className='state'+(err?' err':'');state.innerHTML=msg||''}
+  function playable(u){return /^https?:\/\//i.test(u||'')}
+
+  fetch('/api/jiexi/state').then(function(r){return r.json()}).then(function(d){
+    if(d&&d.ok){
+      chips.innerHTML=(d.platforms||[]).map(function(p){return '<span class="chip">'+esc(p)+'</span>'}).join('');
+      if(d.note)$('#note').textContent=d.note;
+    }
+  }).catch(function(){});
+
+  f.addEventListener('submit',function(e){e.preventDefault();parse(link.value.trim())});
+
+  function parse(text){
+    if(!text){setState('请先粘贴一条分享链接',true);return}
+    lastText=text;
+    go.disabled=true;setState('<span class="spin"></span>正在解析…');card.hidden=true;
+    fetch('/api/jiexi/parse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text})})
+      .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+      .then(function(o){
+        if(!o.ok||!o.d||!o.d.ok){throw new Error((o.d&&o.d.error)||'解析失败，链接可能不受支持')}
+        setState('');render(o.d);
+      })
+      .catch(function(e){setState('解析失败：'+esc(e.message||e),true)})
+      .then(function(){go.disabled=false});
+  }
+
+  function render(d){
+    cur=d;
+    var streams=(d.streams||[]).filter(function(s){return playable(s.previewUrl)});
+    var h='';
+    h+='<div class="card-hd">';
+    if(d.cover)h+='<img src="'+esc(d.cover)+'" alt="" referrerpolicy="no-referrer">';
+    h+='<div class="meta"><div class="site">'+esc(d.site||'未知站点')+'</div><h2>'+esc(d.title||'无标题')+'</h2>';
+    if(d.author)h+='<div class="desc">作者：'+esc(d.author)+'</div>';
+    if(d.description)h+='<div class="desc">'+esc(d.description).slice(0,200)+'</div>';
+    h+='</div></div>';
+    if(streams.length){
+      h+='<div class="player-wrap"><video id="player" controls playsinline preload="metadata"></video></div>';
+      h+='<div class="streams"><span class="lbl">清晰度</span>';
+      streams.forEach(function(s,i){h+='<button class="qbtn'+(i===0?' on':'')+'" data-i="'+i+'">'+esc(s.quality||('线路'+(i+1)))+'</button>'});
+      h+='</div><div class="actions" id="actions"></div>';
+    }else{
+      h+='<div class="empty-hint">这条内容没有可直接播放的视频流（可能是图文笔记）。</div>';
+    }
+    card.innerHTML=h;card.hidden=false;
+    if(streams.length){
+      player=$('#player');bindStreams(streams);
+    }
+  }
+
+  function bindStreams(streams){
+    var actions=$('#actions');
+    function select(i){
+      var s=streams[i];if(!s)return;
+      $$('.qbtn').forEach(function(b){b.classList.toggle('on',Number(b.dataset.i)===i)});
+      try{player.src=s.previewUrl;player.load()}catch(e){}
+      var dl=s.downloadUrl||s.previewUrl;
+      var Extra=s.audioDownloadUrl?' · 含独立音轨':'';
+      actions.innerHTML='<a class="btn sm" href="'+esc(dl)+'" target="_blank" rel="noopener">下载 '+esc(s.quality||'视频')+(s.size?' · '+fmtSize(s.size):'')+Extra+'</a>'+
+        (cur&&cur.coverDownload?'<a class="btn sm" href="'+esc(cur.coverDownload)+'" target="_blank" rel="noopener">下载封面</a>':'')+
+        '<button class="btn sm" id="copy">复制链接</button>';
+      $('#copy').onclick=function(){
+        var t=link.value.trim();
+        if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){$('#copy').textContent='已复制'});
+        else{$('#copy').textContent='请手动复制'}
+      };
+    }
+    function $$(s){return Array.prototype.slice.call(card.querySelectorAll(s))}
+    $$('.qbtn').forEach(function(b){b.onclick=function(){select(Number(b.dataset.i))}});
+    select(0);
+  }
+})();
+</script>
+<script src="/assets/motion.js"></script>
+<script src="/assets/theme.js?v=2" defer></script>
+</body>
+</html>

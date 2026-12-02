@@ -83,7 +83,11 @@ check_rooms() {
   local r code
   for r in magnet book music vod download library notes calendar photos cast; do
     total=$((total+1))
-    code="$(curl -s -o /dev/null -m 8 -w '%{http_code}' "http://$HOST:$PORT/$r/" 2>/dev/null)"
+    # ★ 必须跟跳转（2026-12-02 实战）：/download/ 与 /library/ 是 308 永久跳转到
+    #   /media/?tab=download|library，浏览器打开完全正常，但只认裸 200 会把
+    #   正常房间判成故障——结果 guard 每 15 分钟弹一条，一夜 96 条告警。
+    #   判据改为「跟完跳转后的最终状态码是 200」。
+    code="$(curl -sL -o /dev/null -m 8 -w '%{http_code}' "http://$HOST:$PORT/$r/" 2>/dev/null)"
     if [ "$code" != "200" ]; then
       bad=$((bad+1))
       detail="$detail $r=$code"
