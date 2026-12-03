@@ -23,8 +23,8 @@ echo "› 链接清单"
   --manifest AndroidManifest.xml \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 1 \
-  --version-name 1.0 \
+  --version-code 2 \
+  --version-name 2.0 \
   --auto-add-overlay \
   build/compiled/res.zip
 
@@ -32,7 +32,7 @@ echo "› 编译 Java"
 javac --release 8 -encoding UTF-8 \
   -classpath "$PLATFORM" \
   -d build/classes \
-  java/com/wuwu/dafeizhu/MainActivity.java
+  $(find java -name '*.java')
 
 echo "› dex"
 "$BT/d8" --lib "$PLATFORM" --min-api 24 --output build/dex \
