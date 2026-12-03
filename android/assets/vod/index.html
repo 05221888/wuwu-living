@@ -54,7 +54,7 @@
 </script>
 
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f3eee4">
 <script>try{if(window.top!==window)document.documentElement.setAttribute("data-embedded","1")}catch(e){document.documentElement.setAttribute("data-embedded","1")}</script>
 <title>放映室 · 看视频</title>
@@ -2532,6 +2532,18 @@ $('#vRate').onchange = () => {
   wrap.appendChild(hint);
 
   let x0 = 0, y0 = 0, w = 1, t0 = 0, startT = 0, mode = '', holdTimer = 0, idleTimer = 0;
+  let lastTapT = 0, flashTimer = 0;
+  function flash(msg) {
+    hint.textContent = msg;
+    hint.classList.add('on');
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { hint.classList.remove('on'); }, 720);
+  }
+  function togglePlay() {
+    if (V.paused) { const p = V.play(); if (p && p.catch) p.catch(function () {}); flash('▶ 播放'); }
+    else { V.pause(); flash('⏸ 已暂停'); }
+    idle(false);
+  }
 
   function setLabel(r) {
     const b = $('#vRateBtn');
@@ -2574,6 +2586,7 @@ $('#vRate').onchange = () => {
       holdTimer = setTimeout(function () {
         if (mode) return;
         mode = 'hold';
+        lastTapT = 0;
         V.playbackRate = hr;
         setLabel(hr);
         hint.textContent = '长按 ' + hr + '× 加速中';
@@ -2632,8 +2645,15 @@ $('#vRate').onchange = () => {
       const tgt = e.target;
       const onCtrl = !!(tgt && tgt.closest && tgt.closest('button,input,select,.v-bottom,.v-top'));
       if (S.fs && !onCtrl) {
-        idle(!document.body.classList.contains('fs-idle'));
         e.preventDefault();
+        const now = Date.now();
+        if (now - lastTapT < 450) {           // 双击：暂停 / 继续
+          lastTapT = 0;
+          togglePlay();
+        } else {                              // 单击：立刻切显隐，双击时两次切换互相抵消
+          lastTapT = now;
+          idle(!document.body.classList.contains('fs-idle'));
+        }
       }
     }
     mode = '';
