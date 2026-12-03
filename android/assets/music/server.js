@@ -386,10 +386,11 @@ function officialToplist(p) {
 async function homeFromKuwo() {
   const list = [];
   const covers = [];
-  for (const b of KW_BANGS.slice(0, 4)) {
+  for (let i = 0; i < KW_BANGS.length; i++) {
+    const b = KW_BANGS[i];
     try {
       const bang = await kuwoBang(b.id, 30);
-      list.push({ id: bang.id, source: 'kuwo', type: 'bang', name: bang.name, cover: bang.cover || '', playCount: 0, trackCount: bang.trackCount, updateFrequency: bang.updateFrequency });
+      list.push({ id: 'kw-' + b.id, source: 'kuwo', type: 'bang', name: b.name, cover: bang.cover || '', playCount: 0, trackCount: bang.trackCount, updateFrequency: bang.updateFrequency, description: b.desc, official: i < 4 });
       covers.push(bang);
     } catch (e) { /* 单榜失败跳过 */ }
   }
@@ -470,10 +471,11 @@ async function getHome() {
     if (!(e instanceof ApiError)) throw e;
     const list = [];
     const covers = [];
-    for (const b of KW_BANGS.slice(0, 4)) {
+    for (let i = 0; i < KW_BANGS.length; i++) {
+      const b = KW_BANGS[i];
       try {
         const bang = await kuwoBang(b.id, 30);
-        list.push({ id: bang.id, source: 'kuwo', type: 'bang', name: bang.name, cover: '', playCount: 0, trackCount: bang.trackCount, updateFrequency: bang.updateFrequency });
+        list.push({ id: 'kw-' + b.id, source: 'kuwo', type: 'bang', name: b.name, cover: bang.cover || '', playCount: 0, trackCount: bang.trackCount, updateFrequency: bang.updateFrequency, description: b.desc, official: i < 4 });
         covers.push(bang);
       } catch { /* 单个榜单失败不影响整体 */ }
     }
@@ -493,36 +495,43 @@ async function getHome() {
 }
 
 async function getToplist() {
+  // 榜单固定 6 个酷我榜（热歌/飙升/新歌/华语 + 网络/影视），和电脑版一致；
+  // 前 4 个算官方榜，后 2 个归特色榜。
   const key = 'toplist';
   const hit = cacheGet(key);
   if (hit) return hit;
-  try {
-    const d = await ne('/api/toplist', TTL.toplist);
-    const list = (d.list || []).map(t => ({
-      id: String(t.id), source: 'netease', type: 'playlist',
-      name: t.name, cover: imgSize(t.coverImgUrl, 500), playCount: Number(t.playCount || 0),
-      trackCount: Number(t.trackCount || 0), updateFrequency: t.updateFrequency || '',
-      description: t.description || '', official: officialToplist(t),
-    }));
-    const res = { source: 'netease', list };
-    cacheSet(key, res, TTL.toplist);
-    return res;
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    const list = KW_BANGS.map(b => ({
-      id: 'kw-' + b.id, source: 'kuwo', type: 'bang', name: b.name, cover: '',
-      playCount: 0, trackCount: 0, updateFrequency: '', description: b.desc, official: true,
-    }));
-    const res = { source: 'kuwo', degraded: true, list };
-    cacheSet(key, res, 5 * 60 * 1000);
-    return res;
+  const list = [];
+  const seenCover = {};
+  for (let i = 0; i < KW_BANGS.length; i++) {
+    const b = KW_BANGS[i];
+    let cover = '', trackCount = 0, freq = '';
+    try {
+      const bang = await kuwoBang(b.id, 30);
+      cover = bang.cover || '';
+      // 酷我对新歌榜/影视榜返回的是热歌榜同一张图，重复的图不如留渐变占位
+      if (cover && seenCover[cover]) cover = '';
+      else if (cover) seenCover[cover] = 1;
+      trackCount = bang.trackCount || 0;
+      freq = bang.updateFrequency || '';
+    } catch (e) { /* 单榜失败仍保留入口 */ }
+    list.push({
+      id: 'kw-' + b.id, source: 'kuwo', type: 'bang', name: b.name,
+      cover, playCount: 0, trackCount, updateFrequency: freq,
+      description: b.desc, official: i < 4
+    });
   }
+  const res = { source: 'kuwo', degraded: false, list };
+  cacheSet(key, res, TTL.toplist);
+  return res;
 }
 
 async function getPlaylist(id) {
   if (/^kw-/.test(id)) {
     const bangId = id.slice(3);
-    return { playlist: await kuwoBang(bangId, 200), degraded: true };
+    const bang = await kuwoBang(bangId, 200);
+    // 榜单条目本身不带单曲封面，前 24 首按歌名+歌手补真图
+    if (bang && Array.isArray(bang.tracks)) bang.tracks = await fillCovers(bang.tracks, 24);
+    return { playlist: bang, degraded: true };
   }
   const key = `playlist:${id}`;
   const hit = cacheGet(key);
