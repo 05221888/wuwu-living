@@ -9,9 +9,10 @@ PLATFORM="$SDK/platforms/android-35/android.jar"
 KS="keystore/dafeizhu.jks"
 OUT="dist"
 APK="$OUT/大肥猪.apk"
+CP="$PLATFORM"
 
 rm -rf build "$APK"
-mkdir -p build/compiled build/classes build/dex "$OUT"
+mkdir -p build/compiled build/classes build/dex build/lib "$OUT"
 
 echo "› 编译资源"
 "$BT/aapt2" compile --dir res -o build/compiled/res.zip
@@ -23,14 +24,14 @@ echo "› 链接清单"
   --manifest AndroidManifest.xml \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 2 \
-  --version-name 2.0 \
+  --version-code 3 \
+  --version-name 2.1 \
   --auto-add-overlay \
   build/compiled/res.zip
 
 echo "› 编译 Java"
 javac --release 8 -encoding UTF-8 \
-  -classpath "$PLATFORM" \
+  -classpath "$CP" \
   -d build/classes \
   $(find java -name '*.java')
 
@@ -61,3 +62,4 @@ echo "› 签名"
 
 "$BT/apksigner" verify --print-certs "$APK" | head -5
 echo "✓ $APK"
+ls -lh "$APK"

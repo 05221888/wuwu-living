@@ -104,6 +104,18 @@ public class MainActivity extends Activity {
         subtitle.setLetterSpacing(0.04f);
         titles.addView(subtitle);
 
+        TextView magnet = new TextView(this);
+        magnet.setText("磁力");
+        magnet.setTextColor(Ui.MUTED);
+        magnet.setTextSize(12);
+        magnet.setPadding(Ui.dp(this, 10), Ui.dp(this, 9), Ui.dp(this, 10), Ui.dp(this, 9));
+        magnet.setBackground(Ui.pill(this, Ui.CARD, 0x1FF1ECE2));
+        magnet.setOnClickListener(v -> startActivity(new Intent(this, MagnetActivity.class)));
+        LinearLayout.LayoutParams mgLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mgLp.rightMargin = Ui.dp(this, 6);
+        head.addView(magnet, mgLp);
+
         TextView scan = new TextView(this);
         scan.setText("重新扫描");
         scan.setTextColor(Ui.BRASS);
