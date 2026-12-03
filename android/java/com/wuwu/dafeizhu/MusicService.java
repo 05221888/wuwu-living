@@ -198,13 +198,31 @@ public class MusicService extends Service {
         prepared = false;
         releasePlayer();
         MediaItem item = queue.get(i);
+        if ((item.url == null || item.url.isEmpty())
+                && item.musicId != null && !item.musicId.isEmpty()) {
+            toastLater("正在取播放地址…");
+            new Thread(() -> {
+                String u = MusicApi.url(item.musicId);
+                handler.post(() -> {
+                    if (u == null) {
+                        toastLater("这首没有播放地址，跳过");
+                        change(1);
+                        return;
+                    }
+                    item.url = u;
+                    playIndex(i);
+                });
+            }, "music-url").start();
+            return;
+        }
         try {
             mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build());
-            if (item.uri != null) mp.setDataSource(this, item.uri);
+            if (item.url != null && !item.url.isEmpty()) mp.setDataSource(item.url);
+            else if (item.uri != null) mp.setDataSource(this, item.uri);
             else mp.setDataSource(item.path);
             mp.setOnPreparedListener(p -> {
                 prepared = true;

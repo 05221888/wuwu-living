@@ -24,8 +24,8 @@ echo "› 链接清单"
   --manifest AndroidManifest.xml \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 3 \
-  --version-name 2.1 \
+  --version-code 4 \
+  --version-name 2.2 \
   --auto-add-overlay \
   build/compiled/res.zip
 
@@ -42,6 +42,7 @@ echo "› dex"
 echo "› 打包"
 cp build/base.apk build/unsigned.apk
 ( cd build && zip -q -j unsigned.apk dex/classes.dex )
+( cd . && zip -q -r build/unsigned.apk assets )
 
 echo "› 对齐"
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk

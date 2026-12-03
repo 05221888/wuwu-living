@@ -200,6 +200,8 @@ public class MagnetActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+        Ui.fitSystemBars(root, pad, Ui.dp(this, 12), pad, 0, true);
+        Ui.lightBars(this);
     }
 
     // ───────────────────────── 搜索 ─────────────────────────

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="bento">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3eee4">
+<title>大肥猪</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-pig.png">
+<link rel="stylesheet" href="/assets/home-v5.css?v=5.7">
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+<style>
+  html,body{min-height:100%}
+  .page{padding:0 20px 40px}
+  .layout{display:block}
+  .directory{width:auto}
+  .top{padding:14px 0 16px;gap:10px;flex-wrap:nowrap}
+  .brand .seal{width:42px;height:42px}
+  .brand-text b{font-size:19px}
+  .brand-text i{font-size:10.5px}
+  .top-right{gap:8px}
+  .net{padding:7px 10px}
+  .clock b{font-size:15px}
+  .intro{margin:18px 0 20px;padding:0;display:block}
+  .intro h1{font-size:34px;line-height:1.16;margin:0 0 12px;letter-spacing:-.02em}
+  .intro h1 span{display:block}
+  .intro-copy{font-size:14px;line-height:1.7;margin:0 0 14px;max-width:none}
+  .intro-note{font-size:12.5px;margin:0}
+  .dir-head{margin:16px 0 8px}
+  .dir-head h2{font-size:15px}
+  .dir-meta{display:none}
+  .group-head h3{font-size:13px}
+  .room-row{padding:16px;margin:0 0 12px;border-radius:var(--r-xl);min-height:118px}
+  .room-row h3{font-size:19px}
+  .room-row .line{font-size:12.5px}
+  .fig b{font-size:26px}
+  .status em{font-size:11.5px}
+  .go{display:none}
+  .group{display:block}
+  .room-row{width:100%;box-sizing:border-box}
+  .room-row .room-main{flex:1 1 auto;min-width:0}
+  .fig-wrap{flex:none;margin-left:8px}
+  .foot-note{font-size:11.5px;color:var(--faint);text-align:center;padding:18px 0 6px}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/" aria-label="大肥猪首页">
+      <span class="seal"><img src="/assets/icon-pig.png" alt="" width="42" height="42"></span>
+      <span class="brand-text"><b>大肥猪</b><i>dafeizhu's living room</i></span>
+    </a>
+    <div class="top-right">
+      <div class="net"><i></i><span>手机直连</span></div>
+      <div class="clock">
+        <b id="clock">--:--</b>
+        <span id="date">—</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="intro">
+      <h1><span>多个标签，</span><span>一套服务。</span></h1>
+      <p class="intro-copy">听歌、看片、找片，都在这一台手机里。不用电脑，打开就用。</p>
+      <div class="intro-note"><i aria-hidden="true"></i><span>全部在手机上直接取源，数据不经过电脑</span></div>
+    </section>
+
+    <section class="directory">
+      <div class="group">
+        <div class="group-head"><span class="group-dot" aria-hidden="true"></span><h3>内容</h3></div>
+
+        <div class="room-row door" data-href="/music/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.6 14.4v-2.2a7.4 7.4 0 0 1 14.8 0v2.2"/><path d="M4.6 14.4h2.1v4.4H4.6zM17.3 14.4h2.1v4.4h-2.1z"/></svg></span>
+            <div class="room-copy"><h3>听音乐</h3><p class="line">一张唱片，一副耳机。</p><div class="chips"><span>网易云 / 酷我</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>2</b><span>个音源</span></div><div class="status"><i></i><em>直连中</em></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+
+        <div class="room-row door" data-href="/vod/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="2.6"/><path d="M10.2 9.4l4.8 2.6-4.8 2.6z" fill="currentColor" stroke="none"/></svg></span>
+            <div class="room-copy"><h3>看视频</h3><p class="line">一部片子，不必等。</p><div class="chips"><span>m3u8 直连</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>4</b><span>个站</span></div><div class="status"><i></i><em>直连中</em></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+
+        <div class="room-row door" data-href="/magnet/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 4v8.2a5 5 0 0 0 10 0V4"/><path d="M7 4h3.2M13.8 4H17"/><path d="M7 8.2h3.2M13.8 8.2H17" opacity=".45"/></svg></span>
+            <div class="room-copy"><h3>搜磁力</h3><p class="line">找一个种子，直接看。</p><div class="chips"><span>多站聚合</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>1</b><span>个源</span></div><div class="status"><i></i><span>直连中</span></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+      </div>
+      <div class="foot-note">大肥猪 · 手机版</div>
+    </section>
+  </main>
+</div>
+<script>
+  document.querySelectorAll('.room-row[data-href]').forEach(function (el) {
+    var go = function () { location.href = el.getAttribute('data-href'); };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  function tick() {
+    var d = new Date();
+    document.getElementById('clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    document.getElementById('date').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + '日一二三四五六'[d.getDay()];
+  }
+  tick(); setInterval(tick, 20000);
+</script>
+</body>
+</html>

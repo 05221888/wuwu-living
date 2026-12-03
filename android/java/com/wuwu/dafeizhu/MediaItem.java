@@ -15,6 +15,9 @@ final class MediaItem {
     long albumId;
     boolean video;
     Uri uri;
+    String url = "";      // 在线源直链
+    String cover = "";
+    String musicId = "";  // 在线歌曲 id，播放时再换直链
 
     String gloss() {
         if (title == null || title.isEmpty()) return "?";

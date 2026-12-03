@@ -1,11 +1,8 @@
 package com.wuwu.dafeizhu;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,6 +11,8 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -26,25 +25,34 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 首页：在线听音乐 / 在线看视频 / 搜磁力。 */
 public class MainActivity extends Activity {
 
-    private static final int REQ = 21;
+    private static final int TAB_MUSIC = 0;
+    private static final int TAB_VOD = 1;
 
-    private final ArrayList<MediaItem> music = new ArrayList<>();
-    private final ArrayList<MediaItem> videos = new ArrayList<>();
-    private final ArrayList<MediaItem> shown = new ArrayList<>();
+    private int tab = TAB_MUSIC;
+    private int level = 0; // 0 = 搜索结果，1 = 某部片的剧集
 
-    private int tab = 0;
-    private boolean granted;
-    private boolean loading;
+    private boolean busy;
+    private String query = "";
 
-    private TextView segMusic, segVideo, count, empty, miniTitle, miniSub, miniPlay;
+    private final List<MusicApi.Song> songs = new ArrayList<>();
+    private final List<VodApi.Drama> dramas = new ArrayList<>();
+    private VodApi.Drama openDrama;
+    private final List<VodApi.Ep> eps = new ArrayList<>();
+
+    private final List<String> titles = new ArrayList<>();
+    private final List<String> subs = new ArrayList<>();
+    private final List<String> tails = new ArrayList<>();
+
+    private TextView segMusic, segVod, count, empty, miniTitle, miniSub, miniPlay;
     private EditText search;
+    private TextView go;
     private ListView list;
     private LinearLayout mini;
     private View miniBar;
     private ItemAdapter adapter;
-    private String query = "";
     private long lastTrackId = -1;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -53,14 +61,18 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         build();
-
         MusicService.listener = () -> runOnUiThread(this::syncMini);
-
-        granted = hasPerm();
-        if (granted) load();
-        else askPerm();
-
         ui.post(tick);
+        switchTab(TAB_MUSIC);
+
+        // 方便外部带词进来（也给自己调试用）
+        String q = getIntent() == null ? null : getIntent().getStringExtra("q");
+        String wantTab = getIntent() == null ? null : getIntent().getStringExtra("tab");
+        if ("vod".equals(wantTab)) switchTab(TAB_VOD);
+        if (q != null && !q.isEmpty()) {
+            search.setText(q);
+            ui.postDelayed(this::doSearch, 300);
+        }
     }
 
     // ───────────────────────── 界面 ─────────────────────────
@@ -69,10 +81,9 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        int pad = Ui.dp(this, 18);
+        final int pad = Ui.dp(this, 18);
         root.setPadding(pad, Ui.dp(this, 12), pad, 0);
 
-        // 顶栏
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -82,12 +93,12 @@ public class MainActivity extends Activity {
         if (id != 0) pig.setImageResource(id);
         head.addView(pig, new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
 
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0,
+        LinearLayout titlesBox = new LinearLayout(this);
+        titlesBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tLp.leftMargin = Ui.dp(this, 12);
-        head.addView(titles, tLp);
+        tl.leftMargin = Ui.dp(this, 12);
+        head.addView(titlesBox, tl);
 
         TextView title = new TextView(this);
         title.setText("大肥猪");
@@ -95,14 +106,14 @@ public class MainActivity extends Activity {
         title.setTextSize(19);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setLetterSpacing(0.06f);
-        titles.addView(title);
+        titlesBox.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("本机播放 · 不用电脑");
+        subtitle.setText("在线听歌看片 · 不用电脑");
         subtitle.setTextColor(Ui.MUTED);
         subtitle.setTextSize(11);
         subtitle.setLetterSpacing(0.04f);
-        titles.addView(subtitle);
+        titlesBox.addView(subtitle);
 
         TextView magnet = new TextView(this);
         magnet.setText("磁力");
@@ -111,22 +122,7 @@ public class MainActivity extends Activity {
         magnet.setPadding(Ui.dp(this, 10), Ui.dp(this, 9), Ui.dp(this, 10), Ui.dp(this, 9));
         magnet.setBackground(Ui.pill(this, Ui.CARD, 0x1FF1ECE2));
         magnet.setOnClickListener(v -> startActivity(new Intent(this, MagnetActivity.class)));
-        LinearLayout.LayoutParams mgLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mgLp.rightMargin = Ui.dp(this, 6);
-        head.addView(magnet, mgLp);
-
-        TextView scan = new TextView(this);
-        scan.setText("重新扫描");
-        scan.setTextColor(Ui.BRASS);
-        scan.setTextSize(12);
-        scan.setPadding(Ui.dp(this, 10), Ui.dp(this, 9), Ui.dp(this, 10), Ui.dp(this, 9));
-        scan.setBackground(Ui.pill(this, 0x14C9A26B, 0x40C9A26B));
-        scan.setOnClickListener(v -> {
-            if (!granted) askPerm();
-            else load();
-        });
-        head.addView(scan);
+        head.addView(magnet);
 
         root.addView(head, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -142,35 +138,56 @@ public class MainActivity extends Activity {
         root.addView(seg, segLp);
 
         segMusic = segButton("听音乐");
-        segVideo = segButton("看视频");
+        segVod = segButton("看视频");
         seg.addView(segMusic, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
-        seg.addView(segVideo, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
-        segMusic.setOnClickListener(v -> switchTab(0));
-        segVideo.setOnClickListener(v -> switchTab(1));
+        seg.addView(segVod, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
+        segMusic.setOnClickListener(v -> switchTab(TAB_MUSIC));
+        segVod.setOnClickListener(v -> switchTab(TAB_VOD));
 
-        // 搜索
+        // 搜索行
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rl.topMargin = Ui.dp(this, 12);
+        root.addView(row, rl);
+
         search = new EditText(this);
-        search.setHint("搜歌名、歌手、文件名");
+        search.setHint("搜歌名、歌手");
         search.setHintTextColor(Ui.FAINT);
         search.setTextColor(Ui.INK);
         search.setTextSize(13);
         search.setSingleLine(true);
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setBackground(Ui.round(this, Ui.CARD2, 0x1FF1ECE2, 12));
         search.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));
-        sLp.topMargin = Ui.dp(this, 12);
-        root.addView(search, sLp);
+        row.addView(search, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(Editable s) {
                 query = s.toString().trim();
-                applyFilter();
             }
         });
+        search.setOnEditorActionListener((v, actionId, event) -> {
+            doSearch();
+            return true;
+        });
 
-        // 统计
+        go = new TextView(this);
+        go.setText("搜");
+        go.setTextColor(Ui.BG);
+        go.setTextSize(13);
+        go.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(Ui.pill(this, Ui.BRASS, 0));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 44));
+        gl.leftMargin = Ui.dp(this, 8);
+        row.addView(go, gl);
+        go.setOnClickListener(v -> doSearch());
+
+        // 状态行
         LinearLayout meta = new LinearLayout(this);
         meta.setOrientation(LinearLayout.HORIZONTAL);
         meta.setGravity(Gravity.CENTER_VERTICAL);
@@ -187,7 +204,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView tip = new TextView(this);
-        tip.setText("只读本机文件");
+        tip.setText("在线源");
         tip.setTextColor(Ui.FAINT);
         tip.setTextSize(11);
         meta.addView(tip);
@@ -208,17 +225,10 @@ public class MainActivity extends Activity {
         adapter = new ItemAdapter();
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id2) -> {
-            if (position < 0 || position >= shown.size()) return;
-            MediaItem m = shown.get(position);
-            if (m.video) {
-                startActivity(new Intent(this, VideoActivity.class)
-                        .putExtra("path", m.path)
-                        .putExtra("uri", m.uri == null ? "" : m.uri.toString())
-                        .putExtra("title", m.title));
-            } else {
-                MusicService.play(this, filteredMusic(), position);
-                syncMini();
-            }
+            if (busy || position < 0 || position >= titles.size()) return;
+            if (tab == TAB_MUSIC) playSong(position);
+            else if (level == 0) openDrama(position);
+            else playEpisode(position);
         });
         stage.addView(list, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -228,7 +238,6 @@ public class MainActivity extends Activity {
         empty.setTextSize(13);
         empty.setGravity(Gravity.CENTER);
         empty.setLineSpacing(Ui.dp(this, 4), 1f);
-        empty.setVisibility(View.GONE);
         stage.addView(empty, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -306,8 +315,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         setContentView(root);
-        switchTab(0);
-        renderEmpty();
+        Ui.fitSystemBars(root, pad, Ui.dp(this, 12), pad, 0, true);
+        Ui.lightBars(this);
     }
 
     private TextView segButton(String text) {
@@ -321,265 +330,295 @@ public class MainActivity extends Activity {
 
     private void switchTab(int which) {
         tab = which;
-        if (which == 0) {
+        level = 0;
+        if (which == TAB_MUSIC) {
             segMusic.setTextColor(Ui.BG);
             segMusic.setBackground(Ui.pill(this, Ui.BRASS, 0));
-            segVideo.setTextColor(Ui.MUTED);
-            segVideo.setBackground(Ui.pill(this, Color.TRANSPARENT, 0));
+            segVod.setTextColor(Ui.MUTED);
+            segVod.setBackground(Ui.pill(this, Color.TRANSPARENT, 0));
+            search.setHint("搜歌名、歌手");
         } else {
-            segVideo.setTextColor(Ui.BG);
-            segVideo.setBackground(Ui.pill(this, Ui.BRASS, 0));
+            segVod.setTextColor(Ui.BG);
+            segVod.setBackground(Ui.pill(this, Ui.BRASS, 0));
             segMusic.setTextColor(Ui.MUTED);
             segMusic.setBackground(Ui.pill(this, Color.TRANSPARENT, 0));
+            search.setHint("搜片名");
         }
-        search.setHint(which == 0 ? "搜歌名、歌手、文件名" : "搜片名、文件名");
-        applyFilter();
+        renderList();
     }
 
-    // ───────────────────────── 数据 ─────────────────────────
+    // ───────────────────────── 搜索 ─────────────────────────
 
-    private void load() {
-        if (loading) return;
-        loading = true;
-        count.setText("正在扫描本机…");
+    private void doSearch() {
+        hideKeyboard();
+        String q = search.getText().toString().trim();
+        if (q.isEmpty()) {
+            Toast.makeText(this, tab == TAB_MUSIC ? "先写个歌名" : "先写个片名", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (busy) return;
+        busy = true;
+        level = 0;
+        query = q;
+        titles.clear();
+        subs.clear();
+        tails.clear();
+        adapter.notifyDataSetChanged();
         empty.setVisibility(View.VISIBLE);
-        empty.setText("正在扫描本机音乐和视频…");
+        empty.setText(tab == TAB_MUSIC ? "正在搜「" + q + "」…" : "几个源一起找「" + q + "」…");
+        count.setText("搜索中…");
+        go.setAlpha(0.5f);
 
+        final int which = tab;
         new Thread(() -> {
-            MediaLibrary.Result r = MediaLibrary.scan(this);
-            runOnUiThread(() -> {
-                music.clear();
-                music.addAll(r.music);
-                videos.clear();
-                videos.addAll(r.videos);
-                loading = false;
-                applyFilter();
-                if (!isFinishing()) {
-                    Toast.makeText(this, "扫到 " + music.size() + " 首音乐、" + videos.size() + " 个视频",
-                            Toast.LENGTH_SHORT).show();
+            if (which == TAB_MUSIC) {
+                try {
+                    List<MusicApi.Song> got = MusicApi.search(q);
+                    ui.post(() -> {
+                        busy = false;
+                        go.setAlpha(1f);
+                        songs.clear();
+                        songs.addAll(got);
+                        level = 0;
+                        renderList();
+                    });
+                } catch (Throwable t) {
+                    postErr(msg(t), "搜歌失败，换个网络再试");
                 }
-            });
-        }, "scan").start();
+            } else {
+                try {
+                    List<VodApi.Drama> got = VodApi.search(q);
+                    ui.post(() -> {
+                        busy = false;
+                        go.setAlpha(1f);
+                        dramas.clear();
+                        dramas.addAll(got);
+                        level = 0;
+                        renderList();
+                    });
+                } catch (Throwable t) {
+                    postErr(msg(t), "搜片失败，换个网络再试");
+                }
+            }
+        }, "search").start();
     }
 
-    private ArrayList<MediaItem> filteredMusic() {
-        return new ArrayList<>(shown);
+    private void postErr(String detail, String hint) {
+        ui.post(() -> {
+            busy = false;
+            go.setAlpha(1f);
+            count.setText("没搜成");
+            empty.setVisibility(View.VISIBLE);
+            empty.setText(hint + (detail == null ? "" : "\n" + detail));
+        });
     }
 
-    private void applyFilter() {
-        shown.clear();
-        List<MediaItem> src = tab == 0 ? music : videos;
-        String q = query.toLowerCase();
-        for (MediaItem m : src) {
-            if (q.isEmpty()
-                    || m.title.toLowerCase().contains(q)
-                    || (m.artist != null && m.artist.toLowerCase().contains(q))
-                    || (m.display != null && m.display.toLowerCase().contains(q))) {
-                shown.add(m);
+    private static String msg(Throwable t) {
+        return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+    }
+
+    // ───────────────────────── 列表 ─────────────────────────
+
+    private void renderList() {
+        titles.clear();
+        subs.clear();
+        tails.clear();
+        if (tab == TAB_MUSIC) {
+            for (MusicApi.Song s : songs) {
+                titles.add(s.name);
+                subs.add((s.artist.isEmpty() ? "未知歌手" : s.artist)
+                        + (s.album.isEmpty() ? "" : " · " + s.album));
+                tails.add("");
+            }
+            count.setText(songs.isEmpty() ? "还没有歌" : songs.size() + " 首");
+            empty.setVisibility(songs.isEmpty() ? View.VISIBLE : View.GONE);
+            if (songs.isEmpty()) {
+                empty.setText("搜歌名、歌手\n点一首就开始放，在线听");
+            }
+        } else if (level == 0) {
+            for (VodApi.Drama d : dramas) {
+                titles.add(d.name);
+                subs.add(d.sub());
+                tails.add("");
+            }
+            count.setText(dramas.isEmpty() ? "还没有片" : dramas.size() + " 部");
+            empty.setVisibility(dramas.isEmpty() ? View.VISIBLE : View.GONE);
+            if (dramas.isEmpty()) {
+                empty.setText("搜片名\n几个源一起找，点开选线路");
+            }
+        } else {
+            for (VodApi.Ep e : eps) {
+                titles.add(e.name);
+                subs.add(e.site);
+                tails.add("");
+            }
+            count.setText(openDrama == null ? "" : openDrama.name);
+            empty.setVisibility(eps.isEmpty() ? View.VISIBLE : View.GONE);
+            if (eps.isEmpty()) {
+                empty.setText("这部没解析出集数\n返回换一部");
             }
         }
         adapter.notifyDataSetChanged();
-        count.setText(tab == 0
-                ? (music.isEmpty() ? "还没有音乐" : music.size() + " 首 · " + shown.size() + " 首显示中")
-                : (videos.isEmpty() ? "还没有视频" : videos.size() + " 个 · " + shown.size() + " 个显示中"));
-        renderEmpty();
+        if (!titles.isEmpty()) list.setSelection(0);
         if (mini.getVisibility() == View.VISIBLE) syncMini();
     }
 
-    private void renderEmpty() {
-        if (loading) {
-            empty.setVisibility(View.VISIBLE);
-            return;
-        }
-        if (!granted) {
-            empty.setVisibility(View.VISIBLE);
-            empty.setText("需要读取本机媒体\n点这里授权");
-            empty.setOnClickListener(v -> askPerm());
-            return;
-        }
-        if (!shown.isEmpty()) {
-            empty.setVisibility(View.GONE);
-            empty.setOnClickListener(null);
-            return;
-        }
-        empty.setVisibility(View.VISIBLE);
-        empty.setOnClickListener(null);
-        if (tab == 0) {
-            empty.setText(query.isEmpty()
-                    ? "本机还没有音乐\n把歌放进「音乐」或「下载」文件夹，再点上边重新扫描"
-                    : "没有匹配「" + query + "」的歌");
-        } else {
-            empty.setText(query.isEmpty()
-                    ? "本机还没有视频\n把片子放进「影片」或「下载」文件夹，再点上边重新扫描"
-                    : "没有匹配「" + query + "」的视频");
-        }
+    private void openDrama(int pos) {
+        if (pos < 0 || pos >= dramas.size()) return;
+        openDrama = dramas.get(pos);
+        eps.clear();
+        eps.addAll(VodApi.episodes(openDrama));
+        level = 1;
+        renderList();
     }
+
+    private void playSong(int pos) {
+        if (pos < 0 || pos >= songs.size()) return;
+        List<MediaItem> queue = new ArrayList<>();
+        for (MusicApi.Song s : songs) {
+            MediaItem m = new MediaItem();
+            m.title = s.name;
+            m.artist = s.artist;
+            m.musicId = s.id;
+            m.cover = s.cover;
+            m.url = "";
+            queue.add(m);
+        }
+        MusicService.play(this, queue, pos);
+        ui.postDelayed(this::syncMini, 400);
+    }
+
+    private void playEpisode(int pos) {
+        if (pos < 0 || pos >= eps.size() || busy) return;
+        final VodApi.Ep ep = eps.get(pos);
+        busy = true;
+        count.setText("正在解析「" + ep.name + "」…");
+        new Thread(() -> {
+            final String url = VodApi.resolve(ep);
+            ui.post(() -> {
+                busy = false;
+                count.setText(openDrama == null ? "" : openDrama.name);
+                if (url == null) {
+                    Toast.makeText(this, "这条线路解析不出播放地址，换一条", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                startActivity(new Intent(this, VideoActivity.class)
+                        .putExtra("url", url)
+                        .putExtra("title", (openDrama == null ? "" : openDrama.name) + " · " + ep.name));
+            });
+        }, "resolve").start();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (tab == TAB_VOD && level == 1) {
+            level = 0;
+            renderList();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // ───────────────────────── 迷你条 ─────────────────────────
 
     private void syncMini() {
         MediaItem cur = MusicService.current();
         if (cur == null) {
             mini.setVisibility(View.GONE);
-            if (lastTrackId != -1) {
-                lastTrackId = -1;
-                adapter.notifyDataSetChanged();
-            }
+            lastTrackId = -1;
             return;
         }
         mini.setVisibility(View.VISIBLE);
         miniTitle.setText(cur.title);
         miniSub.setText((cur.artist == null ? "" : cur.artist) + " · " + Ui.time(MusicService.duration()));
         miniPlay.setText(MusicService.isPlaying() ? "❚❚" : "▶");
-        if (cur.id != lastTrackId) {
-            lastTrackId = cur.id;
-            adapter.notifyDataSetChanged();
-        }
+        lastTrackId = cur.id;
     }
 
     private final Runnable tick = new Runnable() {
-        @Override public void run() {
-            syncMini();
-            ui.postDelayed(this, 700);
+        @Override
+        public void run() {
+            if (mini.getVisibility() == View.VISIBLE) {
+                MediaItem cur = MusicService.current();
+                miniSub.setText((cur == null || cur.artist == null ? "" : cur.artist)
+                        + " · " + Ui.time(MusicService.duration()));
+            }
+            ui.postDelayed(this, 1000);
         }
     };
 
-    private boolean hasPerm() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            return checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    && checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED;
-        }
-        return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
-    }
-
-    private void askPerm() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(new String[]{
-                    Manifest.permission.READ_MEDIA_AUDIO,
-                    Manifest.permission.READ_MEDIA_VIDEO,
-                    Manifest.permission.POST_NOTIFICATIONS}, REQ);
-        } else {
-            requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ);
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(requestCode, permissions, results);
-        boolean ok = false;
-        for (int i = 0; i < Math.min(permissions.length, results.length); i++) {
-            if (permissions[i].endsWith("READ_MEDIA_AUDIO")
-                    || permissions[i].endsWith("READ_MEDIA_VIDEO")
-                    || permissions[i].endsWith("READ_EXTERNAL_STORAGE")) {
-                ok = results[i] == PackageManager.PERMISSION_GRANTED;
-                if (!ok) break;
-            }
-        }
-        granted = hasPerm();
-        if (ok && granted) load();
-        else {
-            renderEmpty();
-            Toast.makeText(this, "没有权限就只能看空列表", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        syncMini();
-    }
-
-    @Override
-    protected void onDestroy() {
-        MusicService.listener = null;
-        ui.removeCallbacks(tick);
-        super.onDestroy();
-    }
-
-    // ───────────────────────── 列表 ─────────────────────────
-
-    private static final class Holder {
-        TextView glyph, title, sub, dur;
+    private void hideKeyboard() {
+        InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(search.getWindowToken(), 0);
     }
 
     private final class ItemAdapter extends BaseAdapter {
-        @Override public int getCount() { return shown.size(); }
-        @Override public Object getItem(int i) { return shown.get(i); }
+        @Override public int getCount() { return titles.size(); }
+        @Override public Object getItem(int i) { return titles.get(i); }
         @Override public long getItemId(int i) { return i; }
 
         @Override
         public View getView(int position, View convert, ViewGroup parent) {
             LinearLayout row;
-            Holder h;
+            TextView icon, t1, t2, tail;
             if (convert == null) {
                 row = new LinearLayout(MainActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 9),
-                        Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 9));
-                row.setBackgroundColor(Color.TRANSPARENT);
+                row.setPadding(Ui.dp(MainActivity.this, 14), Ui.dp(MainActivity.this, 12),
+                        Ui.dp(MainActivity.this, 14), Ui.dp(MainActivity.this, 12));
+                row.setBackground(Ui.round(MainActivity.this, Ui.CARD, 0x1FF1ECE2, 12));
 
-                h = new Holder();
-                h.glyph = new TextView(MainActivity.this);
-                h.glyph.setTextSize(17);
-                h.glyph.setGravity(Gravity.CENTER);
-                row.addView(h.glyph, new LinearLayout.LayoutParams(Ui.dp(MainActivity.this, 46),
-                        Ui.dp(MainActivity.this, 46)));
+                icon = new TextView(MainActivity.this);
+                icon.setTextSize(15);
+                icon.setGravity(Gravity.CENTER);
+                icon.setTextColor(Ui.BRASS);
+                icon.setBackground(Ui.round(MainActivity.this, 0x1AC9A26B, 0x33C9A26B, 10));
+                row.addView(icon, new LinearLayout.LayoutParams(
+                        Ui.dp(MainActivity.this, 38), Ui.dp(MainActivity.this, 38)));
 
-                LinearLayout texts = new LinearLayout(MainActivity.this);
-                texts.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                LinearLayout text = new LinearLayout(MainActivity.this);
+                text.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                lp.leftMargin = Ui.dp(MainActivity.this, 12);
-                lp.rightMargin = Ui.dp(MainActivity.this, 8);
-                row.addView(texts, lp);
+                tLp.leftMargin = Ui.dp(MainActivity.this, 12);
+                row.addView(text, tLp);
 
-                h.title = new TextView(MainActivity.this);
-                h.title.setTextSize(14.5f);
-                h.title.setSingleLine(true);
-                h.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                texts.addView(h.title);
+                t1 = new TextView(MainActivity.this);
+                t1.setTextColor(Ui.INK);
+                t1.setTextSize(13.5f);
+                t1.setSingleLine(true);
+                t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                text.addView(t1);
 
-                h.sub = new TextView(MainActivity.this);
-                h.sub.setTextSize(11);
-                h.sub.setTextColor(Ui.FAINT);
-                h.sub.setSingleLine(true);
-                h.sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                t2 = new TextView(MainActivity.this);
+                t2.setTextColor(Ui.FAINT);
+                t2.setTextSize(10.5f);
+                t2.setSingleLine(true);
+                t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                slp.topMargin = Ui.dp(MainActivity.this, 3);
-                texts.addView(h.sub, slp);
+                l2.topMargin = Ui.dp(MainActivity.this, 3);
+                text.addView(t2, l2);
 
-                h.dur = new TextView(MainActivity.this);
-                h.dur.setTextSize(11);
-                h.dur.setTextColor(Ui.FAINT);
-                h.dur.setGravity(Gravity.END);
-                row.addView(h.dur, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                tail = new TextView(MainActivity.this);
+                tail.setTextColor(Ui.MUTED);
+                tail.setTextSize(11);
+                row.addView(tail);
 
-                row.setTag(h);
-            } else {
-                row = (LinearLayout) convert;
-                h = (Holder) row.getTag();
+                LinearLayout wrap = new LinearLayout(MainActivity.this);
+                wrap.setPadding(0, Ui.dp(MainActivity.this, 3), 0, Ui.dp(MainActivity.this, 3));
+                wrap.addView(row, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                wrap.setTag(new TextView[]{icon, t1, t2, tail});
+                convert = wrap;
             }
-
-            MediaItem m = shown.get(position);
-            MediaItem cur = MusicService.current();
-            boolean playing = cur != null && !m.video && cur.id == m.id;
-
-            h.glyph.setText(m.video ? "\u25B6\uFE0E" : "音");
-            h.glyph.setTextColor(playing ? Ui.BG : (m.video ? 0xFF9FB4C9 : Ui.BRASS));
-            h.glyph.setBackground(Ui.round(MainActivity.this,
-                    playing ? Ui.BRASS : (m.video ? 0x149FB4C9 : 0x14C9A26B),
-                    playing ? 0 : (m.video ? 0x2E9FB4C9 : 0x2EC9A26B), 10));
-
-            h.title.setText(m.title);
-            h.title.setTextColor(playing ? Ui.BRASS : Ui.INK);
-
-            String line = m.video
-                    ? (m.size > 0 ? Ui.size(m.size) : "") + (m.duration > 0 ? " · " + Ui.time(m.duration) : "")
-                    : m.artist;
-            h.sub.setText(line);
-            h.dur.setText(m.duration > 0 ? Ui.time(m.duration) : "");
-            return row;
+            TextView[] v = (TextView[]) convert.getTag();
+            v[0].setText(tab == TAB_MUSIC ? "音" : "\u25B6\uFE0E");
+            v[1].setText(titles.get(position));
+            v[2].setText(subs.get(position));
+            v[3].setText(tails.get(position));
+            return convert;
         }
     }
 }

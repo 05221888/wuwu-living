@@ -1,6 +1,7 @@
 package com.wuwu.dafeizhu;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -29,6 +30,7 @@ public class VideoActivity extends Activity {
 
         String path = getIntent().getStringExtra("path");
         String uriStr = getIntent().getStringExtra("uri");
+        String remote = getIntent().getStringExtra("url");
         String title = getIntent().getStringExtra("title");
 
         FrameLayout root = new FrameLayout(this);
@@ -102,6 +104,12 @@ public class VideoActivity extends Activity {
             finish();
         });
         video.setOnErrorListener((mp, what, extra) -> {
+            if (remote != null && !remote.isEmpty()) {
+                tip.setText("本机播放器打不开这条流\n正在交给系统播放器");
+                tip.setVisibility(View.VISIBLE);
+                openExternal(remote);
+                return true;
+            }
             tip.setText("这个视频放不了\n可能是编码不支持，换一个格式试试");
             tip.setVisibility(View.VISIBLE);
             return true;
@@ -109,7 +117,8 @@ public class VideoActivity extends Activity {
 
         try {
             Uri u = null;
-            if (uriStr != null && !uriStr.isEmpty()) u = Uri.parse(uriStr);
+            if (remote != null && !remote.isEmpty()) u = Uri.parse(remote);
+            else if (uriStr != null && !uriStr.isEmpty()) u = Uri.parse(uriStr);
             else if (path != null) u = Uri.fromFile(new File(path));
             if (u == null) {
                 Toast.makeText(this, "找不到文件", Toast.LENGTH_SHORT).show();
@@ -121,6 +130,18 @@ public class VideoActivity extends Activity {
         } catch (Exception e) {
             tip.setText("打不开这个视频");
             tip.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void openExternal(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.setDataAndType(Uri.parse(url), "video/*");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(Intent.createChooser(i, "用哪个播放器"));
+            finish();
+        } catch (Throwable t) {
+            tip.setText("这条流放不了，换一条线路试试");
         }
     }
 

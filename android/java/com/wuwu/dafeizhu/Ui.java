@@ -1,9 +1,15 @@
 package com.wuwu.dafeizhu;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.util.TypedValue;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 
 final class Ui {
     static final int BG = 0xFF0B0C0E;
@@ -48,6 +54,39 @@ final class Ui {
         d.setColor(fill);
         if (stroke != 0) d.setStroke(Math.max(1, dp(c, 1)), stroke);
         return d;
+    }
+
+    /** 让根布局躲开状态栏/导航条（Android 15 强制全屏铺满）。 */
+    static void fitSystemBars(View root, int l, int t, int r, int b, boolean bottomToo) {
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = 0, bottom = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets sb = insets.getInsets(WindowInsets.Type.systemBars());
+                top = sb.top;
+                bottom = sb.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(l, t + top, r, b + (bottomToo ? bottom : 0));
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
+    /** 深色底上用浅色状态栏图标。 */
+    static void lightBars(Activity a) {
+        Window w = a.getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                c.setSystemBarsAppearance(0,
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+        } else {
+            w.getDecorView().setSystemUiVisibility(0);
+        }
     }
 
     static int withAlpha(int color, float a) {

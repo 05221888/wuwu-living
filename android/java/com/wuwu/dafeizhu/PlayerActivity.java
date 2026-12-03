@@ -69,7 +69,7 @@ public class PlayerActivity extends Activity {
         cover.addView(pig, new LinearLayout.LayoutParams(Ui.dp(this, 132), Ui.dp(this, 132)));
 
         TextView badge = new TextView(this);
-        badge.setText("大肥猪 · 本机播放");
+        badge.setText("大肥猪 · 在线播放");
         badge.setTextColor(Ui.BRASS);
         badge.setTextSize(11);
         badge.setLetterSpacing(0.14f);

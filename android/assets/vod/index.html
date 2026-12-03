@@ -1,0 +1,2380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script>window.EventSource = undefined;</script>
+<script src="core.js"></script>
+<script src="server.js"></script>
+<script>
+(function(){
+  var raw = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = async function(input, init){
+    var url = typeof input === 'string' ? input : (input && input.href) ? input.href : (input && input.url) || '';
+    if (url.indexOf('/api/') >= 0 && !/^https?:\/\/(?!app\.local)/.test(url)) {
+      var u = new URL(url, location.href);
+      try {
+        var data = await window.__vodApi(u.pathname, u.search.replace(/^\?/, ''));
+        return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: String(e && e.message || e) }), { status: (e && e.status) || 500, headers: { 'Content-Type': 'application/json' } });
+      }
+    }
+    if (raw) return raw(input, init);
+    throw new Error('no fetch');
+  };
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d0b">
+<script>try{if(window.top!==window)document.documentElement.setAttribute("data-embedded","1")}catch(e){document.documentElement.setAttribute("data-embedded","1")}</script>
+<title>放映室 · 看视频</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%230a0d0b'/><path d='M36 24l40 26-40 26z' fill='%23efe9dd'/></svg>">
+<style>
+/* ─────────────────────────────────────────────────────────────
+   五五客厅 · 看视频 / 放映室
+   与「听音乐」同一套暖黑 · 象牙 · 黄铜 · 珊瑚
+   房主色只做一丁点点缀：烟紫 #b9a6d3
+   结构：顶栏 → 左片库 / 右放映台 → 推荐板 / 播放器 / 详情
+   说明：保留 #listPane #list #viewPane #empty #detail #playerBox
+       及 window.openItem，推荐板与客厅外壳继续可注入。
+   ───────────────────────────────────────────────────────────── */
+
+:root{
+  --bg:#0a0d0b;
+  --bg2:#0e1210;
+  --panel:#111512;
+  --panel2:#161a17;
+  --ink:#efe9dd;
+  --sub:#c8c0b2;
+  --muted:#a8a196;
+  --faint:#857f74;
+  --line:rgba(239,233,221,.16);
+  --line2:rgba(239,233,221,.075);
+  --a:#b9a6d3;
+  --a-soft:rgba(185,166,211,.12);
+  --a-edge:rgba(185,166,211,.34);
+  --coral:#dd7768;
+  --coral-soft:rgba(221,119,104,.12);
+  --brass:#c4a36e;
+  --brass-soft:rgba(196,163,110,.11);
+  --shadow:0 24px 70px rgba(0,0,0,.48);
+  --serif:"Songti SC","STSong","Noto Serif SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+
+  /* 兼容旧 JS 内联样式里用到的变量名 */
+  --acc:var(--a);
+  --acc2:var(--brass);
+  --tx:var(--ink);
+  --dim:var(--muted);
+  --dim2:var(--faint);
+  --err:var(--coral);
+  --ok:#9cbaa0;
+  --warn:var(--brass);
+  --card:var(--panel2);
+  --card2:#1b201c;
+  --r:2px;
+  --sh:0 18px 50px rgba(0,0,0,.42);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  background:
+    radial-gradient(1050px 620px at 6% -12%,rgba(196,163,110,.085),transparent 66%),
+    radial-gradient(900px 600px at 102% -4%,rgba(185,166,211,.105),transparent 70%),
+    linear-gradient(180deg,#0a0d0b 0%,#0b0f0d 48%,#090c0a 100%);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:13px;
+  -webkit-font-smoothing:antialiased;
+  color-scheme:dark;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  opacity:.03;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.55'/></svg>");
+}
+#top,#main,.ww-foot{position:relative;z-index:2}
+button,select,input{font-family:var(--sans)}
+button{cursor:pointer}
+a{color:inherit}
+::selection{background:var(--a-soft);color:var(--ink)}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(239,233,221,.14);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(239,233,221,.24)}
+:focus-visible{outline:2px solid var(--a-edge);outline-offset:2px}
+
+/* ── 与客厅外壳共存：视频房只保留页面自己的顶栏，消除双层头栏 ── */
+html body[data-room="vod"].ww-shell{
+  padding-top:0!important;
+  background:
+    radial-gradient(1050px 620px at 6% -12%,rgba(196,163,110,.085),transparent 66%),
+    radial-gradient(900px 600px at 102% -4%,rgba(185,166,211,.105),transparent 70%),
+    linear-gradient(180deg,#0a0d0b 0%,#0b0f0d 48%,#090c0a 100%)!important;
+}
+html body[data-room="vod"].ww-shell .ww-bar{display:none!important}
+html body[data-room="vod"].ww-shell #main{
+  height:auto!important;
+  flex:1 1 auto!important;
+  min-height:0!important;
+}
+body.ww-shell .ww-foot{flex:0 0 auto;position:relative;z-index:2}
+
+/* ── 顶栏 ───────────────────────────────────────────────── */
+#top{
+  flex:0 0 auto;
+  min-height:58px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:0 22px;
+  border-bottom:1px solid var(--line2);
+  background:rgba(10,13,11,.86);
+  backdrop-filter:blur(18px) saturate(135%);
+  -webkit-backdrop-filter:blur(18px) saturate(135%);
+}
+#brand{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  flex:0 0 auto;
+  min-width:0;
+}
+#homeLink{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  flex:0 0 auto;
+  color:var(--muted);
+  font-size:10px;
+  letter-spacing:.08em;
+  text-decoration:none;
+  border:1px solid transparent;
+  border-radius:2px;
+  padding:5px 7px;
+  transition:.16s var(--ease);
+}
+#homeLink span{color:var(--brass);font-size:12px;line-height:1}
+#homeLink:hover{color:var(--ink);border-color:var(--line2);background:rgba(239,233,221,.035)}
+html[data-embedded] #homeLink{display:none!important}
+#brand .brand-rule{width:1px;height:18px;background:var(--line2);flex:0 0 auto}
+body:not(.ww-shell) .brand-rule{display:none}
+#brand .mark{
+  font-family:var(--serif);
+  font-size:19px;
+  letter-spacing:.09em;
+  white-space:nowrap;
+  color:var(--ink);
+}
+#brand .v{
+  color:var(--faint);
+  font-size:8.5px;
+  letter-spacing:.22em;
+  text-transform:uppercase;
+  white-space:nowrap;
+}
+#searchWrap{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  flex:1 1 520px;
+  min-width:0;
+  max-width:780px;
+}
+#kw{
+  flex:1 1 auto;
+  min-width:0;
+  height:38px;
+  padding:0 14px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  background:rgba(239,233,221,.035);
+  color:var(--ink);
+  font-size:13px;
+  letter-spacing:.02em;
+  outline:none;
+  transition:border-color .18s var(--ease),background .18s var(--ease);
+}
+#kw::placeholder{color:var(--faint);letter-spacing:.04em}
+#kw:focus{border-color:rgba(196,163,110,.55);background:rgba(239,233,221,.055)}
+#srcSel{
+  flex:0 0 auto;
+  height:38px;
+  max-width:118px;
+  padding:0 26px 0 10px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  background:rgba(239,233,221,.035);
+  color:var(--sub);
+  font-size:11.5px;
+  outline:none;
+}
+#go{
+  flex:0 0 auto;
+  height:38px;
+  padding:0 18px;
+  border:1px solid var(--coral);
+  border-radius:2px;
+  background:var(--coral);
+  color:#fff8f4;
+  font-size:12px;
+  letter-spacing:.13em;
+  transition:background .18s var(--ease),border-color .18s var(--ease),transform .18s var(--ease);
+}
+#go:hover{background:#e68676;border-color:#e68676}
+#go:active{transform:translateY(1px)}
+#topRight{display:flex;align-items:center;gap:8px;margin-left:auto;flex:0 0 auto}
+#backResults{
+  display:none;
+  align-items:center;
+  height:32px;
+  padding:0 10px;
+  border:1px solid var(--line2);
+  border-radius:2px;
+  background:transparent;
+  color:var(--sub);
+  font-size:10.5px;
+  letter-spacing:.04em;
+}
+#backResults:hover{border-color:var(--a-edge);color:var(--ink);background:var(--a-soft)}
+body.detail-on #backResults{display:inline-flex}
+#poolBtn{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  height:32px;
+  padding:0 12px;
+  border:1px solid var(--line2);
+  border-radius:2px;
+  background:rgba(239,233,221,.025);
+  color:var(--sub);
+  font-size:11.5px;
+  letter-spacing:.03em;
+  transition:border-color .18s var(--ease),color .18s var(--ease),background .18s var(--ease);
+}
+#poolBtn:hover{border-color:var(--line);color:var(--ink);background:rgba(239,233,221,.045)}
+#poolDot{
+  display:inline-block;
+  width:6px;height:6px;
+  border-radius:50%;
+  background:var(--brass);
+  box-shadow:0 0 0 3px var(--brass-soft);
+  flex:0 0 auto;
+}
+#poolTxt{white-space:nowrap}
+
+/* ── 主骨架 ─────────────────────────────────────────────── */
+#main{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  position:relative;
+}
+#listPane{
+  display:none;
+  flex:0 0 360px;
+  width:360px;
+  min-height:0;
+  flex-direction:column;
+  border-right:1px solid var(--line2);
+  background:linear-gradient(180deg,rgba(17,21,18,.66),rgba(10,13,11,.52));
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+body.searching #listPane{display:flex}
+#listHead{
+  flex:0 0 auto;
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:12px;
+  padding:18px 18px 13px;
+  border-bottom:1px solid var(--line2);
+}
+#listHead .eyebrow{
+  display:block;
+  margin-bottom:5px;
+  color:var(--a);
+  font-size:8.5px;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+}
+#listHead > div:first-child b{
+  display:block;
+  font-family:var(--serif);
+  font-size:17px;
+  letter-spacing:.06em;
+  font-weight:400;
+}
+#listStat b{
+  display:inline;
+  font-family:var(--serif);
+  font-size:11px;
+  font-weight:500;
+  letter-spacing:.04em;
+  color:var(--brass);
+}
+#listStat{
+  flex:0 0 auto;
+  white-space:nowrap;
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.5;
+  text-align:right;
+  letter-spacing:.02em;
+}
+#list{flex:1 1 auto;min-height:0;overflow-y:auto;padding:9px 9px 22px}
+.list-foot{
+  flex:0 0 auto;
+  padding:10px 18px 14px;
+  border-top:1px solid var(--line2);
+  color:var(--faint);
+  font-size:9.5px;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+#viewPane{
+  flex:1 1 auto;
+  min-width:0;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  position:relative;
+}
+
+/* ── 空态（直连 8900 时看到；客厅注入推荐板后由推荐板接管） ── */
+#empty{
+  position:relative;
+  min-height:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  padding:8vh 6vw 10vh;
+}
+#empty .empty-no{
+  position:absolute;
+  right:6vw;
+  top:50%;
+  transform:translateY(-50%);
+  font-family:var(--serif);
+  font-size:clamp(96px,14vw,206px);
+  font-weight:400;
+  line-height:.9;
+  letter-spacing:.02em;
+  color:rgba(196,163,110,.075);
+  pointer-events:none;
+  user-select:none;
+}
+#empty .empty-eyebrow{
+  color:var(--a);
+  font-size:9px;
+  letter-spacing:.24em;
+  text-transform:uppercase;
+}
+#empty .big{
+  margin:18px 0 0;
+  font-family:var(--serif);
+  font-size:clamp(30px,4.6vw,58px);
+  line-height:1.18;
+  letter-spacing:.04em;
+  font-weight:400;
+  color:var(--ink);
+}
+#empty .h{
+  max-width:520px;
+  margin:18px 0 0;
+  color:var(--sub);
+  font-size:13.5px;
+  line-height:1.9;
+  letter-spacing:.02em;
+}
+#empty .empty-meta{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-top:30px;
+  color:var(--muted);
+  font-size:10px;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+#empty .empty-meta span{display:inline-flex;align-items:center;gap:6px}
+#empty .empty-meta i{
+  width:5px;height:5px;border-radius:50%;background:var(--brass);
+  box-shadow:0 0 0 2px var(--brass-soft);
+}
+#empty .empty-meta .sep{color:var(--faint);font-size:9px}
+
+/* ── 搜索时右侧的过渡页 ─────────────────────────────────── */
+#searchHint{
+  display:none;
+  position:relative;
+  min-height:100%;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  padding:8vh 6vw 10vh;
+}
+body.searching:not(.detail-on) #searchHint{display:flex}
+body.searching #empty,
+body.searching #vr-board{display:none!important}
+#searchHint .hint-no{
+  position:absolute;
+  right:6vw;
+  top:50%;
+  transform:translateY(-50%);
+  font-family:var(--serif);
+  font-size:clamp(90px,13vw,190px);
+  line-height:.9;
+  color:rgba(196,163,110,.07);
+  letter-spacing:.02em;
+  pointer-events:none;
+  user-select:none;
+}
+#searchHint .eyebrow{
+  color:var(--a);
+  font-size:9px;
+  letter-spacing:.24em;
+  text-transform:uppercase;
+}
+#hintTitle{
+  display:block;
+  margin:16px 0 0;
+  font-weight:400;
+  font-family:var(--serif);
+  font-size:clamp(27px,3.8vw,46px);
+  line-height:1.25;
+  letter-spacing:.04em;
+  font-weight:400;
+}
+#hintText{
+  max-width:480px;
+  margin:15px 0 0;
+  color:var(--sub);
+  font-size:13px;
+  line-height:1.9;
+}
+#searchHint .hint-rule{
+  width:44px;height:1px;
+  margin-top:28px;
+  background:linear-gradient(90deg,var(--brass),transparent);
+}
+
+/* ── 左侧结果条目 ───────────────────────────────────────── */
+.item{
+  display:flex;
+  gap:12px;
+  align-items:flex-start;
+  padding:10px;
+  margin:0 0 3px;
+  border:1px solid transparent;
+  border-radius:2px;
+  cursor:pointer;
+  transition:background .18s var(--ease),border-color .18s var(--ease),transform .18s var(--ease);
+}
+.item:hover{background:rgba(239,233,221,.045);border-color:var(--line2)}
+.item.on{background:linear-gradient(90deg,var(--a-soft),rgba(239,233,221,.018));border-color:var(--a-edge)}
+.item .poster{
+  flex:0 0 60px;
+  width:60px;
+  height:84px;
+  border:1px solid var(--line2);
+  border-radius:2px;
+  overflow:hidden;
+  background:
+    linear-gradient(145deg,rgba(185,166,211,.18),rgba(196,163,110,.12) 48%,rgba(255,255,255,.03)),
+    #1a1c1a;
+  color:var(--sub);
+  font-family:var(--serif);
+  font-size:18px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+}
+.item .poster img,.item .poster .ph{width:100%;height:100%;object-fit:cover;display:flex;align-items:center;justify-content:center}
+.item .poster .ph{position:absolute;inset:0}
+.item .meta{flex:1 1 auto;min-width:0;padding-top:2px}
+.item .top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.item .nm{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-family:var(--serif);
+  font-size:14.5px;
+  line-height:1.35;
+  letter-spacing:.04em;
+  color:var(--ink);
+}
+.item .score{
+  flex:0 0 auto;
+  color:var(--brass);
+  font-size:10.5px;
+  line-height:1.5;
+  letter-spacing:.02em;
+}
+.item .sub{
+  margin-top:5px;
+  color:var(--muted);
+  font-size:10.5px;
+  line-height:1.5;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.item .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.item .tag{
+  padding:2px 5px;
+  border:1px solid var(--line2);
+  border-radius:2px;
+  color:var(--muted);
+  font-size:9px;
+  line-height:1.35;
+  letter-spacing:.02em;
+}
+.item .tag.src{color:#d7cae8;border-color:rgba(185,166,211,.35);background:var(--a-soft)}
+.item .tag.rm{color:#d8c3a0;border-color:rgba(196,163,110,.28);background:var(--brass-soft)}
+.item .tag.sc{color:#f0bfb4;border-color:rgba(221,119,104,.28);background:var(--coral-soft)}
+.item .tag.more{border-style:dashed}
+.sk-item{pointer-events:none;opacity:.72}
+.sk-item .poster,.sk-item .nm,.sk-item .sub,.sk-item .tag{
+  background:linear-gradient(90deg,transparent 0%,rgba(239,233,221,.1) 42%,transparent 76%);
+  background-color:rgba(239,233,221,.055);
+  background-size:220% 100%;
+  animation:shimmer 1.5s infinite;
+  color:transparent!important;
+  border-color:transparent!important;
+}
+@keyframes shimmer{0%{background-position:180% 0}100%{background-position:-60% 0}}
+.list-empty{padding:30px 18px;color:var(--muted);font-size:12px;line-height:1.9}
+.list-empty b{display:block;margin-bottom:6px;font-family:var(--serif);font-size:16px;color:var(--sub);font-weight:400}
+
+/* ── 推荐板容器：不再抢戏，交给 vod-recs.css 的完整皮肤 ── */
+#vr-board{width:100%;min-height:100%}
+
+/* ── 播放器 ─────────────────────────────────────────────── */
+#playerBox{display:none;width:100%;max-width:1120px;margin:0 auto;padding:22px 24px 0}
+#videoWrap{
+  position:relative;
+  width:100%;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:3px;
+  background:#000;
+  box-shadow:var(--shadow);
+}
+#video{
+  display:block;
+  position:relative;
+  z-index:0;
+  width:100%;height:100%;
+  object-fit:contain;
+  background:#000;
+}
+.v-poster{
+  position:absolute;inset:0;z-index:1;
+  display:none;
+  align-items:center;justify-content:center;
+  background:
+    linear-gradient(145deg,rgba(185,166,211,.16),rgba(196,163,110,.1) 55%,rgba(5,8,6,.9)),
+    #101511;
+  background-size:cover;
+  background-position:center;
+  pointer-events:none;
+  overflow:hidden;
+}
+.v-poster.show{display:flex}
+.v-poster::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(4,7,5,.34),rgba(4,7,5,.7));
+}
+.v-poster span{
+  position:relative;z-index:1;
+  font-family:var(--serif);
+  font-size:34px;
+  color:rgba(239,233,221,.5);
+  letter-spacing:.12em;
+}
+.v-poster.has-image span{display:none}
+.v-top{
+  position:absolute;left:0;right:0;top:0;
+  z-index:4;
+  display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+  padding:16px 18px 32px;
+  pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,.22) 48%,transparent);
+}
+.v-now{min-width:0}
+.v-kicker{
+  display:block;
+  margin-bottom:6px;
+  color:var(--brass);
+  font-size:8px;
+  letter-spacing:.24em;
+  text-transform:uppercase;
+}
+#vTitle{
+  display:inline;
+  font-family:var(--serif);
+  font-size:16px;
+  letter-spacing:.06em;
+  color:var(--ink);
+  text-shadow:0 1px 16px rgba(0,0,0,.55);
+}
+#vEp{
+  display:inline;
+  margin-left:8px;
+  color:rgba(239,233,221,.64);
+  font-size:10.5px;
+  letter-spacing:.04em;
+}
+.v-live{
+  flex:0 0 auto;
+  display:inline-flex;align-items:center;gap:6px;
+  margin-top:2px;
+  padding:4px 7px;
+  border:1px solid rgba(239,233,221,.18);
+  border-radius:2px;
+  background:rgba(0,0,0,.28);
+  color:rgba(239,233,221,.7);
+  font-size:8px;letter-spacing:.15em;
+}
+.v-live i{width:5px;height:5px;border-radius:50%;background:var(--a);box-shadow:0 0 8px var(--a)}
+.v-loading{
+  position:absolute;inset:0;z-index:5;
+  display:none;
+  align-items:center;justify-content:center;
+  gap:12px;
+  background:rgba(5,7,6,.74);
+  backdrop-filter:blur(3px);
+  color:var(--ink);
+  font-size:11.5px;
+  letter-spacing:.08em;
+}
+.v-loading.show{display:flex}
+.v-spinner{
+  width:18px;height:18px;
+  border:1px solid rgba(239,233,221,.2);
+  border-top-color:var(--brass);
+  border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+#vBigPlay{
+  position:absolute;inset:0;z-index:3;
+  display:flex;align-items:center;justify-content:center;
+  width:100%;height:100%;
+  padding:0;border:0;background:transparent;
+  color:var(--ink);
+}
+#vBigPlay span{
+  display:flex;align-items:center;justify-content:center;
+  width:62px;height:62px;
+  border:1px solid rgba(239,233,221,.35);
+  border-radius:50%;
+  background:rgba(8,11,9,.46);
+  backdrop-filter:blur(8px);
+  transition:transform .2s var(--ease),border-color .2s var(--ease),background .2s var(--ease);
+}
+#vBigPlay:hover span{transform:scale(1.06);border-color:var(--brass);background:rgba(8,11,9,.6)}
+#vBigPlay.hide{display:none}
+.v-bottom{
+  position:absolute;left:0;right:0;bottom:0;
+  z-index:4;
+  padding:34px 16px 12px;
+  background:linear-gradient(0deg,rgba(0,0,0,.86) 0%,rgba(0,0,0,.48) 52%,transparent 100%);
+}
+#vSeek{
+  --p:0%;
+  -webkit-appearance:none;appearance:none;
+  display:block;
+  width:100%;height:18px;
+  margin:0;
+  padding:0;
+  background:transparent;
+  cursor:pointer;
+}
+#vSeek::-webkit-slider-runnable-track{
+  height:2px;
+  border-radius:99px;
+  background:linear-gradient(90deg,var(--coral) 0%,var(--coral) var(--p),rgba(239,233,221,.24) var(--p),rgba(239,233,221,.24) 100%);
+}
+#vSeek::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:10px;height:10px;
+  margin-top:-4px;
+  border:1px solid rgba(0,0,0,.35);
+  border-radius:50%;
+  background:var(--ink);
+  box-shadow:0 0 0 3px rgba(221,119,104,.16);
+}
+#vSeek::-moz-range-track{height:2px;border-radius:99px;background:rgba(239,233,221,.24)}
+#vSeek::-moz-range-progress{height:2px;border-radius:99px;background:var(--coral)}
+#vSeek::-moz-range-thumb{width:10px;height:10px;border:1px solid rgba(0,0,0,.35);border-radius:50%;background:var(--ink)}
+.v-row{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:30px;
+  margin-top:1px;
+}
+.v-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:30px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:2px;
+  background:transparent;
+  color:rgba(239,233,221,.86);
+  transition:background .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease);
+}
+.v-btn:hover{background:rgba(239,233,221,.09);border-color:rgba(239,233,221,.16);color:var(--ink)}
+.v-btn svg{width:16px;height:16px;display:block}
+.v-time{
+  flex:0 0 auto;
+  min-width:37px;
+  color:rgba(239,233,221,.78);
+  font-size:10.5px;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.03em;
+  text-align:center;
+}
+.v-slash{color:rgba(239,233,221,.35);font-size:9px}
+.v-spacer{flex:1 1 auto}
+.v-vol{display:flex;align-items:center;gap:1px;flex:0 1 auto}
+#vVol{
+  --v:100%;
+  -webkit-appearance:none;appearance:none;
+  width:74px;height:18px;
+  margin:0;padding:0;
+  background:transparent;
+  cursor:pointer;
+}
+#vVol::-webkit-slider-runnable-track{height:2px;border-radius:99px;background:linear-gradient(90deg,rgba(239,233,221,.48) 0%,rgba(239,233,221,.48) var(--v),rgba(239,233,221,.18) var(--v),rgba(239,233,221,.18) 100%)}
+#vVol::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:7px;height:7px;margin-top:-2.5px;border-radius:50%;background:var(--ink)}
+#vVol::-moz-range-track{height:2px;border-radius:99px;background:rgba(239,233,221,.18)}
+#vVol::-moz-range-progress{height:2px;border-radius:99px;background:rgba(239,233,221,.48)}
+#vVol::-moz-range-thumb{width:7px;height:7px;border:0;border-radius:50%;background:var(--ink)}
+#vRate{
+  height:28px;
+  padding:0 3px;
+  border:1px solid transparent;
+  border-radius:2px;
+  background:transparent;
+  color:rgba(239,233,221,.78);
+  font-size:10.5px;
+  outline:none;
+  cursor:pointer;
+}
+#vRate:hover{border-color:rgba(239,233,221,.18);background:rgba(239,233,221,.08)}
+#vRate option{background:#111512;color:var(--ink)}
+body.is-fullscreen #videoWrap{aspect-ratio:auto;width:100vw;height:100vh;border:0;border-radius:0;box-shadow:none}
+body.is-fullscreen #video{height:100vh}
+#videoWrap:fullscreen{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:#000}
+#videoWrap:fullscreen #video{height:100%;width:100%}
+
+#pbar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px 10px;
+  padding:11px 0 0;
+  border-top:1px solid var(--line2);
+  margin-top:13px;
+}
+.p-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:28px;
+  padding:0 8px;
+  border:1px solid var(--line2);
+  border-radius:2px;
+  background:rgba(239,233,221,.025);
+}
+.p-chip>span{color:var(--muted);font-size:9px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+#srcSelPlay,#epSelPlay{
+  max-width:132px;
+  height:26px;
+  padding:0 3px;
+  border:0;
+  border-radius:2px;
+  background:transparent;
+  color:var(--ink);
+  font-size:11px;
+  outline:none;
+  cursor:pointer;
+}
+#srcSelPlay option,#epSelPlay option{background:#111512;color:var(--ink)}
+#reload,#nextEp{
+  height:28px;
+  padding:0 11px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  background:transparent;
+  color:var(--sub);
+  font-size:10.5px;
+  letter-spacing:.04em;
+  transition:border-color .15s var(--ease),color .15s var(--ease),background .15s var(--ease);
+}
+#reload:hover,#nextEp:hover{border-color:var(--brass);color:var(--ink);background:var(--brass-soft)}
+.p-spacer{flex:1 1 auto}
+#pstat{
+  color:var(--muted);
+  font-size:10px;
+  letter-spacing:.02em;
+  line-height:1.5;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#pstat.ok{color:var(--brass)}
+#pstat.err{color:var(--coral)}
+#pstat.busy{color:var(--muted)}
+.v-hints{
+  margin-top:10px;
+  color:var(--faint);
+  font-size:9px;
+  letter-spacing:.07em;
+  text-align:right;
+}
+
+/* ── 详情 ───────────────────────────────────────────────── */
+#detail{display:none;width:100%;max-width:1120px;margin:0 auto;padding:26px 24px 42px}
+.detail-hero{
+  display:grid;
+  grid-template-columns:178px minmax(0,1fr);
+  gap:26px;
+  align-items:start;
+}
+.detail-poster{
+  position:relative;
+  aspect-ratio:2/3;
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:3px;
+  background:
+    linear-gradient(145deg,rgba(185,166,211,.2),rgba(196,163,110,.12) 52%,rgba(255,255,255,.03)),
+    #1a1d1a;
+  color:var(--sub);
+  font-family:var(--serif);
+  font-size:22px;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 16px 45px rgba(0,0,0,.32);
+}
+#dPoster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.detail-copy{min-width:0;padding-top:2px}
+.detail-kicker{
+  color:var(--a);
+  font-size:9px;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+}
+#dTitle{
+  margin:12px 0 0;
+  font-family:var(--serif);
+  font-size:clamp(24px,3vw,34px);
+  line-height:1.22;
+  letter-spacing:.04em;
+  font-weight:400;
+  color:var(--ink);
+}
+#dSub{margin-top:10px;color:var(--brass);font-size:11px;line-height:1.7;letter-spacing:.03em}
+#dBlurb.open{
+  display:block;
+  overflow:visible;
+  -webkit-line-clamp:unset;
+}
+.eps-loading{color:var(--muted);font-size:11px;padding:12px 0;letter-spacing:.04em}
+#dBlurb{
+  max-width:650px;
+  margin-top:14px;
+  color:var(--sub);
+  font-size:13px;
+  line-height:1.9;
+  letter-spacing:.01em;
+  display:-webkit-box;
+  -webkit-line-clamp:3;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  white-space:pre-line;
+}
+#more{
+  display:inline-block;
+  margin-top:6px;
+  color:var(--brass);
+  font-size:10.5px;
+  letter-spacing:.04em;
+  cursor:pointer;
+  border-bottom:1px solid rgba(196,163,110,.28);
+}
+#more:hover{color:var(--ink);border-color:var(--brass)}
+#dTrackRow{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+#trackBtn{
+  height:31px;
+  padding:0 13px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  background:transparent;
+  color:var(--sub);
+  font-size:11px;
+  letter-spacing:.04em;
+  transition:.16s var(--ease);
+}
+#trackBtn:hover{border-color:var(--brass);color:var(--ink);background:var(--brass-soft)}
+#trackBtn.is-on{border-color:rgba(196,163,110,.42);background:var(--brass-soft);color:var(--brass)}
+#trackBtn.is-on:hover{border-color:var(--coral);background:var(--coral-soft);color:var(--coral)}
+#trackState{color:var(--faint);font-size:10px;letter-spacing:.02em}
+
+#eps{margin-top:27px;border-top:1px solid var(--line2);padding-top:19px}
+#eps .empty{color:var(--faint);font-size:11px;padding:12px 0}
+.epGroup{margin-bottom:18px}
+.epGroup h4{
+  display:flex;align-items:center;gap:8px;
+  margin:0 0 9px;
+  color:var(--muted);
+  font-size:9.5px;
+  font-weight:400;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+}
+.epGroup h4::after{content:"";flex:1 1 auto;height:1px;background:var(--line2)}
+.epGroup h4 .n{color:var(--a);font-size:9px;letter-spacing:.06em;text-transform:none;border:1px solid var(--a-edge);border-radius:2px;padding:1px 5px;background:var(--a-soft)}
+.epList{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}
+.ep{
+  height:34px;
+  border:1px solid var(--line2);
+  border-radius:2px;
+  background:rgba(239,233,221,.025);
+  color:var(--sub);
+  font-size:11.5px;
+  letter-spacing:.02em;
+  transition:.16s var(--ease);
+}
+.ep:hover{border-color:var(--line);color:var(--ink);background:rgba(239,233,221,.06)}
+.ep.on{border-color:var(--a-edge);background:var(--a-soft);color:#e8def5}
+.ep .k{margin-left:5px;color:var(--faint);font-size:8.5px}
+
+/* ── 源状态弹层 ─────────────────────────────────────────── */
+#modal{
+  position:fixed;inset:0;z-index:10020;
+  display:none;
+  align-items:center;justify-content:center;
+  padding:22px;
+  background:rgba(4,6,5,.74);
+  backdrop-filter:blur(9px);
+  -webkit-backdrop-filter:blur(9px);
+}
+#modal.show{display:flex}
+#modalBox{
+  width:min(760px,100%);
+  max-height:82vh;
+  overflow-y:auto;
+  border:1px solid var(--line);
+  border-radius:3px;
+  background:linear-gradient(180deg,#141814,#101411);
+  box-shadow:var(--shadow);
+  padding:22px 24px 24px;
+}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:17px;padding-bottom:15px;border-bottom:1px solid var(--line2)}
+.modal-head .t{
+  font-family:var(--serif);
+  font-size:20px;
+  letter-spacing:.06em;
+  color:var(--ink);
+}
+.modal-head .s{display:block;margin-top:5px;color:var(--muted);font-size:10px;letter-spacing:.05em}
+#modalClose{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;flex:0 0 auto;
+  padding:0;border:1px solid var(--line2);border-radius:2px;
+  background:transparent;color:var(--muted);font-size:17px;line-height:1;
+}
+#modalClose:hover{color:var(--ink);border-color:var(--line);background:rgba(239,233,221,.05)}
+.pool-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 82px 64px;
+  gap:10px;align-items:center;
+  padding:9px 0;
+  border-bottom:1px solid var(--line2);
+  color:var(--sub);font-size:11.5px;
+}
+.pool-row .pool-name{font-family:var(--serif);font-size:13px;letter-spacing:.04em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pool-row .state-on{color:var(--brass)}
+.pool-row .state-off{color:var(--coral)}
+.pool-row .ms{text-align:right;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.pool-note{margin-top:14px;color:var(--faint);font-size:10px;line-height:1.8}
+.poolRow{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 58px 62px 68px 86px;
+  gap:9px;align-items:center;
+  padding:9px 0;
+  border-bottom:1px solid var(--line2);
+  color:var(--sub);font-size:11.5px;
+}
+.poolRow.h{color:var(--faint);font-size:9px;letter-spacing:.12em;text-transform:uppercase;padding:4px 0 8px}
+.poolRow>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{display:inline-block;padding:3px 8px;border-radius:2px;font-size:10.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.st.ok{color:#c8d8c5;background:rgba(113,148,111,.16);border:1px solid rgba(113,148,111,.3)}
+.st.cool{color:#e0cca8;background:var(--brass-soft);border:1px solid rgba(196,163,110,.3)}
+.st.off{color:var(--muted);background:rgba(239,233,221,.06);border:1px solid var(--line2)}
+
+
+/* ── toast ──────────────────────────────────────────────── */
+#toast{
+  position:fixed;left:50%;bottom:30px;z-index:10030;
+  transform:translateX(-50%) translateY(8px);
+  max-width:80vw;
+  padding:9px 14px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  background:rgba(17,21,18,.92);
+  box-shadow:0 8px 26px rgba(0,0,0,.4);
+  color:var(--ink);
+  font-size:11.5px;
+  letter-spacing:.03em;
+  opacity:0;pointer-events:none;
+  transition:opacity .18s var(--ease),transform .18s var(--ease);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── 窄屏 ───────────────────────────────────────────────── */
+@media (max-width:900px){
+  #top{padding:0 14px;gap:10px}
+  #brand .v{display:none}
+  #searchWrap{max-width:none}
+  #srcSel{max-width:96px}
+  #go{padding:0 13px}
+  #listPane{flex-basis:100%;width:100%;max-height:39vh;border-right:0;border-bottom:1px solid var(--line2)}
+  #main{flex-direction:column}
+  #viewPane{flex:1 1 auto}
+  #listHead{padding:13px 14px 10px}
+  #list{padding:7px 7px 15px}
+  .list-foot{display:none}
+  #playerBox,#detail{padding:14px 14px 0}
+  #videoWrap{border-radius:2px}
+  .v-bottom{padding:30px 10px 8px}
+  .v-vol{display:none}
+  #vRate{font-size:10px}
+  .v-hints{display:none}
+  #pbar{padding-top:9px;gap:7px}
+  #pstat{flex:1 1 100%;white-space:normal}
+  .detail-hero{grid-template-columns:104px minmax(0,1fr);gap:15px}
+  #dTitle{font-size:23px;margin-top:9px}
+  #dBlurb{font-size:12px;line-height:1.8}
+  .epList{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:4px}
+  .ep{height:32px;font-size:11px}
+  #empty,#searchHint{padding:9vh 24px}
+  #empty .empty-no{display:none}
+  #searchHint .hint-no{display:none}
+}
+
+@media (max-width:760px){
+  #modal{padding:14px}
+  #modalBox{padding:17px 16px 19px}
+  .poolRow{grid-template-columns:minmax(0,1fr) 66px 78px;gap:6px;font-size:10.5px}
+  .poolRow>div:nth-child(2),.poolRow>div:nth-child(3){display:none}
+  .poolRow.h>div:nth-child(2),.poolRow.h>div:nth-child(3){display:none}
+  body.searching:not(.detail-on) #viewPane{display:none!important}
+  body.searching:not(.detail-on) #listPane{max-height:none;flex:1 1 auto}
+  body.searching #searchHint{display:none!important}
+  body.detail-on #listPane{display:none!important}
+  body.detail-on #viewPane{display:block!important;flex:1 1 auto}
+  #backResults{height:29px;font-size:10px;padding:0 8px}
+  #top{flex-wrap:wrap;min-height:0;padding:10px 14px 11px;gap:9px}
+  #brand{order:1;flex:1 1 auto;min-width:0}
+  #brand .mark{font-size:18px}
+  #topRight{order:2;margin-left:0}
+  #searchWrap{order:3;flex:1 0 100%;gap:6px}
+  #kw{height:37px;font-size:12px;padding:0 11px}
+  #srcSel{height:37px;max-width:88px;font-size:10.5px;padding-left:7px;padding-right:19px}
+  #go{height:37px;padding:0 12px;font-size:10.5px;letter-spacing:.1em}
+  #poolBtn{height:29px;font-size:10px;padding:0 9px;gap:6px}
+  #poolTxt{max-width:94px;overflow:hidden;text-overflow:ellipsis}
+  #listPane{max-height:37vh}
+  #playerBox{padding-top:12px}
+  .v-top{padding:10px 10px 24px}
+  #vTitle{font-size:13px}
+  #vEp{font-size:9.5px}
+  .v-live{display:none}
+  .v-bottom{padding:26px 7px 6px}
+  .v-row{gap:3px}
+  .v-btn{width:27px;height:27px}
+  .v-btn svg{width:14px;height:14px}
+  .v-time{min-width:32px;font-size:9.5px}
+  #vRate{max-width:54px}
+  #pbar{gap:5px 6px}
+  .p-chip{padding:0 6px}
+  .p-chip>span{font-size:8px}
+  #srcSelPlay,#epSelPlay{max-width:96px;font-size:10px}
+  #reload,#nextEp{height:26px;font-size:9.5px;padding:0 8px}
+  .detail-hero{grid-template-columns:86px minmax(0,1fr);gap:12px}
+  #dTitle{font-size:21px}
+  #dBlurb{-webkit-line-clamp:4}
+  #dTrackRow{margin-top:14px}
+  #eps{margin-top:21px}
+}
+
+@media (max-width:390px){
+  #brand .mark{font-size:17px}
+  .v-time{min-width:29px}
+  #pbar .p-spacer{display:none}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+<style data-ww-vod-stability>
+  /* 放映室顶栏的 backdrop-filter 在 Chromium 合成层里会把 #main 整块压黑；
+     本机实测：去掉这一处模糊，推荐板立即恢复绘制。顶栏改为深色实底，保留同层级观感。 */
+  #top{
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+    background:rgba(10,13,11,.94)!important;
+  }
+</style>
+</head>
+<body>
+<header id="top">
+  <div id="brand">
+    <a id="homeLink" class="ww-home" href="/" title="返回五五客厅"><span>←</span> 客厅</a>
+    <span class="brand-rule"></span>
+    <span class="mark">放映室</span>
+    <span class="v">FIVE FIVE · SCREENING ROOM</span>
+  </div>
+  <div id="searchWrap">
+    <input id="kw" type="search" placeholder="搜片名 / 演员 / 关键词" autocomplete="off" spellcheck="false">
+    <select id="srcSel" title="片源"><option value="">全部源</option></select>
+    <button id="go" type="button">找片</button>
+  </div>
+  <div id="topRight">
+    <button id="backResults" type="button" aria-label="返回片库">‹ 片库</button>
+    <button id="poolBtn" type="button" title="线路池状态"><span id="poolDot"></span><span id="poolTxt">源状态</span></button>
+  </div>
+</header>
+
+<main id="main">
+  <aside id="listPane">
+    <div id="listHead">
+      <div><span class="eyebrow">LIBRARY / 片库</span><b>搜索结果</b></div>
+      <span id="listStat">—</span>
+    </div>
+    <div id="list"></div>
+    <div class="list-foot">多源聚合 · 自动换源 · HLS</div>
+  </aside>
+
+  <section id="viewPane">
+    <div id="empty">
+      <div class="empty-no" aria-hidden="true">07</div>
+      <div class="empty-eyebrow">FIVE FIVE · SCREENING ROOM</div>
+      <div class="big">今晚，挑一部。</div>
+      <p class="h">搜片名、演员或关键词。线路自己挑，字幕和进度留在这里。</p>
+      <div class="empty-meta"><span><i></i>07 个源</span><span class="sep">/</span><span>自动换源</span><span class="sep">/</span><span>片库每日更新</span></div>
+    </div>
+
+    <div id="searchHint">
+      <div id="hintNo" class="hint-no" aria-hidden="true">—</div>
+      <span class="eyebrow">SEARCH / 检索</span>
+      <b id="hintTitle">正在检索线路…</b>
+      <p id="hintText">多个片源同时响应，稍等。</p>
+      <div class="hint-rule"></div>
+    </div>
+
+    <div id="playerBox">
+      <div id="videoWrap">
+        <video id="video" playsinline preload="metadata" crossorigin="anonymous"></video>
+        <div id="vPoster" class="v-poster" aria-hidden="true"><span>片</span></div>
+
+        <div class="v-top">
+          <div class="v-now">
+            <span class="v-kicker">NOW PLAYING</span>
+            <span id="vTitle">—</span><span id="vEp">—</span>
+          </div>
+          <div class="v-live"><i></i>HLS</div>
+        </div>
+
+        <button id="vBigPlay" type="button" aria-label="播放">
+          <span><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5.4v13.2l11-6.6z"/></svg></span>
+        </button>
+
+        <div id="vLoading" class="v-loading"><span class="v-spinner"></span><b id="vLoadingText">正在解析线路</b></div>
+
+        <div class="v-bottom">
+          <input id="vSeek" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度">
+          <div class="v-row">
+            <button id="vPlay" class="v-btn" type="button" aria-label="播放">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.4v13.2l11-6.6z"/></svg>
+            </button>
+            <span id="vCur" class="v-time">00:00</span>
+            <span class="v-slash">/</span>
+            <span id="vDur" class="v-time">00:00</span>
+            <div class="v-spacer"></div>
+            <div class="v-vol">
+              <button id="vMute" class="v-btn" type="button" aria-label="静音">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9.5a3.5 3.5 0 0 1 0 5M19.5 7a7 7 0 0 1 0 10"/></svg>
+              </button>
+              <input id="vVol" type="range" min="0" max="100" step="1" value="80" aria-label="音量">
+            </div>
+            <select id="vRate" title="倍速">
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="1.75">1.75×</option>
+              <option value="2">2×</option>
+            </select>
+            <button id="vPip" class="v-btn" type="button" aria-label="画中画">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="13" rx="1.5"/><rect x="12" y="10" width="7" height="5" rx="1"/></svg>
+            </button>
+            <button id="vFull" class="v-btn" type="button" aria-label="全屏">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pbar">
+        <div class="p-chip"><span>线路</span><select id="srcSelPlay" title="切换线路"></select></div>
+        <div class="p-chip"><span>选集</span><select id="epSelPlay" title="切换集数"></select></div>
+        <button id="reload" type="button">重载</button>
+        <button id="nextEp" type="button">下一集</button>
+        <div class="p-spacer"></div>
+        <span id="pstat">—</span>
+      </div>
+      <div class="v-hints">Space 暂停 · ← / → 快退快进 · F 全屏 · N 下一集</div>
+    </div>
+
+    <div id="detail">
+      <div class="detail-hero">
+        <div id="dPoster" class="detail-poster"><span>片</span></div>
+        <div class="detail-copy">
+          <div class="detail-kicker" id="dKicker">片库</div>
+          <h1 id="dTitle"></h1>
+          <div id="dSub"></div>
+          <div id="dBlurb"></div>
+          <div id="more">展开简介</div>
+          <div id="dTrackRow"><button id="trackBtn" type="button" aria-label="加入追更日历" title="加入追更日历">加入追更</button><span id="trackState"></span></div>
+        </div>
+      </div>
+      <div id="eps"></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal">
+  <div id="modalBox">
+    <div class="modal-head">
+      <div><span class="t">线路池</span><span class="s">线路状态 · 失败自动冷却</span></div>
+      <button id="modalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="poolBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/hls.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const ce = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+const S = {
+  items: [], cur: null, detail: null, srcIdx: 0, epIdx: 0,
+  hls: null, seq: 0, token: new URLSearchParams(location.search).get('t') || '',
+  tracked: false, trackBusy: false, trackId: '', trackSeq: 0,
+  progressKey: '', resumeAt: 0, resumePending: false, lastSave: 0
+};
+
+// 日历接口走客厅根路径；路径拆开拼接，避免被反代把 /api/ 前缀改写成本房的 /vod/api/
+const CAL_ROOT = location.origin + '/' + 'api' + '/calendar';
+
+function withToken(u) {
+  if (!S.token) return u;
+  const j = u.includes('?') ? '&' : '?';
+  return u + j + 't=' + encodeURIComponent(S.token);
+}
+
+function toast(msg, isErr) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => { t.className = ''; }, 2800);
+}
+
+/* 统一请求封装（2026-11-29 修「搜索失败」）
+ *
+ * 旧实现三个问题，任一个都会把「慢」显示成「失败」：
+ *   ① 不传 timeout → 客厅注入的 8 秒全局接管超时生效，搜索慢一点就直接 AbortError，
+ *      用户看到「检索失败」，其实三个源还在正常返回；
+ *   ② `await r.json()` 不判内容类型 → 上游/代理返回 HTML 错误页时抛
+ *      "Unexpected token '<'"，这条技术错误被原样 toast 给用户；
+ *   ③ 超时（服务还在、只是没答）与拒连（服务没跑）、断网（网络断）
+ *      被合成同一句话，用户不知道该等还是该去启动服务。
+ */
+async function api(path, params, opts) {
+  const o = opts || {};
+  const u = new URL(path, location.origin);
+  for (const k in (params || {})) if (params[k] != null) u.searchParams.set(k, params[k]);
+  if (S.token) u.searchParams.set('t', S.token);
+
+  // 自己带 AbortController：这样不管页面是否被客厅的 fetch 接管，超时都由这里说了算。
+  // ★ 接管层 fetch-timeout.js（lib/legacy_shell.mjs 注入）的规则是
+  //   「init.signal 存在 → 原样放行，不套自己的计时器」，所以给 signal 就是接管层下的正解；
+  //   反之只给 init.timeout 是无效的（它不读这个键），会被默认 8 秒打断。
+  //   实测：8890 上搜索跑到第 8 秒被拦下报「检索失败」，就是这个默认值。
+  const ms = o.timeout == null ? 12000 : o.timeout;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+
+  let r;
+  try {
+    r = await fetch(u, { signal: ctl.signal });
+  } catch (e) {
+    const err = new Error(describeApiError(e, o.what, ms));
+    err.isTimeout = !!e.isTimeout || e.name === 'AbortError' || e.name === 'TimeoutError';
+    err.cause = e;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const ct = (r.headers.get('content-type') || '').toLowerCase();
+  if (!/application\/json/.test(ct)) {
+    const text = await r.text().catch(() => '');
+    const err = new Error((o.what || '服务') + '返回了非 JSON 内容（HTTP ' + r.status + '）'
+      + (text ? '：' + text.replace(/\s+/g, ' ').slice(0, 80) : ''));
+    err.status = r.status;
+    throw err;
+  }
+
+  const j = await r.json();
+  if (!j.ok) { const e = new Error(j.error || '请求失败'); e.data = j; throw e; }
+  return j;
+}
+
+function describeApiError(e, what, ms) {
+  const subject = what || '服务';
+  if (!e) return subject + '没有响应';
+  if (e.isTimeout || e.name === 'TimeoutError' || e.name === 'AbortError') {
+    return subject + '没有响应（' + Math.round(ms || e.timeoutMs || 8) / 1000 + ' 秒未回），片源可能在忙';
+  }
+  const msg = String(e.message || e);
+  if (/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|Failed to fetch.*offline|\boffline\b/i.test(msg)) {
+    return '网络断了：检查一下 Wi-Fi 或网线';
+  }
+  if (/Failed to fetch|NetworkError|Load failed|ERR_CONNECTION/i.test(msg)) {
+    return subject + '没在运行（连接被拒绝）';
+  }
+  return msg;
+}
+
+// ── 端点池
+async function refreshPool() {
+  try {
+    const j = await api('/api/pool');
+    const p = j.pool;
+    const cool = p.endpoints.filter(e => e.cooldownLeft > 0).length;
+    $('#poolTxt').textContent = p.active + ' 源' + (cool ? ' · ' + cool + ' 冷却' : '');
+    $('#poolDot').style.background = cool >= p.active ? 'var(--err)' : cool ? 'var(--warn)' : 'var(--ok)';
+    return p;
+  } catch (e) {
+    $('#poolTxt').textContent = '源异常';
+    $('#poolDot').style.background = 'var(--err)';
+  }
+}
+
+$('#poolBtn').onclick = async () => {
+  const p = await refreshPool();
+  if (!p) return;
+  const rows = p.endpoints.map(e => {
+    const st = !e.enabled ? '<span class="st off">停用</span>'
+      : e.cooldownLeft > 0 ? '<span class="st cool">冷却 ' + e.cooldownLeft + 's</span>'
+      : '<span class="st ok">正常</span>';
+    // 走没走代理要说出来：三个源（电影天堂 / 量子 / 暴风）本机直连必然被 RST，
+    // 全靠本地代理隧道；显示「直连」却在慢，才说明网络真出问题了。
+    const via = e.via === 'proxy' ? '<span style="font-size:10px;color:var(--dim2)"> · 经代理</span>' : '';
+    return '<div class="poolRow">' +
+      '<div>' + esc(e.name) + via + '<div style="font-size:10.5px;color:var(--dim2)">' + esc(e.base) + '</div></div>' +
+      '<div style="text-align:right">' + e.priority + '</div>' +
+      '<div style="text-align:right">' + (e.successRate == null ? '—' : e.successRate + '%') + '</div>' +
+      '<div style="text-align:right">' + (e.msEwma == null ? '—' : e.msEwma + 'ms') + '</div>' +
+      '<div style="text-align:right">' + st + '</div>' +
+      '</div>';
+  }).join('');
+  $('#poolBody').innerHTML =
+    '<div class="poolRow h"><div>源</div><div style="text-align:right">优先级</div>' +
+    '<div style="text-align:right">成功率</div><div style="text-align:right">均速</div>' +
+    '<div style="text-align:right">状态</div></div>' + rows +
+    '<div style="margin-top:12px;font-size:11.5px;color:var(--dim2)">' +
+    '池版本 ' + esc(p.version) + ' · 刷新间隔 ' + Math.round(p.intervalMs / 1000) + 's · ' +
+    '配置 config/endpoints.json，改完 2 分钟内自动热重载</div>';
+  $('#modal').classList.add('show');
+};
+$('#modalClose').onclick = () => $('#modal').classList.remove('show');
+$('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.remove('show'); };
+
+// ── 源下拉
+(async () => {
+  try {
+    const p = await refreshPool();
+    if (!p) return;
+    const sel = $('#srcSel');
+    for (const e of p.endpoints) {
+      if (!e.enabled) continue;
+      const o = ce('option'); o.value = e.id; o.textContent = e.name; sel.appendChild(o);
+    }
+  } catch {}
+})();
+
+// ── 搜索
+async function doSearch() {
+  const wd = $('#kw').value.trim();
+  if (!wd) return;
+
+  // 新检索 = 回到片库态，先让旧片停下，不留声音在后台
+  stopPlayback();
+  S.items = []; S.cur = null; S.detail = null;
+  S.tracked = false; S.trackBusy = false; S.trackId = ''; S.trackSeq++;
+  S.srcIdx = 0; S.epIdx = 0;
+  $('#go').disabled = true;
+  $('#listStat').textContent = '搜索中…';
+  $('#list').innerHTML = '';
+  $('#detail').style.display = 'none';
+  $('#playerBox').style.display = 'none';
+  $('#eps').innerHTML = '';
+  $('#dTitle').textContent = '';
+  $('#dSub').textContent = '';
+  $('#dBlurb').textContent = '';
+  $('#dPoster').innerHTML = '<span>片</span>';
+  document.body.classList.add('searching');
+  document.body.classList.remove('detail-on');
+  document.body.classList.remove('is-playing');
+  $('#viewPane').scrollTop = 0;
+  $('#hintTitle').textContent = '正在检索线路…';
+  $('#hintNo').textContent = '—';
+  $('#hintText').textContent = '多个片源同时响应，稍等。';
+
+  const box = $('#list');
+  for (let i = 0; i < 6; i++) {
+    const d = ce('div', 'item sk-item');
+    d.innerHTML = '<div class="poster"></div>' +
+      '<div class="meta"><div class="nm">—</div>' +
+      '<div class="sub">—</div>' +
+      '<div class="tags"><span class="tag">—</span></div></div>';
+    box.appendChild(d);
+  }
+
+  try {
+    // ★ 改成流式取结果（2026-11-29）：7 个源并行，最快的一个 0.5s 就有片，
+    //   最慢的要 6~13s。旧实现等最慢的才回包，用户盯着「搜索中…」十几秒以为卡死；
+    //   现在每个源一到就长出一批，第一批通常在 1 秒内可见。
+    //   非流式回退：浏览器不支持 EventSource 或流在途中断掉时，仍走原来的 /api/search。
+    const j = await searchStream(wd, $('#srcSel').value || null, (snap) => {
+      if (!snap || !snap.items || !snap.items.length) return;
+      S.items = snap.items;
+      renderList(snap, { live: true });
+    });
+    S.items = j.items;
+    renderList(j);
+    refreshPool();
+  } catch (e) {
+    if (S.items && S.items.length) {
+      // 流到一半失败但已有结果：保留片单，只把状态说清楚，不清空
+      $('#listStat').textContent = '部分结果 · ' + S.items.length + ' 部';
+      $('#hintText').textContent = '还有源没回来（' + (e.message || '连接中断') + '），已收到的先放着。';
+      toast(e.message, true);
+      return;
+    }
+    box.innerHTML = '';
+    $('#listStat').textContent = e.status ? 'HTTP ' + e.status : '未完成';
+    $('#hintTitle').textContent = e.isTimeout ? '片源都在忙，这次没赶上。' : '这次没检索到结果。';
+    $('#hintText').textContent = e.isTimeout
+      ? '点「检索」再来一次；常走的那几个源慢时就会这样，不是搜不到片。'
+      : (e.message || '换个关键词，或点右上角看看线路池。');
+    toast(e.message, true);
+  } finally {
+    $('#go').disabled = false;
+  }
+}
+
+/**
+ * 流式搜索：拿 SSE 逐批结果，返回最终的完整快照。
+ * 任何一步不可用（无 EventSource / 服务端没这个路由 / 中途断）都自动回退到一次性接口，
+ * 保证「换了实现但老路径还能用」，不会因为新端点出问题而整页搜不了。
+ */
+function searchStream(wd, source, onPartial) {
+  return new Promise((resolve, reject) => {
+    if (typeof EventSource !== 'function') {
+      return api('/api/search', { wd, source }, { timeout: 16000, what: '片源检索' })
+        .then(resolve, reject);
+    }
+    const q = new URLSearchParams({ wd });
+    if (source) q.set('source', source);
+    if (S.token) q.set('t', S.token);
+    const es = new EventSource('/api/search-stream?' + q.toString());
+    let done = false;
+    const floor = setTimeout(() => {
+      // 兜底：SSE 既不 final 也不 error（极少数代理会缓冲整条流）
+      if (done) return;
+      done = true;
+      try { es.close(); } catch {}
+      api('/api/search', { wd, source }, { timeout: 6000, what: '片源检索' }).then(resolve, reject);
+    }, 15000);
+    const finish = (fn, arg) => {
+      if (done) return;
+      done = true;
+      clearTimeout(floor);
+      try { es.close(); } catch {}
+      fn(arg);
+    };
+    es.addEventListener('partial', (ev) => {
+      try { onPartial && onPartial(JSON.parse(ev.data)); } catch {}
+    });
+    es.addEventListener('final', (ev) => {
+      let data = null;
+      try { data = JSON.parse(ev.data); } catch {}
+      if (data && data.ok !== false && Array.isArray(data.items)) finish(resolve, data);
+      else finish(reject, new Error((data && data.error) || '搜索没有返回结果'));
+    });
+    es.addEventListener('error', (ev) => {
+      // 服务端主动推的 error 事件带 data；连接层错误没有 data，交给 onerror
+      if (ev && ev.data) {
+        let d = null; try { d = JSON.parse(ev.data); } catch {}
+        finish(reject, new Error((d && d.error) || '搜索失败'));
+      }
+    });
+    es.onerror = () => {
+      // 连接层断了：如果已经有片单，交给上层保留；否则回退一次性接口
+      finish(reject, new Error('片源检索连接中断'));
+    };
+  });
+}
+
+function renderList(j) {
+  const box = $('#list');
+  box.innerHTML = '';
+  const okN = j.stats.filter(s => s.ok).length;
+  // 流式阶段：stats 里只有已回来的源，pending 是还没回的。写明「N 个源还在路上」，
+  // 不让用户以为已经搜完了（旧实现等齐才显示，自然没有这个问题）。
+  const pending = Number(j.pending || 0);
+  $('#listStat').innerHTML = '<b>' + j.merged + '</b> 部 · ' + okN + '/' + (j.totalSources || (okN + pending)) + ' 源'
+    + (pending ? ' · 还有 ' + pending + ' 个在路上' : '')
+    + ' · ' + j.ms + 'ms';
+
+  const has = j.items.length > 0;
+  $('#hintNo').textContent = has ? String(j.merged || j.items.length) : '0';
+  $('#hintTitle').textContent = has ? '从左侧挑一部。' : '没有找到。';
+  $('#hintText').textContent = has
+    ? (pending ? '已有结果可以先看；剩下的源回来会自动补进来。' : '点开海报，播放器会自动接上最快线路。')
+    : (pending ? '已经在最有把握的几个源里找过，其余源还在路上。' : '换个片名 / 演员名，或把片源切回「全部源」。');
+
+  if (!has) {
+    box.innerHTML = '<div class="list-empty"><b>片库空着</b>换个关键词，或把片源切回「全部源」。</div>';
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const it of j.items) {
+    const d = ce('div', 'item');
+    const poster = ce('div', 'poster');
+    if (it.pic) {
+      const img = ce('img');
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.src = '/api/img?u=' + b64u(it.pic);
+      img.onerror = () => { img.remove(); poster.innerHTML = '<div class="ph">片</div>'; };
+      poster.appendChild(img);
+    } else {
+      const ph = ce('div', 'ph'); ph.textContent = '片'; poster.appendChild(ph);
+    }
+
+    const meta = ce('div', 'meta');
+    const top = ce('div', 'top');
+    const nm = ce('div', 'nm'); nm.textContent = it.name;
+    top.appendChild(nm);
+    const sc = Number(it.score);
+    if (sc > 0) { const score = ce('div', 'score'); score.textContent = '★ ' + it.score; top.appendChild(score); }
+
+    const sub = ce('div', 'sub');
+    sub.textContent = [it.year, it.area, it.type].filter(Boolean).join(' · ') || it.sub || '';
+    const tags = ce('div', 'tags');
+    if (it.remarks) { const t = ce('span', 'tag rm'); t.textContent = it.remarks; tags.appendChild(t); }
+    for (const src of it.sources.slice(0, 3)) {
+      const t = ce('span', 'tag src'); t.textContent = src.sourceName; tags.appendChild(t);
+    }
+    if (it.sources.length > 3) { const t = ce('span', 'tag more'); t.textContent = '+' + (it.sources.length - 3); tags.appendChild(t); }
+
+    meta.append(top, sub, tags);
+    d.append(poster, meta);
+    d.onclick = () => openItem(it, d);
+    frag.appendChild(d);
+  }
+  box.appendChild(frag);
+}
+
+// ── 详情
+async function openItem(it, node) {
+  document.querySelectorAll('.item.on').forEach(e => e.classList.remove('on'));
+  if (node) node.classList.add('on');
+  stopPlayback();
+  S.cur = it;
+  S.detail = null;
+  S.usedSource = null;
+  S.srcIdx = 0; S.epIdx = 0;
+  S.tracked = false; S.trackBusy = false; S.trackId = ''; S.trackSeq++;
+  const tb0 = $('#trackBtn');
+  tb0.disabled = false; tb0.textContent = '加入追更';
+  tb0.classList.remove('is-on');
+  $('#trackState').textContent = '';
+  $('#dTrackRow').dataset.on = '0';
+  loadTrackState(it.name);
+
+  document.body.classList.add('detail-on');
+  document.body.classList.remove('is-playing');
+  $('#empty').style.display = 'none';
+  $('#detail').style.display = 'block';
+  $('#playerBox').style.display = 'none';
+  $('#viewPane').scrollTop = 0;
+
+  $('#dTitle').textContent = it.name;
+  $('#dSub').textContent = [it.year, it.area, it.type, it.remarks, it.score ? '评分 ' + it.score : ''].filter(Boolean).join(' · ');
+  $('#dKicker').textContent = 'FEATURE / ' + String(it.type || '片库').toUpperCase();
+
+  const poster = $('#dPoster');
+  poster.innerHTML = '<span>片</span>';
+  if (it.pic) {
+    const img = ce('img');
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    img.src = '/api/img?u=' + b64u(it.pic);
+    img.onerror = () => img.remove();
+    poster.appendChild(img);
+  }
+
+  const b = $('#dBlurb');
+  b.textContent = it.blurb || '（暂无简介）';
+  b.classList.remove('open');
+  $('#more').style.display = (it.blurb && it.blurb.length > 100) ? 'inline-block' : 'none';
+  $('#more').textContent = '展开简介';
+  $('#eps').innerHTML = '<div class="eps-loading">正在拉取线路…</div>';
+
+  const order = it.sources.slice();
+  let detail = null, used = null, lastErr = '';
+  for (const s of order) {
+    try {
+      const j = await api('/api/detail', { id: s.id, source: s.source },
+        { timeout: 12000, what: '线路详情' });
+      if (j.sources && j.sources.length) { detail = j; used = s; break; }
+      lastErr = '该源无播放地址';
+    } catch (e) { lastErr = e.message; }
+  }
+
+  if (!detail) {
+    $('#eps').innerHTML = '<div style="color:var(--err);font-size:12.5px">拉取失败：' + esc(lastErr) + '</div>';
+    return;
+  }
+  S.detail = detail;
+  S.usedSource = used;
+  renderEps(detail);
+}
+
+function backToResults() {
+  stopPlayback();
+  const searching = document.body.classList.contains('searching');
+  document.body.classList.remove('detail-on');
+  document.body.classList.remove('is-playing');
+  $('#detail').style.display = 'none';
+  $('#playerBox').style.display = 'none';
+  $('#viewPane').scrollTop = 0;
+  if (!searching) {
+    const board = $('#vr-board');
+    if (board) board.style.display = '';
+    else $('#empty').style.display = 'flex';
+  }
+}
+
+// ── 加入追更（联动客厅日历）
+function mapKind(type) {
+  const t = String(type || '');
+  if (/动漫|动画|少儿|综艺/.test(t)) return '番剧';
+  return '剧集';
+}
+
+function paintTrack(t) {
+  const tb = $('#trackBtn');
+  if (!tb) return;
+  const on = !!(t && t.id);
+  S.tracked = on;
+  S.trackId = on ? String(t.id) : '';
+  S.trackBusy = false;
+  tb.disabled = false;
+  tb.textContent = on ? '移出追更' : '加入追更';
+  tb.title = on ? '从追更日历移出' : '加入追更日历';
+  tb.setAttribute('aria-label', tb.title);
+  tb.classList.toggle('is-on', on);
+  const st = $('#trackState');
+  if (st) st.textContent = on
+    ? (t.pending ? '更新时间待确认' : (t.inText ? '下次更新：' + t.inText : (t.nextAtText ? '下次更新：' + t.nextAtText : '已在追更日历')))
+    : '';
+  const row = $('#dTrackRow');
+  if (row) row.dataset.on = on ? '1' : '0';
+}
+
+function findVodTrack(name, tracks) {
+  const want = String(name || '').trim();
+  return (tracks || []).find(function (t) {
+    if (String(t.name || '').trim() !== want) return false;
+    const src = String(t.source || '').toLowerCase();
+    const url = String(t.sourceUrl || '').toLowerCase();
+    return src === 'vod' || url.indexOf('/vod/') === 0 || url.indexOf('/vod/') > 0;
+  }) || null;
+}
+
+async function loadTrackState(name) {
+  const want = String(name || '').trim();
+  if (!want) return;
+  const seq = ++S.trackSeq;
+  try {
+    const r = await fetch(CAL_ROOT + '/overview', {cache: 'no-store'});
+    if (!r.ok) return;
+    const j = await r.json();
+    if (seq !== S.trackSeq || !S.cur || String(S.cur.name || '').trim() !== want) return;
+    const found = findVodTrack(want, j.tracks);
+    if (found) paintTrack(found);
+  } catch {}
+}
+
+async function toggleTrack() {
+  const it = S.cur;
+  if (!it || S.trackBusy) return;
+  const name = String(it.name || '').trim();
+  if (!name) { toast('没有片名', true); return; }
+  const tb = $('#trackBtn');
+  S.trackBusy = true; tb.disabled = true;
+  S.trackSeq++;
+  try {
+    if (S.tracked) {
+      if (!S.trackId) {
+        const j = await fetch(CAL_ROOT + '/overview', {cache: 'no-store'}).then(r => r.json()).catch(() => null);
+        const found = j ? findVodTrack(name, j.tracks) : null;
+        if (found) { S.trackId = String(found.id); S.tracked = true; }
+      }
+      if (!S.trackId) {
+        paintTrack(null);
+        toast('没有找到这条追更记录，已恢复为可加入', true);
+        return;
+      }
+      tb.textContent = '移出中…';
+      const r = await fetch(CAL_ROOT + '/track/remove', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({id: S.trackId})
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.message || j.error || '移出失败');
+      paintTrack(null);
+      toast('已移出追更');
+      return;
+    }
+
+    const firstSrc = (S.detail && S.detail.sources && S.detail.sources[0]) || null;
+    const epCount = firstSrc && firstSrc.episodes ? firstSrc.episodes.length : 0;
+    const currentEp = S.epIdx + 1;
+    const body = {
+      name,
+      kind: mapKind(it.type),
+      source: 'vod',
+      sourceUrl: '/vod/?q=' + encodeURIComponent(name),
+      cover: it.pic || '',
+      progress: it.remarks || (epCount ? '更新至第' + epCount + '集' : ''),
+      epCount, currentEp
+    };
+    tb.textContent = '加入中…';
+    const started = Date.now();
+    const r = await fetch(CAL_ROOT + '/track/add', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.message || j.error || '加入失败');
+    paintTrack(j.track || {});
+    toast('已加入追更 · ' + (Date.now() - started) + 'ms');
+  } catch (e) {
+    S.trackBusy = false;
+    if (S.tracked) {
+      tb.disabled = false; tb.textContent = '移出追更'; tb.classList.add('is-on');
+    } else {
+      tb.disabled = false; tb.textContent = '加入追更'; tb.classList.remove('is-on');
+    }
+    toast(e.message, true);
+  }
+}
+
+function sourceLabel(s) {
+  const arr = (S.cur && Array.isArray(S.cur.sources)) ? S.cur.sources : [];
+  const flag = String(s.flag || s.source || '').toLowerCase();
+  const hit = arr.find(function (x) {
+    const key = String(x.source || '').toLowerCase();
+    return key && (flag === key || flag.indexOf(key) === 0 || key.indexOf(flag) === 0);
+  });
+  if (hit && (hit.sourceName || hit.name)) return hit.sourceName || hit.name;
+  if (S.usedSource && S.usedSource.sourceName) {
+    const usedKey = String(S.usedSource.source || '').toLowerCase();
+    if (usedKey && flag.indexOf(usedKey) === 0) return S.usedSource.sourceName;
+  }
+  return s.flag || s.source || '线路';
+}
+
+function shortName(name, idx) {
+  const m = String(name).match(/第\s*(\d+)\s*[集话期回]/);
+  if (m) return '第' + m[1] + '集';
+  if (/^\d+$/.test(name)) return '第' + name + '集';
+  const s = String(name);
+  return s.length > 9 ? s.slice(0, 9) : s;
+}
+
+function renderEps(detail) {
+  const box = $('#eps');
+  box.innerHTML = '';
+  const srcs = detail.sources;
+
+  const sp = $('#srcSelPlay'), ep = $('#epSelPlay');
+  sp.innerHTML = ''; ep.innerHTML = '';
+
+  srcs.forEach((s, i) => {
+    const o = ce('option'); o.value = i;
+    o.textContent = sourceLabel(s) + '（' + s.episodes.length + '集）';
+    sp.appendChild(o);
+
+    const g = ce('div', 'epGroup');
+    const h = ce('h4');
+    h.innerHTML = esc(sourceLabel(s)) + '<span class="n">' + s.episodes.length + ' 集</span>';
+    g.appendChild(h);
+
+    const list = ce('div', 'epList');
+    s.episodes.forEach((e, j) => {
+      const b = ce('button', 'ep');
+      b.textContent = shortName(e.name, j);
+      b.title = e.name;
+      b.onclick = () => playEpisode(i, j, b);
+      list.appendChild(b);
+    });
+    g.appendChild(list);
+    box.appendChild(g);
+  });
+
+  sp.onchange = () => {
+    const next = Number(sp.value);
+    if (!Number.isFinite(next)) return;
+    S.srcIdx = next;
+    const target = S.detail.sources[next];
+    if (target && target.episodes && target.episodes.length) {
+      const keep = Math.min(S.epIdx, target.episodes.length - 1);
+      syncEpSel();
+      playEpisode(next, Math.max(0, keep), null);
+    } else {
+      syncEpSel();
+    }
+  };
+  ep.onchange = () => playEpisode(S.srcIdx, Number(ep.value), null);
+  syncEpSel();
+
+  if (srcs[0] && srcs[0].episodes[0]) {
+    playEpisode(0, 0, box.querySelector('.ep'));
+  }
+}
+
+function syncEpSel() {
+  const ep = $('#epSelPlay');
+  ep.innerHTML = '';
+  const s = S.detail && S.detail.sources[S.srcIdx];
+  if (!s) return;
+  s.episodes.forEach((e, j) => {
+    const o = ce('option'); o.value = j; o.textContent = e.name;
+    ep.appendChild(o);
+  });
+  ep.value = S.epIdx;
+}
+
+function b64u(s) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function setStat(msg, cls) {
+  const e = $('#pstat');
+  e.textContent = msg;
+  e.className = cls || '';
+  const ld = $('#vLoading');
+  if (ld && ld.classList.contains('show')) $('#vLoadingText').textContent = msg;
+}
+
+function showVLoading(text) {
+  const ld = $('#vLoading');
+  if (!ld) return;
+  if (text) $('#vLoadingText').textContent = text;
+  ld.classList.add('show');
+}
+
+function hideVLoading() {
+  const ld = $('#vLoading');
+  if (ld) ld.classList.remove('show');
+}
+
+// ── 播放
+// ── 播放 / 续播 / 自定义控制条
+const V = $('#video');
+const VOL_KEY = 'lingting.vod.volume';
+const RATE_KEY = 'lingting.vod.rate';
+
+function fmtClock(sec) {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n < 0) return '00:00';
+  const t = Math.floor(n);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const ss = t % 60;
+  const mm = h ? String(m).padStart(2, '0') : String(m).padStart(2, '0');
+  return (h ? h + ':' : '') + mm + ':' + String(ss).padStart(2, '0');
+}
+
+function progressKeyFor(s, e) {
+  return 'lingting.vod.progress.' + encodeURIComponent(
+    String((S.cur && S.cur.name) || '') + '|' + String(s.flag || '') + '|' + String(e.name || '')
+  );
+}
+
+function readProgress(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return 0;
+    const o = JSON.parse(raw);
+    const t = Number(o && o.t);
+    return Number.isFinite(t) && t > 3 ? t : 0;
+  } catch { return 0; }
+}
+
+function saveProgress(force) {
+  if (!S.progressKey) return;
+  const d = Number(V.duration);
+  if (!Number.isFinite(d) || d <= 0) return;
+  const t = Number(V.currentTime);
+  if (!Number.isFinite(t) || t < 3) return;
+  const now = Date.now();
+  if (!force && now - (S.lastSave || 0) < 5000) return;
+  S.lastSave = now;
+  try {
+    if (t > d - 5) { localStorage.removeItem(S.progressKey); return; }
+    localStorage.setItem(S.progressKey, JSON.stringify({ t, d, at: now }));
+  } catch {}
+}
+
+function applyResume() {
+  if (!S.resumePending) return;
+  const d = Number(V.duration);
+  if (!Number.isFinite(d) || d <= 0 || !S.resumeAt) return;
+  S.resumePending = false;
+  if (S.resumeAt > 3 && S.resumeAt < d - 5) {
+    try { V.currentTime = S.resumeAt; toast('已续播 ' + fmtClock(S.resumeAt)); } catch {}
+  }
+}
+
+function stopPlayback() {
+  saveProgress(true);
+  stopTick();
+  hideVLoading();
+  S.seq++;
+  if (S.hls) { try { S.hls.destroy(); } catch {} S.hls = null; }
+  try { V.pause(); } catch {}
+  V.removeAttribute('src');
+  try { V.load(); } catch {}
+  S.resumePending = false;
+  S.lastSave = 0;
+  document.body.classList.remove('is-playing');
+  hideVideoPoster();
+  if ($('#vBigPlay')) $('#vBigPlay').classList.remove('hide');
+  if ($('#vSeek')) { $('#vSeek').value = '0'; $('#vSeek').style.setProperty('--p', '0%'); }
+  if ($('#vCur')) $('#vCur').textContent = '00:00';
+  if ($('#vDur')) $('#vDur').textContent = '00:00';
+}
+
+async function playEpisode(si, ei, btn) {
+  const s = S.detail && S.detail.sources[si];
+  if (!s || !s.episodes[ei]) return;
+
+  saveProgress(true);
+  stopPlayback();
+  const seq = ++S.seq;
+  S.srcIdx = si; S.epIdx = ei;
+
+  document.querySelectorAll('.ep.on').forEach(e => e.classList.remove('on'));
+  if (btn) btn.classList.add('on');
+  else {
+    const groups = document.querySelectorAll('.epGroup');
+    const t = groups[si] && groups[si].querySelectorAll('.ep')[ei];
+    if (t) t.classList.add('on');
+  }
+  $('#srcSelPlay').value = si;
+  syncEpSel();
+  $('#epSelPlay').value = ei;
+
+  const ep = s.episodes[ei];
+  S.progressKey = progressKeyFor(s, ep);
+  S.resumeAt = readProgress(S.progressKey);
+  S.resumePending = S.resumeAt > 3;
+  S.lastSave = 0;
+
+  document.body.classList.add('detail-on');
+  document.body.classList.remove('is-playing');
+  $('#playerBox').style.display = 'block';
+  $('#vTitle').textContent = (S.cur && S.cur.name) || '—';
+  setVideoPoster(S.cur);
+  $('#vEp').textContent = ep.name || '';
+  $('#vCur').textContent = '00:00';
+  $('#vDur').textContent = '00:00';
+  $('#vSeek').value = '0';
+  $('#vSeek').style.setProperty('--p', '0%');
+  $('#vBigPlay').classList.remove('hide');
+  showVLoading('解析线路 · 0s');
+  startTick('解析中');
+
+  // 两条腿并行：当前源快路径 + 全源并行（/api/play 内部已并行）
+  // 谁先拿到能拉通的 m3u8 就播谁，另一条自动作废（用 seq 判定）
+  const fast = (async () => {
+    try {
+      const j = await api('/api/resolve', { u: b64u(ep.url) }, { timeout: 12000, what: '单条地址解析' });
+      const ok = await probe(j.m3u8);
+      if (!ok) return null;
+      return { label: (j.kind === 'share' ? '短链已展开' : '直链'), m3u8: j.m3u8 };
+    } catch { return null; }
+  })();
+
+  const broad = (async () => {
+    try {
+      const skip = S.usedSource ? S.usedSource.source : '';
+      const j = await api('/api/play', { name: S.cur.name, ep: ei, skip }, { timeout: 22000, what: '线路探测' });
+      if (!j.ok) return null;
+      return { label: j.sourceName + ' · ' + j.epName + ' · ' + j.ms + 'ms', m3u8: j.m3u8 };
+    } catch { return null; }
+  })();
+
+  // 先成功的线路胜出；两条都失败时返回 null，不把页面吊死
+  const settle = (p, who) => p.then(r => r ? { who, ...r } : Promise.reject(new Error(who)));
+  const winner = await Promise.any([
+    settle(fast, 'fast'),
+    settle(broad, 'broad'),
+  ]).catch(() => null);
+
+  const result = winner;
+
+  if (seq !== S.seq) { stopTick(); return; }
+  stopTick();
+
+  if (!result) {
+    hideVLoading();
+    setStat('播放失败：所有源都不可用', 'err');
+    toast('所有源都不可用，试试换线路或下一集', true);
+    return;
+  }
+  setStat(result.label, 'ok');
+  mount(withToken(result.m3u8), '');
+  refreshPool();
+}
+
+async function probe(proxyUrl) {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(withToken(proxyUrl), { signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) return false;
+    const txt = await r.text();
+    return /^#EXTM3U/.test(txt.trimStart());
+  } catch { return false; }
+}
+
+// 解析期间给个走动的秒数，避免以为卡死
+let _tick = null;
+function startTick(label) {
+  stopTick();
+  const t0 = Date.now();
+  const upd = () => setStat(label + ' ' + ((Date.now() - t0) / 1000).toFixed(0) + 's', 'busy');
+  upd();
+  _tick = setInterval(upd, 1000);
+}
+function stopTick() {
+  if (_tick) { clearInterval(_tick); _tick = null; }
+}
+
+function mount(proxyUrl, realUrl) {
+  const v = $('#video');
+  if (S.hls) { try { S.hls.destroy(); } catch {} S.hls = null; }
+  v.removeAttribute('src');
+  v.load();
+
+  if (window.Hls && Hls.isSupported()) {
+    const hls = new Hls({
+      maxBufferLength: 40,
+      maxMaxBufferLength: 90,
+      enableWorker: true,
+      lowLatencyMode: false,
+      manifestLoadingTimeOut: 16000,
+      manifestLoadingMaxRetry: 3,
+      fragLoadingTimeOut: 26000,
+      fragLoadingMaxRetry: 5,
+      xhrSetup: (xhr) => { if (S.token) xhr.setRequestHeader('X-KQ-Token', S.token); },
+    });
+    S.hls = hls;
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      setStat('已就绪 · 播放中', 'ok');
+      hideVLoading();
+      applyResume();
+      v.play().catch(() => { updatePlayUI(); });
+    });
+    hls.on(Hls.Events.ERROR, (_e, d) => {
+      if (!d.fatal) return;
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        setStat('网络错误，重试…', 'err');
+        showVLoading('网络波动 · 正在重试');
+        hls.startLoad();
+      } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
+        setStat('解码错误，恢复…', 'err');
+        showVLoading('解码异常 · 正在恢复');
+        hls.recoverMediaError();
+      } else {
+        hideVLoading();
+        setStat('播放失败：' + (d.details || ''), 'err');
+        toast('播放失败，试试重载或换下一集', true);
+        hls.destroy(); S.hls = null;
+      }
+    });
+    hls.attachMedia(v);
+    hls.loadSource(proxyUrl);
+  } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    v.src = proxyUrl;
+    v.load();
+    v.play().catch(() => { updatePlayUI(); });
+    setStat('原生 HLS 播放', 'ok');
+    hideVLoading();
+  } else {
+    hideVLoading();
+    setStat('浏览器不支持 HLS', 'err');
+    toast('浏览器不支持 HLS', true);
+  }
+}
+
+// ── 自定义播放条
+const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.4v13.2l11-6.6z"/></svg>';
+const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.2" height="14"/><rect x="14" y="5" width="3.2" height="14"/></svg>';
+const MUTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9.5a3.5 3.5 0 0 1 0 5M19.5 7a7 7 0 0 1 0 10"/></svg>';
+const MUTED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>';
+
+function updatePlayUI() {
+  if (!$('#vPlay')) return;
+  const paused = V.paused || V.ended;
+  $('#vPlay').innerHTML = paused ? PLAY_SVG : PAUSE_SVG;
+  $('#vBigPlay').classList.toggle('hide', !paused);
+  document.body.classList.toggle('is-playing', !paused);
+  $('#videoWrap').classList.toggle('is-playing', !paused);
+}
+
+function updateVolumeUI() {
+  if (!$('#vVol')) return;
+  const effective = V.muted ? 0 : V.volume;
+  const pct = Math.round(effective * 100);
+  $('#vVol').value = String(pct);
+  $('#vVol').style.setProperty('--v', pct + '%');
+  $('#vMute').innerHTML = effective > 0 ? MUTE_SVG : MUTED_SVG;
+  $('#vMute').setAttribute('aria-label', effective > 0 ? '静音' : '取消静音');
+}
+
+function setVideoPoster(it) {
+  const p = $('#vPoster');
+  if (!p) return;
+  p.classList.remove('has-image');
+  p.style.backgroundImage = '';
+  if (it && it.pic) {
+    p.style.backgroundImage = 'url("/api/img?u=' + b64u(it.pic) + '")';
+    p.classList.add('has-image');
+  }
+  p.classList.add('show');
+}
+
+function hideVideoPoster() {
+  const p = $('#vPoster');
+  if (p) p.classList.remove('show');
+}
+
+function updateSeek() {
+  if (!$('#vSeek')) return;
+  const d = Number(V.duration);
+  const t = Number(V.currentTime);
+  const p = Number.isFinite(d) && d > 0 ? Math.min(1, Math.max(0, t / d)) : 0;
+  $('#vSeek').value = String(Math.round(p * 1000));
+  $('#vSeek').style.setProperty('--p', (p * 100) + '%');
+  $('#vCur').textContent = fmtClock(t);
+  $('#vDur').textContent = Number.isFinite(d) && d > 0 ? fmtClock(d) : '—';
+}
+
+try {
+  const sv = Number(localStorage.getItem(VOL_KEY));
+  V.volume = Number.isFinite(sv) && sv >= 0 && sv <= 1 ? sv : 0.8;
+} catch { V.volume = 0.8; }
+try {
+  const sr = Number(localStorage.getItem(RATE_KEY));
+  const rate = [0.75, 1, 1.25, 1.5, 1.75, 2].includes(sr) ? sr : 1;
+  V.playbackRate = rate;
+  $('#vRate').value = String(rate);
+} catch {}
+
+$('#vPlay').onclick = () => {
+  if (V.paused || V.ended) V.play().catch(e => toast('无法播放：' + e.message, true));
+  else V.pause();
+};
+$('#vBigPlay').onclick = () => {
+  if (V.paused || V.ended) V.play().catch(e => toast('无法播放：' + e.message, true));
+  else V.pause();
+};
+$('#vMute').onclick = () => {
+  V.muted = !V.muted;
+  updateVolumeUI();
+};
+$('#vVol').oninput = () => {
+  const val = Number($('#vVol').value) / 100;
+  V.volume = Math.min(1, Math.max(0, val));
+  if (V.volume > 0) V.muted = false;
+  updateVolumeUI();
+  try { localStorage.setItem(VOL_KEY, String(V.volume)); } catch {}
+};
+$('#vRate').onchange = () => {
+  const rate = Number($('#vRate').value);
+  if (Number.isFinite(rate) && rate > 0) {
+    V.playbackRate = rate;
+    try { localStorage.setItem(RATE_KEY, String(rate)); } catch {}
+  }
+};
+$('#vSeek').oninput = () => {
+  const d = Number(V.duration);
+  if (!Number.isFinite(d) || d <= 0) return;
+  V.currentTime = (Number($('#vSeek').value) / 1000) * d;
+  updateSeek();
+};
+$('#vSeek').onchange = () => saveProgress(true);
+$('#vFull').onclick = async () => {
+  const wrap = $('#videoWrap');
+  try {
+    if (!document.fullscreenElement) {
+      if (wrap.requestFullscreen) await wrap.requestFullscreen();
+      else if (V.webkitEnterFullscreen) V.webkitEnterFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch (e) { toast('全屏失败：' + e.message, true); }
+};
+$('#vPip').onclick = async () => {
+  try {
+    if (!document.pictureInPictureEnabled) { toast('此浏览器不支持画中画', true); return; }
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else await V.requestPictureInPicture();
+  } catch (e) { toast('画中画失败：' + e.message, true); }
+};
+document.addEventListener('fullscreenchange', () => {
+  const on = document.fullscreenElement === $('#videoWrap');
+  document.body.classList.toggle('is-fullscreen', on);
+});
+V.addEventListener('timeupdate', () => { updateSeek(); saveProgress(); });
+V.addEventListener('loadedmetadata', () => { updateSeek(); hideVLoading(); applyResume(); });
+V.addEventListener('durationchange', updateSeek);
+V.addEventListener('play', updatePlayUI);
+V.addEventListener('pause', () => { updatePlayUI(); saveProgress(true); });
+V.addEventListener('loadeddata', hideVideoPoster);
+V.addEventListener('playing', () => { updatePlayUI(); hideVLoading(); hideVideoPoster(); });
+V.addEventListener('canplay', hideVLoading);
+V.addEventListener('ended', () => {
+  updatePlayUI();
+  if (S.progressKey) { try { localStorage.removeItem(S.progressKey); } catch {} }
+  const s = S.detail && S.detail.sources[S.srcIdx];
+  if (s && S.epIdx + 1 < s.episodes.length) playEpisode(S.srcIdx, S.epIdx + 1, null);
+});
+V.addEventListener('error', () => {
+  if (!V.currentSrc) return;
+  hideVLoading();
+  setStat('视频加载失败', 'err');
+});
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName || '').toUpperCase();
+  if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+  if (!$('#playerBox') || $('#playerBox').style.display === 'none') return;
+  if (e.code === 'Space') { e.preventDefault(); $('#vPlay').click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); V.currentTime = Math.max(0, V.currentTime - 5); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); V.currentTime = Math.min(V.duration || 0, V.currentTime + 5); }
+  else if (e.key.toLowerCase() === 'f') { e.preventDefault(); $('#vFull').click(); }
+  else if (e.key.toLowerCase() === 'm') { e.preventDefault(); $('#vMute').click(); }
+  else if (e.key.toLowerCase() === 'n') { e.preventDefault(); $('#nextEp').click(); }
+});
+V.addEventListener('dblclick', () => $('#vFull').click());
+updateVolumeUI();
+updatePlayUI();
+updateSeek();
+
+// ── 事件
+$('#go').onclick = doSearch;
+$('#kw').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+$('#reload').onclick = () => playEpisode(S.srcIdx, S.epIdx, null);
+$('#nextEp').onclick = () => {
+  const s = S.detail && S.detail.sources[S.srcIdx];
+  if (!s) return;
+  if (S.epIdx + 1 < s.episodes.length) playEpisode(S.srcIdx, S.epIdx + 1, null);
+  else toast('已经是最后一集');
+};
+$('#backResults').onclick = backToResults;
+$('#trackBtn').onclick = toggleTrack;
+$('#more').onclick = () => {
+  const b = $('#dBlurb');
+  b.classList.toggle('open');
+  $('#more').textContent = b.classList.contains('open') ? '收起简介' : '展开简介';
+};
+$('#modalClose').onclick = () => $('#modal').classList.remove('show');
+$('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.remove('show'); };
+
+// 直接打开 8900 时没有客厅外壳，隐藏"回客厅"入口，避免跳回自己
+if (!document.body.classList.contains('ww-shell') && $('#homeLink')) $('#homeLink').style.display = 'none';
+
+// 深链 ?q=剧名：从日历跳回时自动搜同名
+const q0 = new URLSearchParams(location.search).get('q');
+if (q0) { $('#kw').value = q0; doSearch(); } else if (matchMedia('(pointer:fine)').matches) { $('#kw').focus(); }
+setInterval(refreshPool, 30000);
+</script>
+<script>
+// 旧壳在页面最上方注入 ww-bar；本页已有 #top（品牌 + 搜索 + 源状态），
+// 两条并排会多占 46px 且重复「回客厅/看视频」。收掉壳条，保留自己的顶栏。
+try {
+  document.querySelectorAll('header.ww-bar, .ww-bar').forEach(function (n) {
+    n.style.setProperty('display', 'none', 'important');
+  });
+  if (!document.documentElement.hasAttribute('data-embedded')) {
+    document.querySelectorAll('.ww-home').forEach(function (n) {
+      n.style.setProperty('display', 'inline-flex', 'important');
+    });
+  }
+  document.body.style.setProperty('padding-top', '0', 'important');
+} catch (e) {}
+</script>
+</body>
+</html>
