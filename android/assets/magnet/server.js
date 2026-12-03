@@ -1,120 +1,96 @@
-/* 大肥猪 · 磁力房：直连 btbtla，搜索 → 版本 → 磁力链接 */
+/* 大肥猪 · 磁力房数据层
+   多源聚合搜索：core.js 里是工作台那套引擎（10 个可直连源），这里只负责
+   把每个请求转成 Java 的 /api-proxy（GET / POST / 302 跟随都在 Java 侧），
+   再把结果摊平成 UI 要的字段。 */
 (function () {
-  if (window.nf) return;
-  const pending = new Map();
-  let seq = 0;
-  window.__dfzHttpDone = function (id, payload) {
-    const cb = pending.get(String(id));
-    if (!cb) return;
-    pending.delete(String(id));
-    let p;
-    try { p = JSON.parse(payload); } catch (e) { p = { status: 0, text: '' }; }
-    cb({ status: p.status | 0, ok: (p.status | 0) >= 200 && (p.status | 0) < 300, text: async () => p.text || '' });
-  };
-  window.nf = function (url) {
-    return new Promise(function (resolve, reject) {
-      const id = String(++seq);
-      pending.set(id, resolve);
-      try { window.DFZ.http(id, String(url), '{}'); } catch (e) { pending.delete(id); reject(e); }
-    });
-  };
-})();
+  if (window.__magnetApi) return;
 
-const MX_HOST = 'https://www.btbtla.com';
-
-async function mxGet(url) {
-  const r = await nf(url);
-  if (r.status >= 400) throw new Error('HTTP ' + r.status);
-  return await r.text();
-}
-
-function decodeEntities(s) {
-  return String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-}
-
-async function mxSearch(kw) {
-  const html = await mxGet(MX_HOST + '/search/' + encodeURIComponent(kw));
-  const re = /<a[^>]+href="(\/detail\/\d+\.html)"[^>]*title="([^"]*)"/g;
-  const seen = new Set();
-  const items = [];
-  let m;
-  while ((m = re.exec(html))) {
-    const id = m[1];
-    if (seen.has(id)) continue;
-    seen.add(id);
-    items.push({ id: id, title: decodeEntities(m[2]) });
-  }
-  return { ok: true, items: items.slice(0, 60), total: items.length };
-}
-
-async function mxVersions(detailPath) {
-  const html = await mxGet(MX_HOST + detailPath);
-  const re = /<a[^>]+class="module-row-text[^"]*"[^>]*href="(\/tdown\/\d+\.html)"[^>]*title="([^"]*)"[^>]*>([\s\S]{0,700}?)<\/a>/g;
-  const list = [];
-  let m;
-  while ((m = re.exec(html))) {
-    const tdown = m[1];
-    const title = decodeEntities(m[2]);
-    const body = m[3];
-    const sz = body.match(/\[([0-9.]+\s*[KMGT]i?B)\]/);
-    list.push({ tdown, title, size: sz ? sz[1] : '', bytes: sz ? toBytes(sz[1]) : 0 });
-  }
-  list.sort((a, b) => a.bytes - b.bytes);
-  return { ok: true, list };
-}
-
-function toBytes(text) {
-  const m = String(text).match(/([0-9.]+)\s*([KMGT])i?B/i);
-  if (!m) return 0;
-  const n = parseFloat(m[1]);
-  const unit = m[2].toUpperCase();
-  const base = { K: 1024, M: 1024 ** 2, G: 1024 ** 3, T: 1024 ** 4 }[unit] || 1;
-  return Math.round(n * base);
-}
-
-async function mxMagnet(tdownPath) {
-  const html = await mxGet(MX_HOST + tdownPath);
-  const m = html.match(/magnet:\?xt=urn:btih:[0-9a-zA-Z]+(?:&(?:amp;)?[a-zA-Z]+=[^"'<>\s]*)*/);
-  if (!m) throw new Error('这个版本里没找到磁力链接');
-  return { ok: true, magnet: decodeEntities(m[0]) };
-}
-
-window.__magnetApi = async function (path, qs) {
-  const q = new URLSearchParams(qs || '');
-  switch (path) {
-    case '/api/search': {
-      const kw = (q.get('kw') || '').trim();
-      if (!kw) throw new Error('缺少关键词');
-      return await mxSearch(kw);
-    }
-    case '/api/versions':
-      return await mxVersions(q.get('p') || '');
-    case '/api/magnet':
-      return await mxMagnet(q.get('p') || '');
-    case '/api/health':
-      return { ok: true, service: 'dafeizhu-magnet' };
-    default:
-      throw new Error('接口不存在');
-  }
-};
-
-/* 手机端统一走 fetch → 原生 /api-proxy（比 JS 桥稳，且不受 CORS 限制） */
-(function () {
   function b64u(s) {
-    return btoa(unescape(encodeURIComponent(String(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    s = unescape(encodeURIComponent(s == null ? '' : String(s)));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
-  window.nf = function (url, opts) {
-    return fetch('/api-proxy?u=' + b64u(url)).then(function (r) {
-      return r.text().then(function (t) {
-        return {
-          status: r.status,
-          ok: r.status >= 200 && r.status < 300,
-          headers: { get: function (k) { return r.headers.get(k); } },
-          text: function () { return Promise.resolve(t); },
-          json: function () { return Promise.resolve(JSON.parse(t)); },
-          arrayBuffer: function () { return Promise.resolve(new Uint8Array(0).buffer); }
-        };
+  function proxyUrl(url, opts) {
+    opts = opts || {};
+    var q = '/api-proxy?u=' + b64u(url);
+    if (opts.method && String(opts.method).toUpperCase() === 'POST') {
+      q += '&m=POST&d=' + b64u(opts.body || '');
+    }
+    var ck = opts.headers && (opts.headers.cookie || opts.headers.Cookie);
+    if (ck) q += '&hc=' + encodeURIComponent(ck);
+    return q;
+  }
+
+  function fetcher(url, opts) {
+    opts = opts || {};
+    return fetch(proxyUrl(url, opts), { method: 'GET', cache: 'no-store' })
+      .then(function (r) {
+        return r.text().then(function (t) { return { status: r.status, body: t, url: url }; });
       });
+  }
+
+  function rowsOf(items) {
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || !it.magnet) continue;
+      out.push({
+        title: it.title || '(无标题)',
+        magnet: it.magnet,
+        size: it.size || 0,
+        sizeText: it.sizeText || (it.size ? window.MAG.humanSize(it.size) : '-'),
+        seeders: (it.seeders == null ? null : it.seeders),
+        leechers: (it.leechers == null ? null : it.leechers),
+        source: it.source || '',
+        sourceLabel: it.sourceLabel || it.source || '',
+        cat: it.type || it.cat || '',
+        time: it.time || '',
+        detail: it.detail || ''
+      });
+    }
+    return out;
+  }
+
+  function search(kw) {
+    var t0 = Date.now();
+    return window.MAG.searchAll(kw, {
+      fetcher: fetcher,
+      budgetMs: 10000,
+      perSourceTimeout: 8000,
+      onPartial: function (results) {
+        try {
+          if (window.__dfzPartial) window.__dfzPartial(rowsOf(window.MAG.finalize(kw, results).items));
+        } catch (e) { /* 先到先显失败不影响最终结果 */ }
+      }
+    }).then(function (res) {
+      var okN = 0;
+      for (var i = 0; i < res.sources.length; i++) if (res.sources[i].ok && res.sources[i].n > 0) okN++;
+      return {
+        keyword: kw,
+        count: res.count,
+        ms: Date.now() - t0,
+        sourceOk: okN,
+        sourceTotal: res.sources.length,
+        items: rowsOf(res.items),
+        sources: res.sources.map(function (s) {
+          return { id: s.source, label: s.label, ok: !!s.ok, n: s.n || 0, ms: s.ms || 0, error: s.error || '' };
+        })
+      };
     });
+  }
+
+  window.__magnetApi = function (path, qs) {
+    var p = new URLSearchParams(qs || '');
+    if (path === '/api/search') {
+      var kw = (p.get('kw') || '').trim();
+      if (!kw) return Promise.reject(new Error('先输入关键词'));
+      return search(kw);
+    }
+    if (path === '/api/sources') {
+      return Promise.resolve(window.MAG.SOURCES.map(function (s) { return { id: s.id, label: s.label }; }));
+    }
+    if (path === '/api/health') {
+      return Promise.resolve({ ok: true, sources: window.MAG.SOURCES.length });
+    }
+    return Promise.reject(new Error('unknown api: ' + path));
   };
 })();

@@ -143,7 +143,10 @@ public class RoomWebActivity extends Activity {
             return proxyImage(src);
         }
         if (path.startsWith("/api-proxy")) {
-            return proxyText(b64uDecode(u.getQueryParameter("u")));
+            String m = u.getQueryParameter("m");
+            String b = b64uDecode(u.getQueryParameter("d"));
+            String ck = u.getQueryParameter("hc");
+            return proxyText(b64uDecode(u.getQueryParameter("u")), m, b, ck);
         }
         if (path.startsWith("/proxy")) {
             String target = b64uDecode(u.getQueryParameter("u"));
@@ -166,22 +169,52 @@ public class RoomWebActivity extends Activity {
     }
 
     /** JSON/HTML 文本代理：给网页 fetch 用，绕开 CORS 与 JS 原生桥。 */
-    private WebResourceResponse proxyText(String target) {
+    private WebResourceResponse proxyText(String target, String method, String body, String cookie) {
         if (target == null || !(target.startsWith("http://") || target.startsWith("https://"))) {
             return new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream("{\"status\":0}".getBytes()));
         }
         try {
-            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(target).openConnection();
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(18000);
-            c.setInstanceFollowRedirects(true);
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36");
-            c.setRequestProperty("Accept", "application/json,text/html,*/*");
-            if (target.contains("kuwo.cn")) {
-                c.setRequestProperty("Referer", "http://www.kuwo.cn/");
-                c.setRequestProperty("Cookie", "kw_id=lingting-web");
+            String cur = target;
+            int code = 0;
+            java.net.HttpURLConnection c = null;
+            for (int hop = 0; hop < 4; hop++) {
+                c = (java.net.HttpURLConnection) new java.net.URL(cur).openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(18000);
+                c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36");
+                c.setRequestProperty("Accept", "application/json,text/html,*/*");
+                if (target.contains("kuwo.cn")) {
+                    c.setRequestProperty("Referer", "http://www.kuwo.cn/");
+                    c.setRequestProperty("Cookie", "kw_id=lingting-web");
+                }
+                boolean isPost = "POST".equalsIgnoreCase(method) && hop == 0;
+                if (isPost) {
+                    c.setRequestMethod("POST");
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                    if (cookie != null && cookie.length() > 0) c.setRequestProperty("Cookie", cookie);
+                    java.io.OutputStream os = c.getOutputStream();
+                    os.write((body == null ? "" : body).getBytes("UTF-8"));
+                    os.flush();
+                    os.close();
+                } else if (cookie != null && cookie.length() > 0) {
+                    c.setRequestProperty("Cookie", cookie);
+                }
+                code = c.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String loc = c.getHeaderField("Location");
+                    if (loc == null || loc.length() == 0) break;
+                    if (loc.startsWith("/")) {
+                        java.net.URL base = new java.net.URL(cur);
+                        cur = base.getProtocol() + "://" + base.getHost() + (base.getPort() > 0 ? ":" + base.getPort() : "") + loc;
+                    } else {
+                        cur = loc;
+                    }
+                    continue;
+                }
+                break;
             }
-            int code = c.getResponseCode();
             java.io.InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in == null) in = c.getErrorStream();
             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
