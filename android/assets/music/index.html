@@ -792,11 +792,26 @@ html[data-theme="bento"] .dock{background:rgba(255,252,246,.96)}
 .detail-meta>span+span,.hero-meta>span+span{margin-left:14px}
 .detail-actions>button+button{margin-left:10px}
 .sec-head>.sec-more{margin-left:10px}
+
+.hall-link{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;text-decoration:none;color:var(--sub);
+  font-size:12.5px;letter-spacing:.04em;padding:6px 9px 6px 6px;border-radius:99px;background:rgba(27,24,19,.045);
+  border:1px solid rgba(27,24,19,.08);margin-right:10px}
+.hall-link svg{width:15px;height:15px}
+.hall-link:active{background:rgba(201,120,70,.12)}
+
+/* 老 WebView 不支持 flex gap：手动补间距，避免封面与文字/卡片粘连 */
+.grid-rail>.p-card+.p-card{margin-left:12px}
+.rank-card>.rank-cover+.rank-info{margin-left:12px}
+.p-cover+.p-meta{margin-top:0}
 </style>
 </head>
 <body>
 
 <div class="appbar">
+  <a class="hall-link" href="/" aria-label="返回客厅">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
+    <span>客厅</span>
+  </a>
   <a class="brand" href="#/home">
     <img src="/assets/icon-pig.png" alt="大肥猪">
     <span>听音乐</span><em>MUSIC</em>
@@ -1930,10 +1945,10 @@ async function viewPlaylist(id) {
       <div class="detail-veil"></div>
       ${p.cover ? `<img class="detail-cover" decoding="async" src="${esc(coverAt(p.cover, 300))}" alt="">` : `<div class="detail-cover ph">♪</div>`}
       <div class="detail-info">
-        <div class="detail-type">${p.type === 'bang' ? '排行榜' : '歌单'}</div>
+        <div class="detail-type">${(p.type === 'bang' || p.updateFrequency) ? '排行榜' : '歌单'}</div>
         <div class="detail-title">${esc(p.name)}</div>
         <div class="detail-meta">
-          ${p.creator ? `<span>${esc(p.creator.nickname)}</span>` : ''}
+          ${p.creator && p.creator.nickname && !/网易|云音乐|酷我|QQ音乐/.test(p.creator.nickname) ? `<span>${esc(p.creator.nickname)}</span>` : ''}
           <span>${songs.length || p.trackCount || 0} 首</span>
           ${p.playCount ? `<span>${fmtCount(p.playCount)} 次播放</span>` : ''}
           ${p.updateFrequency ? `<span>${esc(p.updateFrequency)}</span>` : ''}
@@ -2062,7 +2077,7 @@ function renderSearchResult(type) {
       <p>${esc(st.notice || '换个关键词试试，或者只搜歌手名')}</p></div>`;
     return;
   }
-  const info = `<div class="result-info"><span>共 ${fmtCount(st.total || items.length)} 个结果</span>${st.degraded ? '<span style="color:var(--gold)">● 网易云暂不可用，已切到酷我搜索</span>' : ''}</div>`;
+  const info = `<div class="result-info"><span>共 ${fmtCount(st.total || items.length)} 个结果</span></div>`;
   let body = '';
   if (type === 'song') {
     body = songListHtml(items);

@@ -60,7 +60,7 @@ async function ne(pathname, ttl) {
   if (hit) return hit;
   const now = Date.now();
   if (now < neCooldownUntil) {
-    throw new ApiError(429, '网易云接口冷却中，已切换到酷我', {
+    throw new ApiError(429, '接口冷却中，请稍后再试', {
       retryAfter: Math.ceil((neCooldownUntil - now) / 1000),
     });
   }
@@ -68,17 +68,17 @@ async function ne(pathname, ttl) {
   try {
     r = await httpGet(NE + pathname, NE_HEADERS);
   } catch (e) {
-    throw new ApiError(502, '连接网易云失败', { detail: String(e.message || e) });
+    throw new ApiError(502, '网络请求失败', { detail: String(e.message || e) });
   }
-  if (!r.text) throw new ApiError(502, '网易云返回空响应');
+  if (!r.text) throw new ApiError(502, '服务返回空响应');
   let data;
-  try { data = JSON.parse(r.text); } catch { throw new ApiError(502, '网易云返回格式异常'); }
+  try { data = JSON.parse(r.text); } catch { throw new ApiError(502, '服务返回格式异常'); }
   if (data.code === -462 || data.code === 406) {
     neFailStreak += 1;
     // 连续触发时指数退避，最长 15 分钟，避免越试越被封
     const cool = Math.min(45 * 1000 * Math.pow(2, neFailStreak - 1), 15 * 60 * 1000);
     neCooldownUntil = Date.now() + cool;
-    throw new ApiError(429, '网易云触发风控，已切换到酷我', { retryAfter: Math.round(cool / 1000) });
+    throw new ApiError(429, '请求过于频繁，请稍后再试', { retryAfter: Math.round(cool / 1000) });
   }
   neFailStreak = 0;
   cacheSet(key, data, ttl);
@@ -96,6 +96,11 @@ function imgSize(u, px) {
   if (!/music\.126\.net/.test(s)) return s;
   return s + (s.includes('?') ? '&' : '?') + 'param=' + px + 'y' + px;
 }
+/* 榜单/歌单名里不允许出现音源品牌字样 */
+function cleanName(n) {
+  return String(n || '').replace(/^网易云\s*/, '').replace(/^酷我\s*/, '').trim();
+}
+
 function normSong(s, coverHint) {
   if (!s) return null;
   const album = s.album || s.al || {};
@@ -180,12 +185,12 @@ async function kuwoSearch(keyword, limit = 20, offset = 0) {
 }
 
 const KW_BANGS = [
-  { id: '16', name: '酷我热歌榜', desc: '人气最旺的热门单曲' },
-  { id: '93', name: '酷我飙升榜', desc: '一周内播放涨幅最高' },
-  { id: '17', name: '酷我新歌榜', desc: '最新上架新歌' },
-  { id: '62', name: '酷我华语榜', desc: '华语流行金曲' },
-  { id: '63', name: '酷我网络榜', desc: '网络热传歌曲' },
-  { id: '64', name: '酷我影视榜', desc: '影视原声主题曲' },
+  { id: '16', name: '热歌榜', desc: '人气最旺的热门单曲' },
+  { id: '93', name: '飙升榜', desc: '一周内播放涨幅最高' },
+  { id: '17', name: '新歌榜', desc: '最新上架新歌' },
+  { id: '62', name: '华语榜', desc: '华语流行金曲' },
+  { id: '63', name: '网络榜', desc: '网络热传歌曲' },
+  { id: '64', name: '影视榜', desc: '影视原声主题曲' },
 ];
 
 function normKuwoBangSong(it, fallbackCover) {
@@ -213,7 +218,7 @@ async function kuwoBang(id, limit = 100) {
   const r = await httpGet(url, KW_HEADERS, 10000);
   let data;
   try { data = JSON.parse(r.text); } catch { throw new ApiError(502, '酷我榜单返回异常'); }
-  const meta = KW_BANGS.find(b => b.id === id) || { name: data.name || '酷我榜单', desc: '' };
+  const meta = KW_BANGS.find(b => b.id === id) || { name: data.name || '排行榜', desc: '' };
   const bangCover = imgProxy(data.v9_pic2 || data.pic2 || '');
   const result = {
     id: 'kw-' + id,
@@ -436,13 +441,7 @@ async function getHome() {
   const hit = cacheGet(key);
   if (hit) return hit;
 
-  // 统一用酷我做首页
-  try {
-    const kwHome = await homeFromKuwo();
-    cacheSet(key, kwHome, 5 * 60 * 1000);
-    return kwHome;
-  } catch (e) { /* 酷我不可用时回落网易云 */ }
-
+  // 与电脑版一致：优先网易云（推荐歌单 + 新歌 + 官方榜）
   try {
     const [pers, news, tops] = await Promise.all([
       ne('/api/personalized/playlist?limit=12', TTL.home),
@@ -457,7 +456,7 @@ async function getHome() {
     }).filter(Boolean);
     const toplist = (tops.list || []).filter(officialToplist).map(t => ({
       id: String(t.id), source: 'netease', type: 'playlist',
-      name: t.name, cover: imgSize(t.coverImgUrl, 500), playCount: 0,
+      name: cleanName(t.name), cover: imgSize(t.coverImgUrl, 500), playCount: 0,
       trackCount: Number(t.trackCount || 0), updateFrequency: t.updateFrequency || '',
     }));
     const data = {
@@ -469,60 +468,54 @@ async function getHome() {
     return data;
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
-    const list = [];
-    const covers = [];
-    for (let i = 0; i < KW_BANGS.length; i++) {
-      const b = KW_BANGS[i];
-      try {
-        const bang = await kuwoBang(b.id, 30);
-        list.push({ id: 'kw-' + b.id, source: 'kuwo', type: 'bang', name: b.name, cover: bang.cover || '', playCount: 0, trackCount: bang.trackCount, updateFrequency: bang.updateFrequency, description: b.desc, official: i < 4 });
-        covers.push(bang);
-      } catch { /* 单个榜单失败不影响整体 */ }
-    }
-    const hot = covers[0] || null;
-    const data = {
-      source: 'kuwo',
-      degraded: true,
-      notice: '网易云接口临时受限，已自动切换到酷我音源',
-      hero: hot ? { id: hot.id, source: 'kuwo', type: 'bang', name: hot.name, cover: '', playCount: 0, trackCount: hot.trackCount, description: hot.description, kind: 'bang' } : null,
-      playlists: list,
-      songs: hot ? await fillCovers(hot.tracks.slice(0, 12)) : [],
-      toplist: list,
-    };
-    cacheSet(key, data, 3 * 60 * 1000);
-    return data;
+    const kw = await homeFromKuwo();
+    kw.degraded = true;
+    if (kw.hero) kw.hero.trackCount = kw.hero.trackCount || 0;
+    cacheSet(key, kw, 3 * 60 * 1000);
+    return kw;
   }
 }
 
 async function getToplist() {
-  // 榜单固定 6 个酷我榜（热歌/飙升/新歌/华语 + 网络/影视），和电脑版一致；
-  // 前 4 个算官方榜，后 2 个归特色榜。
   const key = 'toplist';
   const hit = cacheGet(key);
   if (hit) return hit;
-  const list = [];
-  const seenCover = {};
-  for (let i = 0; i < KW_BANGS.length; i++) {
-    const b = KW_BANGS[i];
-    let cover = '', trackCount = 0, freq = '';
-    try {
-      const bang = await kuwoBang(b.id, 30);
-      cover = bang.cover || '';
-      // 酷我对新歌榜/影视榜返回的是热歌榜同一张图，重复的图不如留渐变占位
-      if (cover && seenCover[cover]) cover = '';
-      else if (cover) seenCover[cover] = 1;
-      trackCount = bang.trackCount || 0;
-      freq = bang.updateFrequency || '';
-    } catch (e) { /* 单榜失败仍保留入口 */ }
-    list.push({
-      id: 'kw-' + b.id, source: 'kuwo', type: 'bang', name: b.name,
-      cover, playCount: 0, trackCount, updateFrequency: freq,
-      description: b.desc, official: i < 4
-    });
+  try {
+    const d = await ne('/api/toplist', TTL.toplist);
+    const list = (d.list || []).map(t => ({
+      id: String(t.id), source: 'netease', type: 'playlist',
+      name: cleanName(t.name), cover: imgSize(t.coverImgUrl, 500), playCount: Number(t.playCount || 0),
+      trackCount: Number(t.trackCount || 0), updateFrequency: t.updateFrequency || '',
+      description: t.description || '', official: officialToplist(t),
+    }));
+    const res = { source: 'netease', list };
+    cacheSet(key, res, TTL.toplist);
+    return res;
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    const list = [];
+    const seenCover = {};
+    for (let i = 0; i < KW_BANGS.length; i++) {
+      const b = KW_BANGS[i];
+      let cover = '', trackCount = 0, freq = '';
+      try {
+        const bang = await kuwoBang(b.id, 30);
+        cover = bang.cover || '';
+        if (cover && seenCover[cover]) cover = '';
+        else if (cover) seenCover[cover] = 1;
+        trackCount = bang.trackCount || 0;
+        freq = bang.updateFrequency || '';
+      } catch (err) { /* 单榜失败仍保留入口 */ }
+      list.push({
+        id: 'kw-' + b.id, source: 'kuwo', type: 'bang', name: b.name,
+        cover, playCount: 0, trackCount, updateFrequency: freq,
+        description: b.desc, official: i < 4
+      });
+    }
+    const res = { source: 'kuwo', degraded: true, list };
+    cacheSet(key, res, 5 * 60 * 1000);
+    return res;
   }
-  const res = { source: 'kuwo', degraded: false, list };
-  cacheSet(key, res, TTL.toplist);
-  return res;
 }
 
 async function getPlaylist(id) {
@@ -539,9 +532,18 @@ async function getPlaylist(id) {
   const d = await ne('/api/playlist/detail?id=' + encodeURIComponent(id), TTL.playlist);
   if (!d.result) throw new ApiError(404, '歌单不存在');
   const playlist = normNeteasePlaylist(d.result, true);
+  if (d.result.updateFrequency) { playlist.updateFrequency = d.result.updateFrequency; playlist.type = 'bang'; }
   if (!playlist.tracks || !playlist.tracks.length) {
     playlist.tracks = (d.result.tracks || []).map(x => normSong(x)).filter(Boolean);
   }
+  try {
+    const tl = await getToplist();
+    const t = (tl.list || []).find(x => String(x.id) === String(id));
+    if (t) {
+      playlist.type = 'bang';
+      if (!playlist.updateFrequency) playlist.updateFrequency = t.updateFrequency || '';
+    }
+  } catch (e) { /* 榜单标记失败不影响播放 */ }
   const res = { playlist, source: 'netease' };
   cacheSet(key, res, TTL.playlist);
   return res;
