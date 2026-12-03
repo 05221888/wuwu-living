@@ -78,7 +78,14 @@ public class WebBridge {
     public void showKeyboard() {
         web.post(() -> {
             try {
+                web.setFocusableInTouchMode(true);
                 web.requestFocus();
+                // 部分输入法（如微信输入法）在软键盘模式未显式置位时只给候选条、不给面板
+                if (ctx instanceof android.app.Activity) {
+                    ((android.app.Activity) ctx).getWindow().setSoftInputMode(
+                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                                    | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                }
                 // 不能用 requestFocusFromTouch()：它会模拟一次触摸（坐标落在左上角），
                 // 页面焦点会被抢到顶部链接上，输入框随即失焦，字就打不进去。
                 final android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
@@ -88,7 +95,10 @@ public class WebBridge {
                 imm.showSoftInput(web, 0);
                 web.postDelayed(() -> {
                     try { imm.showSoftInput(web, 0); } catch (Exception ignored) { }
-                }, 180);
+                }, 120);
+                web.postDelayed(() -> {
+                    try { imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_FORCED); } catch (Exception ignored) { }
+                }, 320);
             } catch (Exception e) {
                 android.util.Log.e("dafeizhu", "kb fail", e);
             }

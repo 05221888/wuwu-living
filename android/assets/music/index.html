@@ -1284,7 +1284,7 @@ async function startCurrent(auto = false) {
       return;
     }
     state.currentVia = res.via || 'netease';
-    if (res.fallback) toast('已自动切换备用线路', 1400);
+    /* 线路切换静默进行，不打扰 */
     if (res.preview) {
       const secs = res.trialSeconds || (res.duration ? Math.round(res.duration) : 0);
       toast(`《${song.name}》只拿到${secs ? ' ' + secs + ' 秒' : '试听'}`, 2600);
@@ -1763,7 +1763,7 @@ function songRowHtml(s, i, listId, opts = {}) {
     <div class="song-num">${active ? '<span class="eq" style="margin:0 auto"><i></i><i></i><i></i></span>' : String(i + 1).padStart(2, '0')}</div>
     ${coverHtml(s.cover, 46, s.name, 11)}
     <div class="song-body">
-      <div class="song-title"><span class="name">${esc(s.name)}</span>${s.fee ? '<span class="tag vip">VIP</span>' : ''}</div>
+      <div class="song-title"><span class="name">${esc(s.name)}</span></div>
       <div class="song-sub">${(s.artists || []).map(a => `<a data-act="open-artist" data-id="${esc(a.id)}" data-name="${esc(a.name)}">${esc(a.name)}</a>`).join(' / ')}</div>
     </div>
     <div class="song-album">${esc((s.album && s.album.name) || '')}</div>
@@ -2215,6 +2215,21 @@ function backToHall() {
   try { parent.postMessage({ type: 'wuwu:close' }, location.origin); } catch (e) { /* 不在 iframe 里 */ }
   toast('正在返回客厅…', 1200);
 }
+/* 系统返回 / 边缘手势：播放页 → 上一级页面 → 客厅，逐级退，不堆栈倒退 */
+window.__dfzBack = function () {
+  try {
+    var pl = document.getElementById('player');
+    if (pl && pl.classList.contains('open')) {
+      playerHist = false;
+      closePlayer(true);
+      return true;
+    }
+    var h = location.hash || '';
+    if (/^#\/(playlist|artist)\//.test(h)) { history.back(); return true; }
+    return false;
+  } catch (e) { return false; }
+};
+
 function switchPane(p) {
   state.pane = p;
   closeLyricConfig();

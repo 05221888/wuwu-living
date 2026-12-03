@@ -493,8 +493,25 @@ public class RoomWebActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
             return;
         }
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web != null) {
+            // 先让网页按层级处理（播放页 → 上一级），网页说没有可退的才真的退出到客厅。
+            web.evaluateJavascript("(function(){try{return (window.__dfzBack&&window.__dfzBack())?'1':'0';}catch(e){return '0';}})()",
+                v -> { if (!"\"1\"".equals(v)) runOnUiThread(this::closeRoom); });
+            return;
+        }
+        closeRoom();
+    }
+
+    private void closeRoom() {
+        // 房间页边缘返回：先回客厅，客厅里再返回才真的退出 App
+        if (web != null) {
+            String u = web.getUrl();
+            if (u != null && u.startsWith("https://app.local") && !u.equals("https://app.local/")) {
+                web.loadUrl("https://app.local/");
+                return;
+            }
+        }
+        super.onBackPressed();
     }
 
     @Override
