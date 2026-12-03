@@ -97,3 +97,24 @@ window.__magnetApi = async function (path, qs) {
       throw new Error('接口不存在');
   }
 };
+
+/* 手机端统一走 fetch → 原生 /api-proxy（比 JS 桥稳，且不受 CORS 限制） */
+(function () {
+  function b64u(s) {
+    return btoa(unescape(encodeURIComponent(String(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  window.nf = function (url, opts) {
+    return fetch('/api-proxy?u=' + b64u(url)).then(function (r) {
+      return r.text().then(function (t) {
+        return {
+          status: r.status,
+          ok: r.status >= 200 && r.status < 300,
+          headers: { get: function (k) { return r.headers.get(k); } },
+          text: function () { return Promise.resolve(t); },
+          json: function () { return Promise.resolve(JSON.parse(t)); },
+          arrayBuffer: function () { return Promise.resolve(new Uint8Array(0).buffer); }
+        };
+      });
+    });
+  };
+})();

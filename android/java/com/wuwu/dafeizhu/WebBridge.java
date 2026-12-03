@@ -48,6 +48,32 @@ public class WebBridge {
         });
     }
 
+    /** 网页里 input 聚焦后强制唤起输入法（WebView 有时不弹）。 */
+    @JavascriptInterface
+    public void showKeyboard() {
+        web.post(() -> {
+            try {
+                web.requestFocus();
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                        ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(web, 0);
+            } catch (Exception e) {
+                android.util.Log.e("dafeizhu", "kb fail", e);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void hideKeyboard() {
+        web.post(() -> {
+            try {
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                        ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+            } catch (Exception e) { }
+        });
+    }
+
     @JavascriptInterface
     public void http(final String id, final String url, final String headersJson) {
         android.util.Log.i("dafeizhu", "bridge enter " + id + " " + url);

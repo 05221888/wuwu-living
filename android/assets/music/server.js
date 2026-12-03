@@ -42,7 +42,6 @@ async function httpGet(url, headers = {}, timeout = 12000) {
   const res = await nf(url, {
     headers: { 'User-Agent': UA, 'Accept': '*/*', 'Accept-Language': 'zh-CN,zh;q=0.9', ...headers },
     redirect: 'follow',
-    signal: AbortSignal.timeout(timeout),
   });
   return { status: res.status, text: await res.text() };
 }
@@ -376,10 +375,38 @@ function officialToplist(p) {
   return ['19723756', '3779629', '2884035', '3778678'].includes(String(p.id));
 }
 
+async function homeFromKuwo() {
+  const list = [];
+  const covers = [];
+  for (const b of KW_BANGS.slice(0, 4)) {
+    try {
+      const bang = await kuwoBang(b.id, 30);
+      list.push({ id: bang.id, source: 'kuwo', type: 'bang', name: bang.name, cover: bang.cover || '', playCount: 0, trackCount: bang.trackCount, updateFrequency: bang.updateFrequency });
+      covers.push(bang);
+    } catch (e) { /* 单榜失败跳过 */ }
+  }
+  if (!covers.length) throw new ApiError(502, '酷我榜单全部不可用');
+  const hot = covers[0];
+  return {
+    source: 'kuwo',
+    hero: { id: hot.id, source: 'kuwo', type: 'bang', name: hot.name, cover: hot.cover || '', playCount: 0, trackCount: hot.trackCount, description: hot.description, kind: 'bang' },
+    playlists: list,
+    songs: (hot.tracks || []).slice(0, 12),
+    toplist: list,
+  };
+}
+
 async function getHome() {
   const key = 'home';
   const hit = cacheGet(key);
   if (hit) return hit;
+
+  // 统一用酷我做首页
+  try {
+    const kwHome = await homeFromKuwo();
+    cacheSet(key, kwHome, 5 * 60 * 1000);
+    return kwHome;
+  } catch (e) { /* 酷我不可用时回落网易云 */ }
 
   try {
     const [pers, news, tops] = await Promise.all([
@@ -609,6 +636,20 @@ function isTrialClip(item, duration, expectedDur) {
 }
 
 async function getSongUrl({ source, id, name, artist, expectedDur }) {
+  // 统一走酷我：先按歌名+歌手在酷我找完整曲，找不到再回落原来的链路
+  if (source !== 'kuwo') {
+    const kkey = `kwfirst:${name}:${artist}:${Math.round(Number(expectedDur) || 0)}`;
+    const khit = cacheGet(kkey);
+    if (khit && khit.ok) return khit;
+    try {
+      const kw = await kuwoFallbackUrl(name || '', artist || '', expectedDur);
+      if (kw && kw.ok) {
+        const res = { ...kw, fallback: true, via: 'kuwo', preferKuwo: true };
+        cacheSet(kkey, res, TTL.kwUrl);
+        return res;
+      }
+    } catch (e) { /* 继续回落 */ }
+  }
   if (source === 'kuwo') {
     const full = await kuwoFullUrl(id);
     if (full) return full;
@@ -768,3 +809,24 @@ window.__musicApi = async function (path, qs) {
     throw err;
   }
 };
+
+/* 手机端统一走 fetch → 原生 /api-proxy（比 JS 桥稳，且不受 CORS 限制） */
+(function () {
+  function b64u(s) {
+    return btoa(unescape(encodeURIComponent(String(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  window.nf = function (url, opts) {
+    return fetch('/api-proxy?u=' + b64u(url)).then(function (r) {
+      return r.text().then(function (t) {
+        return {
+          status: r.status,
+          ok: r.status >= 200 && r.status < 300,
+          headers: { get: function (k) { return r.headers.get(k); } },
+          text: function () { return Promise.resolve(t); },
+          json: function () { return Promise.resolve(JSON.parse(t)); },
+          arrayBuffer: function () { return Promise.resolve(new Uint8Array(0).buffer); }
+        };
+      });
+    });
+  };
+})();

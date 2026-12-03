@@ -25,6 +25,12 @@ import java.net.URLDecoder;
 public class RoomWebActivity extends Activity {
     private static final String TAPFIX = "(function(){\nif(window.__tapFix)return;window.__tapFix=1;\nvar sel='.item,.room-row,.song,.track,.ep,.ep-item,.card,.list-row,.result,[data-href]';\nvar sx=0,sy=0,st=0,el=null;\ndocument.addEventListener('touchstart',function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();el=e.target;console.log('TS '+(el.className||el.tagName));},true);\ndocument.addEventListener('click',function(){window.__lastClick=Date.now();},true);\ndocument.addEventListener('touchend',function(e){\nvar t=e.changedTouches[0];\nif(!el)return;\nconsole.log('TE dx='+Math.abs(t.clientX-sx)+' dy='+Math.abs(t.clientY-sy)+' t='+(Date.now()-st));\nif(Math.abs(t.clientX-sx)>12||Math.abs(t.clientY-sy)>12||Date.now()-st>900)return;\nvar hit=el,target=null;\nwhile(hit&&hit!==document.body){\nvar tag=hit.tagName;\nif(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='A'||tag==='VIDEO'||tag==='AUDIO')return;\nif(hit.classList&&hit.classList.length&&hit.matches(sel)){target=hit;break;}\nhit=hit.parentElement;\n}\nif(!target)return;\nsetTimeout(function(){\nif(window.__lastClick&&Date.now()-window.__lastClick<600)return;\nconsole.log('CLK '+(target.className||''));\ntry{target.click();}catch(x){}\n},280);\n},true);\n})();";
 
+    private static final String LEGACY_CSS = "(function(){\nif(window.__legacyCss)return;window.__legacyCss=1;\nvar css='#player{top:0!important;left:0!important;right:0!important;bottom:0!important;height:100%!important}'\n+'.p-bg{top:-46px!important;left:-46px!important;right:-46px!important;bottom:-46px!important}'\n+'.hero-bg{top:-52px!important;left:-52px!important;right:-52px!important;bottom:-52px!important}'\n+'.hero-veil,.detail-bg,.detail-veil,.p-veil,.sheet-mask{top:0!important;left:0!important;right:0!important;bottom:0!important}'\n+'.disc::after{top:14%!important;left:14%!important;right:14%!important;bottom:14%!important}';\nvar st=document.createElement('style');st.textContent=css;document.head.appendChild(st);\n})();";
+
+    private static final String KBFIX = "document.addEventListener('focusin',function(e){\nvar t=e.target;\nif(!t)return;\nif(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable){\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},80);\n}\n},true);";
+
+    private static final String SWIPE = "(function(){\nif(window.__swipeFix)return;window.__swipeFix=1;\nvar sx=0,sy=0,st=0,n=0;\ndocument.addEventListener('touchstart',function(e){\nif(e.touches.length!==1){n=0;return;}\nn=1;var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();\n},true);\ndocument.addEventListener('touchend',function(e){\nif(!n)return;n=0;\ntry{\nvar t=e.changedTouches[0];\nvar dx=t.clientX-sx,dy=t.clientY-sy;\nif(Math.abs(dx)<70)return;\nif(Math.abs(dx)<Math.abs(dy)*1.5)return;\nif(Date.now()-st>1200)return;\nvar stg=document.getElementById('pStage');\nif(!stg)return;\nvar rr=stg.getBoundingClientRect();\nif(rr.height<120)return;\nvar pane=dx<0?'lyrics':'disc';\nvar tab=document.querySelector('.p-tab[data-pane=\"'+pane+'\"]');\nif(tab){tab.click();console.log('SWIPE '+pane);}\n}catch(x){console.log('SWERR '+x);}\n},true);\n})();";
+
     private WebView web;
     private String room = "home";
 
@@ -55,6 +61,13 @@ public class RoomWebActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> true);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                s.setAlgorithmicDarkeningAllowed(false);
+            } else if (android.os.Build.VERSION.SDK_INT >= 29) {
+                s.setForceDark(WebSettings.FORCE_DARK_OFF);
+            }
+        } catch (Throwable ignored) {}
         web.addJavascriptInterface(new WebBridge(web), "DFZ");
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
@@ -66,8 +79,15 @@ public class RoomWebActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
-                v.evaluateJavascript(TAPFIX, null);
-                v.evaluateJavascript("(function(){return typeof window.__musicApi + '|' + typeof window.__vodApi + '|' + typeof window.__magnetApi + '|' + typeof window.DFZ})()", value -> android.util.Log.i("dafeizhu", "probe " + value));
+                // TAPFIX 已停用：div 点击本身正常，转发会造成双触发
+                v.evaluateJavascript(SWIPE, null);
+                v.evaluateJavascript(KBFIX, null);
+                if ("music".equals(room)) {
+                    v.evaluateJavascript(LEGACY_CSS, null);
+                    v.evaluateJavascript("(function(){if(window.__openFix)return;window.__openFix=1;document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act=\"play-row\"],[data-act=\"play-list-all\"],[data-act=\"hero-play\"]'):null;if(!el)return;setTimeout(function(){try{var p=document.getElementById('player');if(p&&!p.classList.contains('open')&&typeof openPlayer==='function')openPlayer();}catch(x){}},900);},true);})()", null);
+                }
+                v.evaluateJavascript("(function(){return typeof window.__musicApi + '|' + typeof window.__vodApi + '|' + typeof window.__magnetApi + '|' + typeof window.DFZ + '|http:' + (window.DFZ && typeof window.DFZ.http)})()", value -> android.util.Log.i("dafeizhu", "probe " + value));
+
             }
 
             @Override
@@ -80,6 +100,18 @@ public class RoomWebActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView v, String url) {
                 return intercept(Uri.parse(url));
             }
+        });
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
+        web.setOnApplyWindowInsetsListener((v, insets) -> {
+            int ime = 0;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                ime = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+            } else {
+                ime = Math.max(0, insets.getSystemWindowInsetBottom());
+            }
+            v.setPadding(0, 0, 0, ime);
+            return insets;
         });
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -101,6 +133,9 @@ public class RoomWebActivity extends Activity {
             if (src == null && u.getQueryParameter("u") != null) src = b64uDecode(u.getQueryParameter("u"));
             return proxyImage(src);
         }
+        if (path.startsWith("/api-proxy")) {
+            return proxyText(b64uDecode(u.getQueryParameter("u")));
+        }
         if (path.startsWith("/proxy")) {
             String target = b64uDecode(u.getQueryParameter("u"));
             return proxyStream(target, null);
@@ -118,6 +153,47 @@ public class RoomWebActivity extends Activity {
         } catch (Exception e) {
             android.util.Log.e("dafeizhu", "asset miss " + assetPath);
             return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream("404".getBytes()));
+        }
+    }
+
+    /** JSON/HTML 文本代理：给网页 fetch 用，绕开 CORS 与 JS 原生桥。 */
+    private WebResourceResponse proxyText(String target) {
+        if (target == null || !(target.startsWith("http://") || target.startsWith("https://"))) {
+            return new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream("{\"status\":0}".getBytes()));
+        }
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(target).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(18000);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36");
+            c.setRequestProperty("Accept", "application/json,text/html,*/*");
+            if (target.contains("kuwo.cn")) {
+                c.setRequestProperty("Referer", "http://www.kuwo.cn/");
+                c.setRequestProperty("Cookie", "kw_id=lingting-web");
+            }
+            int code = c.getResponseCode();
+            java.io.InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in == null) in = c.getErrorStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            if (in != null) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+            }
+            WebResourceResponse r = new WebResourceResponse("text/plain", "utf-8",
+                    new java.io.ByteArrayInputStream(bo.toByteArray()));
+            java.util.HashMap<String, String> h = new java.util.HashMap<>();
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("Cache-Control", "no-store");
+            r.setResponseHeaders(h);
+            r.setStatusCodeAndReasonPhrase(code, "OK");
+            android.util.Log.i("dafeizhu", "apiproxy " + code + " " + target);
+            return r;
+        } catch (Exception e) {
+            android.util.Log.e("dafeizhu", "apiproxy fail " + target, e);
+            return new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream("{\"status\":0}".getBytes()));
         }
     }
 
