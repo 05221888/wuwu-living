@@ -1,6 +1,35 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>
+/* 老版 WebView 兼容垫片（Chrome<85 没有 Promise.any / AggregateError） */
+(function(){
+  if (typeof AggregateError === 'undefined') {
+    window.AggregateError = function (errors, message) { var e = new Error(message || 'All promises were rejected'); e.name='AggregateError'; e.errors=errors||[]; return e; };
+  }
+  if (!Promise.any) {
+    Promise.any = function (iter) {
+      return new Promise(function (resolve, reject) {
+        var items = Array.from(iter || []);
+        var errors = new Array(items.length);
+        var left = items.length;
+        if (!left) return reject(new AggregateError([], 'All promises were rejected'));
+        items.forEach(function (p, i) {
+          Promise.resolve(p).then(resolve, function (e) { errors[i] = e; if (--left === 0) reject(new AggregateError(errors, 'All promises were rejected')); });
+        });
+      });
+    };
+  }
+  if (!Promise.allSettled) {
+    Promise.allSettled = function (iter) {
+      return Promise.all(Array.from(iter || []).map(function (p) {
+        return Promise.resolve(p).then(function (v) { return { status: 'fulfilled', value: v }; }, function (e) { return { status: 'rejected', reason: e }; });
+      }));
+    };
+  }
+})();
+</script>
+
 <script>window.EventSource = undefined;</script>
 <script src="core.js"></script>
 <script src="server.js"></script>

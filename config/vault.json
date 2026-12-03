@@ -1,0 +1,19 @@
+{
+  "_说明": "密码房间 vault 的配置。passwordHash 是 scrypt(pw, salt, 32) 的 hex。改密码：node scripts/vault-passwd.mjs 新密码",
+  "salt": "336d1b97614e07dddecdbc87e6761fd7",
+  "passwordHash": "dd886eb221f48c5bc2b834ae2c46cadfa64ecd6df63cf86d9240e60707016e0f",
+  "docs": [
+    {
+      "id": "table",
+      "name": "地区信息收集表",
+      "path": "/Users/wuwu/D盘/杭州信息收集/地区信息收集表.html"
+    },
+    {
+      "id": "top30",
+      "name": "TOP30演员作品",
+      "path": "/Users/wuwu/D盘/项目/五五客厅/vault-docs/TOP30演员作品.html"
+    }
+  ],
+  "photoDir": "/Users/wuwu/D盘/杭州信息收集/photos",
+  "sessionTtlMs": 86400000
+}

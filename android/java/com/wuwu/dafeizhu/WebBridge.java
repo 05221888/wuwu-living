@@ -49,6 +49,29 @@ public class WebBridge {
     }
 
     /** 网页里 input 聚焦后强制唤起输入法（WebView 有时不弹）。 */
+    /** 视频房全屏：横屏 + 沉浸式；false 时恢复竖屏。 */
+    @JavascriptInterface
+    public void setLandscape(final boolean on) {
+        web.post(() -> {
+            try {
+                android.app.Activity a = (android.app.Activity) ctx;
+                if (on) {
+                    a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    a.getWindow().getDecorView().setSystemUiVisibility(
+                            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                    | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                                    | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                } else {
+                    a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                    a.getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
+                }
+            } catch (Exception e) {
+                android.util.Log.e("dafeizhu", "landscape fail", e);
+            }
+        });
+    }
+
     @JavascriptInterface
     public void showKeyboard() {
         web.post(() -> {

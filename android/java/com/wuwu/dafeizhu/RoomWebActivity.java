@@ -25,9 +25,13 @@ import java.net.URLDecoder;
 public class RoomWebActivity extends Activity {
     private static final String TAPFIX = "(function(){\nif(window.__tapFix)return;window.__tapFix=1;\nvar sel='.item,.room-row,.song,.track,.ep,.ep-item,.card,.list-row,.result,[data-href]';\nvar sx=0,sy=0,st=0,el=null;\ndocument.addEventListener('touchstart',function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();el=e.target;console.log('TS '+(el.className||el.tagName));},true);\ndocument.addEventListener('click',function(){window.__lastClick=Date.now();},true);\ndocument.addEventListener('touchend',function(e){\nvar t=e.changedTouches[0];\nif(!el)return;\nconsole.log('TE dx='+Math.abs(t.clientX-sx)+' dy='+Math.abs(t.clientY-sy)+' t='+(Date.now()-st));\nif(Math.abs(t.clientX-sx)>12||Math.abs(t.clientY-sy)>12||Date.now()-st>900)return;\nvar hit=el,target=null;\nwhile(hit&&hit!==document.body){\nvar tag=hit.tagName;\nif(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='A'||tag==='VIDEO'||tag==='AUDIO')return;\nif(hit.classList&&hit.classList.length&&hit.matches(sel)){target=hit;break;}\nhit=hit.parentElement;\n}\nif(!target)return;\nsetTimeout(function(){\nif(window.__lastClick&&Date.now()-window.__lastClick<600)return;\nconsole.log('CLK '+(target.className||''));\ntry{target.click();}catch(x){}\n},280);\n},true);\n})();";
 
+    private static final String VOD_FS = "(function(){\nif(window.__vodFsCss)return;window.__vodFsCss=1;\nvar c='body.dfz-fs{overflow:hidden!important;background:#000!important}'\n+'body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;margin:0!important;z-index:2147482000!important;background:#000!important;border-radius:0!important;max-width:none!important}'\n+'body.dfz-fs #videoWrap{height:100%!important;border-radius:0!important}'\n+'body.dfz-fs #video{width:100%!important;height:100%!important;object-fit:contain!important}'\n+'body.dfz-fs .v-head{opacity:0!important;pointer-events:none!important}'\n+'body.dfz-fs .v-ctrl{bottom:0!important}';\nvar st=document.createElement('style');st.textContent=c;document.head.appendChild(st);\n})();";
+
+    private static final String VOD_UI = "(function(){\nif(window.__vodUi2)return;window.__vodUi2=1;\nvar RATES=[0.75,1,1.25,1.5,1.75,2];\nvar panel=null, hit=null;\nfunction sel(){return document.getElementById('vRate');}\nfunction curRate(){var s=sel();return s?(Number(s.value)||1):1;}\nfunction label(r){return r===1?'1×':r+'×';}\nfunction close(){if(panel){panel.remove();panel=null;document.removeEventListener('click',outside,true);}}\nfunction outside(e){if(panel&&!panel.contains(e.target))close();}\nfunction apply(r){\nvar s=sel();if(!s)return;\ns.value=String(r);\ntry{s.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}\n}\nfunction open(){\nif(panel){close();return;}\nvar s=sel();if(!s)return;\nvar rect=s.getBoundingClientRect();\npanel=document.createElement('div');\npanel.style.cssText='position:fixed;z-index:2147483000;background:#141810;border:1px solid rgba(239,233,221,.2);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:2px;box-shadow:0 14px 36px rgba(0,0,0,.65);';\npanel.style.left=Math.max(10,Math.min(rect.left-24,window.innerWidth-110))+'px';\npanel.style.top=Math.max(10,rect.top-RATES.length*42-14)+'px';\nRATES.forEach(function(r){\nvar x=document.createElement('button');\nx.textContent=label(r);\nx.style.cssText='all:unset;padding:9px 22px;border-radius:9px;font-size:14px;text-align:center;min-width:62px;color:#efe9dd;'+(Math.abs(r-curRate())<0.001?'background:rgba(240,100,47,.92);color:#fff;':'');\nx.addEventListener('click',function(e){e.stopPropagation();apply(r);close();});\npanel.appendChild(x);\n});\ndocument.body.appendChild(panel);\nsetTimeout(function(){document.addEventListener('click',outside,true);},30);\n}\nfunction sync(){\nvar s=sel();if(!s)return;\nif(s.style.visibility!=='hidden')s.style.visibility='hidden';\nvar r=s.getBoundingClientRect();\nif(!hit){\nhit=document.createElement('div');\nhit.style.cssText='position:fixed;z-index:2147482600;background:transparent;';\nhit.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open();},true);\ndocument.body.appendChild(hit);\n}\nif(r.width<6||r.height<6){hit.style.display='none';return;}\nhit.style.display='block';\nhit.style.left=(r.left-6)+'px';hit.style.top=(r.top-6)+'px';\nhit.style.width=(r.width+12)+'px';hit.style.height=(r.height+12)+'px';\n}\nvar f=document.getElementById('vFull');\nif(f&&!f.__dfzFs){f.__dfzFs=1;f.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();try{window.DFZ.setLandscape(true);}catch(x){}},true);}\nsync();\nsetInterval(sync,250);\n})();";
+
     private static final String LEGACY_CSS = "(function(){\nif(window.__legacyCss)return;window.__legacyCss=1;\nvar css='#player{top:0!important;left:0!important;right:0!important;bottom:0!important;height:100%!important}'\n+'.p-bg{top:-46px!important;left:-46px!important;right:-46px!important;bottom:-46px!important}'\n+'.hero-bg{top:-52px!important;left:-52px!important;right:-52px!important;bottom:-52px!important}'\n+'.hero-veil,.detail-bg,.detail-veil,.p-veil,.sheet-mask{top:0!important;left:0!important;right:0!important;bottom:0!important}'\n+'.disc::after{top:14%!important;left:14%!important;right:14%!important;bottom:14%!important}';\nvar st=document.createElement('style');st.textContent=css;document.head.appendChild(st);\n})();";
 
-    private static final String KBFIX = "document.addEventListener('focusin',function(e){\nvar t=e.target;\nif(!t)return;\nif(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable){\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},80);\n}\n},true);";
+    private static final String KBFIX = "document.addEventListener('focusin',function(e){\nvar t=e.target;\nif(!t)return;\nif(t.tagName==='TEXTAREA'||t.isContentEditable){\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},80);\nreturn;\n}\nif(t.tagName==='INPUT'){\nvar ty=(t.getAttribute('type')||'text').toLowerCase();\nif(['text','search','tel','url','email','password','number'].indexOf(ty)<0)return;\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},80);\n}\n},true);";
 
     private static final String SWIPE = "(function(){\nif(window.__swipeFix)return;window.__swipeFix=1;\nvar sx=0,sy=0,st=0,n=0;\ndocument.addEventListener('touchstart',function(e){\nif(e.touches.length!==1){n=0;return;}\nn=1;var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();\n},true);\ndocument.addEventListener('touchend',function(e){\nif(!n)return;n=0;\ntry{\nvar t=e.changedTouches[0];\nvar dx=t.clientX-sx,dy=t.clientY-sy;\nif(Math.abs(dx)<70)return;\nif(Math.abs(dx)<Math.abs(dy)*1.5)return;\nif(Date.now()-st>1200)return;\nvar stg=document.getElementById('pStage');\nif(!stg)return;\nvar rr=stg.getBoundingClientRect();\nif(rr.height<120)return;\nvar pane=dx<0?'lyrics':'disc';\nvar tab=document.querySelector('.p-tab[data-pane=\"'+pane+'\"]');\nif(tab){tab.click();console.log('SWIPE '+pane);}\n}catch(x){console.log('SWERR '+x);}\n},true);\n})();";
 
@@ -82,6 +86,10 @@ public class RoomWebActivity extends Activity {
                 // TAPFIX 已停用：div 点击本身正常，转发会造成双触发
                 v.evaluateJavascript(SWIPE, null);
                 v.evaluateJavascript(KBFIX, null);
+                // 视频房倍速/全屏改由原生悬浮控件处理
+                if ("vod".equals(room)) {
+                    v.evaluateJavascript(VOD_FS, null);
+                }
                 if ("music".equals(room)) {
                     v.evaluateJavascript(LEGACY_CSS, null);
                     v.evaluateJavascript("(function(){if(window.__openFix)return;window.__openFix=1;document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act=\"play-row\"],[data-act=\"play-list-all\"],[data-act=\"hero-play\"]'):null;if(!el)return;setTimeout(function(){try{var p=document.getElementById('player');if(p&&!p.classList.contains('open')&&typeof openPlayer==='function')openPlayer();}catch(x){}},900);},true);})()", null);
@@ -114,6 +122,7 @@ public class RoomWebActivity extends Activity {
             return insets;
         });
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if ("vod".equals(room)) buildVodControls(root);
         setContentView(root);
         Ui.fitSystemBars(root, 0, 0, 0, 0, false);
         Ui.lightBars(this);
@@ -311,8 +320,94 @@ public class RoomWebActivity extends Activity {
         }
     }
 
+    /** 视频房原生悬浮控件：倍速 + 横屏全屏（网页里的 select / requestFullscreen 在 WebView 里不可靠） */
+    private void buildVodControls(FrameLayout root) {
+        final android.widget.TextView rateBtn = new android.widget.TextView(this);
+        rateBtn.setText("倍速");
+        rateBtn.setTextSize(14);
+        rateBtn.setTextColor(0xFFEFE9DD);
+        rateBtn.setGravity(android.view.Gravity.CENTER);
+        rateBtn.setPadding(dp(12), dp(7), dp(12), dp(7));
+        rateBtn.setBackground(pill(0xD9141810));
+
+        android.widget.TextView fsBtn = new android.widget.TextView(this);
+        fsBtn.setText("全屏");
+        fsBtn.setTextSize(14);
+        fsBtn.setTextColor(0xFFEFE9DD);
+        fsBtn.setGravity(android.view.Gravity.CENTER);
+        fsBtn.setPadding(dp(12), dp(7), dp(12), dp(7));
+        fsBtn.setBackground(pill(0xD9141810));
+
+        android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
+        bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        android.widget.LinearLayout.LayoutParams lp1 = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp1.rightMargin = dp(8);
+        bar.addView(rateBtn, lp1);
+        bar.addView(fsBtn, new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
+        lp.topMargin = dp(112);
+        lp.rightMargin = dp(12);
+        root.addView(bar, lp);
+
+        rateBtn.setOnClickListener(v -> {
+            final String[] names = {"0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×"};
+            final float[] vals = {0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("播放倍速")
+                    .setItems(names, (d, w) -> {
+                        float v2 = vals[w];
+                        web.evaluateJavascript("(function(){var s=document.getElementById('vRate');if(!s)return;"
+                                + "s.value='" + v2 + "';"
+                                + "try{s.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}"
+                                + "var v=document.querySelector('video');if(v)v.playbackRate=" + v2 + ";"
+                                + "})()", null);
+                    })
+                    .show();
+        });
+
+        fsBtn.setOnClickListener(v -> {
+            if (getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                web.evaluateJavascript("document.body.classList.remove('dfz-fs')", null);
+                getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
+            } else {
+                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                web.evaluateJavascript("document.body.classList.add('dfz-fs')", null);
+                getWindow().getDecorView().setSystemUiVisibility(
+                        android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                                | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            }
+        });
+    }
+
+    private int dp(int v) {
+        return Math.round(getResources().getDisplayMetrics().density * v);
+    }
+
+    private android.graphics.drawable.Drawable pill(int color) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(18));
+        g.setStroke(dp(1), 0x33EFE9DD);
+        return g;
+    }
+
     @Override
     public void onBackPressed() {
+        if (getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            if (web != null) web.evaluateJavascript("document.body.classList.remove('dfz-fs')", null);
+            getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
+            return;
+        }
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
