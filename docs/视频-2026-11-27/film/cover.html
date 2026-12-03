@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:#080706}
+  body{font-family:"PingFang SC","Hiragino Sans GB",sans-serif;color:#f3ecdf;-webkit-font-smoothing:antialiased}
+  :root{--brass:#c7a76b;--line:rgba(199,167,107,.24);--ivory:#f3ecdf;--muted:#a79d8d;--song:"Songti SC","STSong",serif}
+  #stage{position:relative;width:1080px;height:1920px;overflow:hidden}
+  .bg{position:absolute;inset:0;background:radial-gradient(1100px 900px at 74% -6%,#32271b 0%,#191510 38%,#0b0a08 72%,#060605 100%)}
+  .glow{position:absolute;width:720px;height:720px;right:-80px;top:230px;border-radius:50%;
+    background:radial-gradient(circle,rgba(190,148,88,.18) 0%,rgba(190,148,88,.05) 38%,transparent 72%);filter:blur(20px)}
+  .grain{position:absolute;inset:-40px;background:url("assets/grain.png") repeat;background-size:540px 960px;opacity:.085;mix-blend-mode:overlay}
+  .vignette{position:absolute;inset:0;background:radial-gradient(720px 1080px at 50% 42%,transparent 40%,rgba(0,0,0,.32) 80%,rgba(0,0,0,.54) 100%)}
+  .frame{position:absolute;left:64px;right:64px;top:0;bottom:0;border-left:1px solid rgba(199,167,107,.10);border-right:1px solid rgba(199,167,107,.10)}
+  .topbar{position:absolute;left:72px;right:72px;top:58px;height:78px;display:flex;align-items:center}
+  .brandmark{width:62px;height:62px;border:1px solid rgba(199,167,107,.38);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--song);font-size:30px}
+  .brandtext{margin-left:16px;line-height:1.15}
+  .brandtext strong{display:block;font-size:23px;font-weight:600;letter-spacing:.12em}
+  .brandtext span{display:block;font-size:12px;color:#6e665a;letter-spacing:.12em;margin-top:4px}
+  .topmeta{margin-left:auto;text-align:right;font-size:11px;line-height:1.7;color:#6e665a;letter-spacing:.20em;text-transform:uppercase}
+  .topmeta b{display:block;color:var(--brass);font-weight:400}
+  .kicker{position:absolute;left:80px;top:294px;font-size:15px;letter-spacing:.28em;color:var(--brass);text-transform:uppercase}
+  .kicker i{font-style:normal;color:rgba(243,236,223,.30);margin-left:14px}
+  h1{position:absolute;left:76px;top:348px;font-family:var(--song);font-size:106px;line-height:1.06;font-weight:700;letter-spacing:-.01em}
+  h1 span{color:var(--brass)}
+  .sub{position:absolute;left:80px;top:640px;font-size:28px;line-height:1.65;color:rgba(243,236,223,.66);letter-spacing:.06em}
+  .chips{position:absolute;left:80px;top:748px;display:flex;gap:10px}
+  .chip{height:40px;padding:0 18px;border:1px solid rgba(199,167,107,.28);border-radius:999px;display:flex;align-items:center;font-size:19px;color:rgba(243,236,223,.76)}
+  .chip .dot{width:5px;height:5px;border-radius:50%;background:var(--brass);margin-right:9px}
+  .shot{position:absolute;left:70px;top:870px;width:940px;height:653px;border-radius:16px;border:1px solid rgba(199,167,107,.42);overflow:hidden;
+    box-shadow:0 44px 96px rgba(0,0,0,.60)}
+  .shot img{width:100%;height:100%;object-fit:cover;display:block}
+  .shot:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.06),transparent 22%,transparent 78%,rgba(0,0,0,.14))}
+  .stats{position:absolute;left:80px;right:80px;top:1580px;display:flex}
+  .stat{padding:0 28px;border-left:1px solid var(--line)}
+  .stat:first-child{padding-left:0;border-left:0}
+  .stat b{display:block;font-family:var(--song);font-size:52px;line-height:1;font-weight:700}
+  .stat b i{font-style:normal;font-size:18px;color:var(--brass);margin-left:6px;vertical-align:top;position:relative;top:7px}
+  .stat span{display:block;margin-top:10px;font-size:14px;color:var(--muted);letter-spacing:.12em}
+  .bottom{position:absolute;left:80px;right:80px;bottom:74px;display:flex;justify-content:space-between;font-size:11px;color:rgba(243,236,223,.26);letter-spacing:.14em}
+  .bottom b{color:rgba(199,167,107,.52);font-weight:400}
+  .line{position:absolute;left:80px;right:80px;bottom:122px;height:1px;background:linear-gradient(90deg,rgba(199,167,107,.42),rgba(199,167,107,.06))}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg"></div><div class="glow"></div><div class="frame"></div><div class="grain"></div><div class="vignette"></div>
+  <div class="topbar">
+    <div class="brandmark">55</div>
+    <div class="brandtext"><strong>五五客厅</strong><span>wuwu's living room</span></div>
+    <div class="topmeta"><b>Pure Edition</b>2026.11.27</div>
+  </div>
+  <div class="kicker">Open Living Room <i>公开来源</i></div>
+  <h1>十间房，<br><span>一个干净的入口。</span></h1>
+  <p class="sub">电影、书、音乐、影像、笔记，<br>收在同一个地址。</p>
+  <div class="chips">
+    <div class="chip"><span class="dot"></span>公共领域</div>
+    <div class="chip"><span class="dot"></span>CC 授权</div>
+    <div class="chip"><span class="dot"></span>单文件</div>
+  </div>
+  <div class="shot"><img src="assets/home.jpg" alt=""></div>
+  <div class="stats">
+    <div class="stat"><b>8<i>部</i></b><span>开放电影</span></div>
+    <div class="stat"><b>8<i>本</i></b><span>公版书</span></div>
+    <div class="stat"><b>6<i>首</i></b><span>开放原声</span></div>
+    <div class="stat"><b>7<i>天</i></b><span>片单</span></div>
+  </div>
+  <div class="line"></div>
+  <div class="bottom"><span>wuwu's living room · pure edition</span><b>public sources, carefully kept</b></div>
+</div>
+</body>
+</html>

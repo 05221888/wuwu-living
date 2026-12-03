@@ -1,0 +1,9 @@
+[
+ {"id":"l01","text":"五五客厅，纯净版。十间房，一个干净的入口。","voice":"zh-CN-XiaoxiaoNeural","rate":"+6%","pitch":"-3Hz"},
+ {"id":"l02","text":"电影、书、音乐、影像、笔记，各有各的房间。","voice":"zh-CN-XiaoxiaoNeural","rate":"+6%","pitch":"-3Hz"},
+ {"id":"l03","text":"八部开放电影，八本公版书，六首开放原声，还有一份七天的片单。","voice":"zh-CN-XiaoxiaoNeural","rate":"+6%","pitch":"-3Hz"},
+ {"id":"l04","text":"每一部片子，都写清来源、许可和官方链接。","voice":"zh-CN-XiaoxiaoNeural","rate":"+6%","pitch":"-3Hz"},
+ {"id":"l05","text":"你也可以添加自己的公开来源。","voice":"zh-CN-XiaoxiaoNeural","rate":"+6%","pitch":"-3Hz"},
+ {"id":"l06","text":"手机上也一样，房间会自己收好。","voice":"zh-CN-XiaoxiaoNeural","rate":"+7%","pitch":"-3Hz"},
+ {"id":"l07","text":"五五客厅，纯净版。现在就可以打开。","voice":"zh-CN-XiaoxiaoNeural","rate":"+4%","pitch":"-3Hz"}
+]

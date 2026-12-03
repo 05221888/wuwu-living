@@ -1,0 +1,11 @@
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const { chromium } = createRequire('/Users/wuwu/D盘/二号实验书/noop.js')('playwright-core');
+const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1'] });
+const p = await b.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+const errs = [];
+p.on('pageerror', e => errs.push(e.message));
+await p.goto(pathToFileURL('film/cover.html').href, { waitUntil: 'load' });
+await p.screenshot({ path: 'dist/封面-1080x1920.png' });
+console.log(JSON.stringify({ errs }));
+await b.close();

@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>五五客厅 · 纯净版</title>
+<style>
+  :root{
+    --ink:#080706;
+    --ink2:#11100d;
+    --ivory:#f3ecdf;
+    --muted:#a79d8d;
+    --faint:#6e665a;
+    --brass:#c7a76b;
+    --brass-dim:rgba(199,167,107,.32);
+    --line:rgba(199,167,107,.22);
+    --song:"Songti SC","STSong","Noto Serif CJK SC",serif;
+    --sans:"PingFang SC","Hiragino Sans GB","Heiti SC",sans-serif;
+  }
+</style>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+  body{font-family:var(--sans);color:var(--ivory);-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+  #stage{position:relative;width:1080px;height:1920px;overflow:hidden;isolation:isolate}
+
+  .bg{position:absolute;inset:0;background:
+      radial-gradient(1100px 900px at 74% -6%, #32271b 0%, #191510 38%, #0b0a08 72%, #060605 100%);
+  }
+  .glow{position:absolute;width:760px;height:760px;left:520px;top:190px;border-radius:50%;
+    background:radial-gradient(circle,rgba(190,148,88,.16) 0%,rgba(190,148,88,.05) 38%,transparent 72%);
+    filter:blur(18px);will-change:transform}
+  .grain{position:absolute;inset:-40px;background:url("assets/grain.png") repeat;background-size:540px 960px;
+    opacity:.16;mix-blend-mode:overlay;pointer-events:none;will-change:background-position}
+  .sweep{position:absolute;left:0;top:-500px;width:900px;height:2900px;z-index:20;pointer-events:none;
+    background:linear-gradient(90deg,transparent 0%,rgba(238,196,128,.045) 30%,rgba(255,226,174,.14) 50%,rgba(238,196,128,.045) 70%,transparent 100%);
+    filter:blur(34px);mix-blend-mode:screen;will-change:transform,opacity}
+  .scan{position:absolute;left:0;top:0;bottom:0;width:1px;z-index:20;pointer-events:none;
+    background:rgba(235,201,140,.26);box-shadow:0 0 18px rgba(235,201,140,.16),0 0 4px rgba(235,201,140,.22)}
+  .pulse{position:absolute;inset:0;background:#000;z-index:19;pointer-events:none;opacity:.05}
+  .vignette{position:absolute;inset:0;background:
+      radial-gradient(720px 1080px at 50% 46%,transparent 42%,rgba(0,0,0,.30) 80%,rgba(0,0,0,.52) 100%),
+      linear-gradient(180deg,rgba(0,0,0,.20) 0%,transparent 18%,transparent 78%,rgba(0,0,0,.32) 100%)}
+  .hairlines{position:absolute;inset:0;border-left:1px solid rgba(199,167,107,.10);border-right:1px solid rgba(199,167,107,.10);
+    left:64px;width:952px}
+
+  .topbar{position:absolute;left:72px;right:72px;top:58px;height:78px;display:flex;align-items:center;z-index:30}
+  .brandmark{width:62px;height:62px;border:1px solid var(--brass-dim);border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--song);font-size:30px;color:var(--ivory);letter-spacing:-.02em;background:rgba(255,255,255,.015)}
+  .brandtext{margin-left:16px;line-height:1.15}
+  .brandtext strong{display:block;font-size:23px;font-weight:600;letter-spacing:.12em}
+  .brandtext span{display:block;font-size:12px;color:var(--faint);letter-spacing:.12em;margin-top:4px;text-transform:lowercase}
+  .topmeta{margin-left:auto;text-align:right;font-size:11px;line-height:1.7;color:var(--faint);letter-spacing:.20em;text-transform:uppercase}
+  .topmeta b{display:block;color:var(--brass);font-weight:400}
+
+  .chapter{position:absolute;left:72px;top:170px;z-index:30;font-size:11px;color:rgba(199,167,107,.65);letter-spacing:.28em}
+  .chapter span{color:rgba(243,236,223,.28);margin-left:10px}
+
+  .scene{position:absolute;inset:0;z-index:10;will-change:opacity,transform;opacity:0}
+  .kicker{position:absolute;left:78px;top:224px;font-size:14px;letter-spacing:.27em;color:var(--brass);text-transform:uppercase}
+  .kicker i{font-style:normal;color:rgba(243,236,223,.28);margin-right:14px}
+  .sTitle{position:absolute;left:76px;top:258px;font-family:var(--song);font-weight:700;font-size:62px;line-height:1.12;letter-spacing:.01em}
+  .sTitle em{font-style:normal;color:var(--brass)}
+
+  .shot{position:absolute;overflow:hidden;border-radius:16px;border:1px solid rgba(199,167,107,.42);
+    background:#0c0b09;box-shadow:0 44px 96px rgba(0,0,0,.58),0 0 0 1px rgba(255,255,255,.025) inset}
+  .shot img{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 45%;will-change:transform}
+  .shot .shot-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,244,220,.03),transparent 24%,transparent 68%,rgba(0,0,0,.12));pointer-events:none}
+
+  .chips{display:flex;gap:10px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;height:42px;padding:0 19px;border:1px solid rgba(199,167,107,.26);
+    border-radius:999px;font-size:20px;color:rgba(243,236,223,.78);letter-spacing:.06em;background:rgba(255,255,255,.018)}
+  .chip.hot{border-color:rgba(199,167,107,.55);color:var(--brass);background:rgba(199,167,107,.08)}
+  .chip .dot{width:5px;height:5px;border-radius:50%;background:var(--brass);margin-right:9px;opacity:.8}
+
+  .statrow{display:flex;align-items:stretch}
+  .stat{min-width:0;padding:0 28px;border-left:1px solid var(--line)}
+  .stat:first-child{padding-left:0;border-left:0}
+  .stat b{display:block;font-family:var(--song);font-size:58px;line-height:1;font-weight:700;color:var(--ivory)}
+  .stat b i{font-style:normal;font-size:20px;color:var(--brass);margin-left:6px;vertical-align:top;position:relative;top:8px}
+  .stat span{display:block;margin-top:11px;font-size:15px;color:var(--muted);letter-spacing:.12em}
+
+  .caption{position:absolute;left:100px;right:100px;bottom:176px;height:96px;display:flex;align-items:flex-end;justify-content:center;z-index:40}
+  .caption .capText{max-width:880px;font-size:34px;line-height:1.48;text-align:center;letter-spacing:.03em;color:rgba(243,236,223,.94);
+    text-shadow:0 2px 14px rgba(0,0,0,.8);opacity:0;transform:translateY(10px)}
+  .caption .capText b{font-weight:500;color:#fff8e9}
+
+  .wave{position:absolute;left:50%;transform:translateX(-50%);bottom:122px;height:18px;display:flex;align-items:flex-end;gap:4px;z-index:48;opacity:.42}
+  .wave i{width:2px;height:2px;background:var(--brass);border-radius:1px;display:block}
+  .progress{position:absolute;left:72px;right:72px;bottom:98px;height:1px;background:rgba(243,236,223,.14);z-index:50}
+  .progress .fill{height:1px;width:0;background:var(--brass);box-shadow:0 0 12px rgba(199,167,107,.55)}
+  .bottomline{position:absolute;left:72px;right:72px;bottom:52px;display:flex;justify-content:space-between;z-index:50;
+    font-size:11px;color:rgba(243,236,223,.28);letter-spacing:.14em;text-transform:lowercase}
+  .bottomline .right{color:rgba(199,167,107,.52)}
+
+  /* ---------- scene 01 ---------- */
+  .s1-kicker{position:absolute;left:80px;top:300px;font-size:15px;letter-spacing:.28em;color:var(--brass);text-transform:uppercase}
+  .s1-kicker i{font-style:normal;color:rgba(243,236,223,.30);margin-left:14px}
+  .s1-head{position:absolute;left:76px;top:354px;font-family:var(--song);font-weight:700;font-size:108px;line-height:1.06;letter-spacing:-.01em}
+  .s1-head span{color:var(--brass)}
+  .s1-sub{position:absolute;left:80px;top:654px;font-size:31px;line-height:1.65;color:rgba(243,236,223,.68);letter-spacing:.06em}
+  .s1-chips{position:absolute;left:80px;top:808px}
+  .s1-stats{position:absolute;left:80px;right:80px;top:1016px}
+  .s1-rule{position:absolute;left:80px;right:80px;top:952px;height:1px;background:linear-gradient(90deg,var(--brass-dim),transparent)}
+  .s1-note{position:absolute;left:80px;top:1244px;width:520px;font-size:14px;line-height:1.9;color:rgba(243,236,223,.28);letter-spacing:.10em}
+  .ghost55{position:absolute;right:66px;top:1030px;font-family:var(--song);font-size:250px;line-height:1;color:rgba(199,167,107,.055);letter-spacing:-.06em}
+
+  /* ---------- scene 02 ---------- */
+   .s2-list{position:absolute;left:80px;top:1096px;width:920px}
+  .s2-list div{font-size:17px;line-height:2.05;color:rgba(243,236,223,.40);letter-spacing:.06em}
+  .s2-list b{display:inline-block;width:54px;color:var(--brass);font-weight:400;letter-spacing:.16em}
+  .s2-meta{position:absolute;left:80px;top:1214px;font-size:13px;color:rgba(243,236,223,.32);letter-spacing:.14em}
+  .s2-meta b{color:var(--brass);font-weight:400}
+
+  /* ---------- scene 03 ---------- */
+  .fullpage{position:absolute;left:90px;top:390px;width:900px;height:700px;border-radius:16px;border:1px solid rgba(199,167,107,.40);
+    background-color:#0a0908;background-image:url("assets/fullpage.jpg");background-repeat:no-repeat;background-size:1100px auto;
+    background-position:center 0;overflow:hidden;box-shadow:0 44px 96px rgba(0,0,0,.58)}
+  .fullpage:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),transparent 14%,transparent 84%,rgba(0,0,0,.24));pointer-events:none;z-index:2}
+  .browserbar{position:absolute;left:0;right:0;top:0;height:38px;z-index:3;display:flex;align-items:center;gap:7px;padding:0 16px;
+    background:rgba(12,11,9,.92);border-bottom:1px solid rgba(199,167,107,.20)}
+  .browserbar i{width:6px;height:6px;border-radius:50%;background:rgba(199,167,107,.28);display:block}
+  .browserbar span{margin-left:10px;font-size:9px;letter-spacing:.14em;color:rgba(243,236,223,.28);text-transform:uppercase}
+  .browserbar b{margin-left:auto;font-weight:400;font-size:9px;letter-spacing:.16em;color:rgba(199,167,107,.55)}
+  .topfade{position:absolute;left:0;right:0;top:38px;height:92px;z-index:2;pointer-events:none;
+    background:linear-gradient(180deg,rgba(10,9,8,.72),rgba(10,9,8,.20) 58%,transparent)}
+  .fullpage-tag{position:absolute;left:98px;top:1120px;display:flex;align-items:center;gap:14px;font-size:13px;letter-spacing:.18em;color:rgba(243,236,223,.34)}
+  .fullpage-tag b{font-weight:400;color:var(--brass)}
+  .s3-stats{position:absolute;left:80px;right:80px;top:1168px}
+
+  /* ---------- scene 04 ---------- */
+  .s4-chips{position:absolute;left:78px;top:354px}
+  .s4-card{left:70px;top:414px;width:940px;height:740px}
+  .s4-foot{position:absolute;left:78px;top:1170px;display:flex;gap:44px;font-size:13px;color:rgba(243,236,223,.34);letter-spacing:.14em}
+  .s4-foot b{color:var(--brass);font-weight:400}
+
+  /* ---------- scene 05 ---------- */
+  .s5-card{left:68px;top:386px;width:700px;height:700px}
+  .source-panel{position:absolute;left:830px;top:424px;width:182px}
+  .src-item{padding:0 0 26px 22px;border-left:1px solid rgba(199,167,107,.44);margin-bottom:30px}
+  .src-item .lab{display:block;font-size:12px;letter-spacing:.22em;color:rgba(199,167,107,.85);text-transform:uppercase;margin-bottom:9px}
+  .src-item .val{display:block;font-size:23px;line-height:1.45;color:rgba(243,236,223,.88)}
+  .src-item .sub{display:block;font-size:12px;color:rgba(243,236,223,.32);margin-top:7px;letter-spacing:.06em}
+  .s5-note{position:absolute;left:76px;top:1120px;width:900px;font-size:17px;line-height:1.8;color:rgba(243,236,223,.46);letter-spacing:.07em}
+  .s5-note b{color:var(--brass);font-weight:400}
+
+  /* ---------- scene 06 ---------- */
+  .s6-card{left:150px;top:386px;width:780px;height:663px}
+  .s6-list{position:absolute;left:150px;right:150px;top:1112px;display:flex;justify-content:space-between}
+  .s6-list div{text-align:center}
+  .s6-list b{display:block;font-family:var(--song);font-size:30px;color:var(--ivory);font-weight:700}
+  .s6-list span{display:block;font-size:13px;color:rgba(243,236,223,.34);margin-top:10px;letter-spacing:.12em}
+  .s6-hint{position:absolute;left:150px;right:150px;top:1216px;text-align:center;font-size:13px;letter-spacing:.16em;color:rgba(199,167,107,.58)}
+
+  /* ---------- scene 07 ---------- */
+  .phones{position:absolute;left:0;right:0;top:410px;display:flex;justify-content:center;gap:80px}
+  .phoneWrap{width:360px}
+  .phone{width:360px;height:760px;border-radius:44px;padding:11px;background:#0a0908;border:1px solid rgba(199,167,107,.44);
+    box-shadow:0 40px 88px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.03) inset}
+  .phone .screen{width:100%;height:100%;border-radius:34px;overflow:hidden;background:#000}
+  .phone img{width:100%;height:100%;object-fit:cover;display:block}
+  .phone-cap{margin-top:20px;text-align:center;font-size:13px;letter-spacing:.20em;color:rgba(243,236,223,.34)}
+  .phone-cap b{color:var(--brass);font-weight:400}
+
+  /* ---------- scene 08 ---------- */
+  .end-kicker{position:absolute;left:80px;top:316px;font-size:14px;letter-spacing:.28em;color:var(--brass)}
+  .end-mark{position:absolute;left:80px;top:386px;width:92px;height:92px;border:1px solid rgba(199,167,107,.55);border-radius:11px;
+    display:flex;align-items:center;justify-content:center;font-family:var(--song);font-size:45px;color:var(--ivory)}
+  .end-head{position:absolute;left:76px;top:522px;font-family:var(--song);font-size:98px;line-height:1.10;font-weight:700}
+  .end-head span{display:block;color:var(--brass)}
+  .end-sub{position:absolute;left:80px;top:802px;font-size:29px;line-height:1.6;color:rgba(243,236,223,.62);letter-spacing:.06em}
+  .end-url{position:absolute;left:80px;top:996px;width:780px;font-family:"SF Mono","Menlo",monospace;font-size:19px;line-height:1.7;
+    color:rgba(243,236,223,.48);word-break:break-all;letter-spacing:.01em}
+  .end-url b{color:var(--brass);font-weight:400}
+  .end-qr{position:absolute;right:92px;top:422px;width:250px;height:250px;padding:12px;background:var(--ivory);border-radius:8px;
+    box-shadow:0 22px 50px rgba(0,0,0,.4)}
+  .end-qr img{width:100%;height:100%;display:block}
+  .end-qr-cap{position:absolute;right:92px;top:692px;width:250px;text-align:center;font-size:12px;color:rgba(243,236,223,.38);letter-spacing:.18em}
+  .end-chips{position:absolute;left:80px;top:1130px}
+  .end-rule{position:absolute;left:80px;right:80px;top:1260px;height:1px;background:linear-gradient(90deg,var(--brass-dim),transparent 80%)}
+  .end-note{position:absolute;left:80px;top:1304px;font-size:14px;line-height:1.9;color:rgba(243,236,223,.30);letter-spacing:.12em}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg"></div>
+  <div class="glow" id="glow"></div>
+  <div class="hairlines"></div>
+  <div class="grain" id="grain"></div>
+  <div class="vignette"></div>
+  <div class="sweep" id="sweep"></div>
+  <div class="scan" id="scan"></div>
+  <div class="pulse" id="pulse"></div>
+
+  <div class="topbar">
+    <div class="brandmark">55</div>
+    <div class="brandtext"><strong>五五客厅</strong><span>wuwu's living room</span></div>
+    <div class="topmeta"><b>Pure Edition</b>2026.11.27</div>
+  </div>
+  <div class="chapter" id="chapter">01 <span>/ 08</span></div>
+
+  <!-- 01 -->
+  <section class="scene" id="s1">
+    <div class="s1-kicker">Open Living Room <i>公开来源</i></div>
+    <h1 class="s1-head">十间房，<br><span>一个干净的入口。</span></h1>
+    <p class="s1-sub">电影、书、音乐、影像、笔记，<br>收在同一个地址。</p>
+    <div class="chips s1-chips" id="s1chips">
+      <div class="chip"><span class="dot"></span>公共领域</div>
+      <div class="chip"><span class="dot"></span>CC 授权</div>
+      <div class="chip"><span class="dot"></span>自制内容</div>
+      <div class="chip"><span class="dot"></span>单文件</div>
+    </div>
+    <div class="s1-rule"></div>
+    <div class="statrow s1-stats">
+      <div class="stat"><b>8<i>部</i></b><span>开放电影</span></div>
+      <div class="stat"><b>8<i>本</i></b><span>公版书</span></div>
+      <div class="stat"><b>6<i>首</i></b><span>开放原声</span></div>
+      <div class="stat"><b>7<i>天</i></b><span>片单</span></div>
+    </div>
+    <div class="ghost55">55</div>
+    <div class="s1-note">一个地址 · 十间房<br>公开来源 · 慢慢收藏</div>
+  </section>
+
+  <!-- 02 -->
+  <section class="scene" id="s2">
+    <div class="kicker"><i>01</i>The Ten Rooms</div>
+    <h2 class="sTitle">十间房，<em>各有各的入口。</em></h2>
+    <div class="shot" style="left:70px;top:372px;width:940px;height:653px">
+      <img id="img-home" src="assets/home.jpg" alt="">
+      <div class="shot-shade"></div>
+    </div>
+    <div class="s2-list">
+      <div><b>内容</b> 找片 · 书房 · 听音乐 · 看视频</div>
+      <div><b>日常</b> 下载 · 媒体库 · 笔记 · 追更 · 相册 · 投屏</div>
+    </div>
+    <div class="s2-meta"><b>4</b> 间内容房 &nbsp;·&nbsp; <b>6</b> 间日常房 &nbsp;·&nbsp; <b>1</b> 个单文件</div>
+  </section>
+
+  <!-- 03 -->
+  <section class="scene" id="s3">
+    <div class="kicker"><i>02</i>Sources First</div>
+    <h2 class="sTitle">先把来源<em>说清楚。</em></h2>
+    <div class="fullpage" id="fullpage"><div class="browserbar"><i></i><i></i><i></i><span>桌面整页 · 1440 × 1869</span><b>open</b></div><div class="topfade"></div></div>
+    <div class="fullpage-tag"><b>PUBLIC DOMAIN</b><span>·</span><b>CC BY</b><span>·</span><b>SELF-MADE</b></div>
+    <div class="statrow s3-stats">
+      <div class="stat"><b>8<i>部</i></b><span>开放电影</span></div>
+      <div class="stat"><b>8<i>本</i></b><span>公版书</span></div>
+      <div class="stat"><b>6<i>首</i></b><span>开放原声</span></div>
+      <div class="stat"><b>7<i>天</i></b><span>片单</span></div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="scene" id="s4">
+    <div class="kicker"><i>03</i>Public Film Library</div>
+    <h2 class="sTitle">八部<em>开放电影。</em></h2>
+    <div class="chips s4-chips">
+      <div class="chip hot">2 个公开来源</div>
+      <div class="chip">3 种许可</div>
+      <div class="chip">官方链接</div>
+    </div>
+    <div class="shot s4-card">
+      <img id="img-films" src="assets/films-crop.jpg" alt="">
+      <div class="shot-shade"></div>
+    </div>
+    <div class="s4-foot"><span><b>搜索</b> 片名 / 类型 / 来源</span><span><b>筛选</b> 动画 · 奇幻 · 科幻 · 公版</span><span><b>添加</b> 我的来源</span></div>
+  </section>
+
+  <!-- 05 -->
+  <section class="scene" id="s5">
+    <div class="kicker"><i>04</i>Every Title Has A Source</div>
+    <h2 class="sTitle">点开一部，<em>先看来源。</em></h2>
+    <div class="shot s5-card">
+      <img id="img-detail" src="assets/detail-crop.jpg" alt="">
+      <div class="shot-shade"></div>
+    </div>
+    <div class="source-panel">
+      <div class="src-item"><span class="lab">Source</span><span class="val">Blender Foundation</span><span class="sub">来源</span></div>
+      <div class="src-item"><span class="lab">License</span><span class="val">CC BY 3.0</span><span class="sub">许可</span></div>
+      <div class="src-item"><span class="lab">Official</span><span class="val">官方页面 ↗</span><span class="sub">可回到出处核对</span></div>
+    </div>
+    <div class="s5-note"><b>来源 · 许可 · 官方链接</b>，都写在条目里。看完再决定要不要打开。</div>
+  </section>
+
+  <!-- 06 -->
+  <section class="scene" id="s6">
+    <div class="kicker"><i>05</i>Your Own Sources</div>
+    <h2 class="sTitle">把公开来源<em>收进来。</em></h2>
+    <div class="shot s6-card">
+      <img id="img-source" src="assets/source-crop.jpg" alt="">
+      <div class="shot-shade"></div>
+    </div>
+    <div class="s6-list">
+      <div><b>名称</b><span>来源叫什么</span></div>
+      <div><b>类型</b><span>电影 / 书 / 音乐</span></div>
+      <div><b>许可</b><span>公共领域 / CC</span></div>
+      <div><b>链接</b><span>官方页面</span></div>
+    </div>
+    <div class="s6-hint" id="s6hint">本地保存 · 当前浏览器 · 最多 50 条</div>
+  </section>
+
+  <!-- 07 -->
+  <section class="scene" id="s7">
+    <div class="kicker"><i>06</i>On A Phone</div>
+    <h2 class="sTitle">手机上也一样。</h2>
+    <div class="phones">
+      <div class="phoneWrap">
+        <div class="phone"><div class="screen"><img id="img-mh" src="assets/mobile-home.jpg" alt=""></div></div>
+        <div class="phone-cap"><b>390</b> · 首页</div>
+      </div>
+      <div class="phoneWrap">
+        <div class="phone"><div class="screen"><img id="img-mf" src="assets/mobile-films.jpg" alt=""></div></div>
+        <div class="phone-cap"><b>390</b> · 找片</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 -->
+  <section class="scene" id="s8">
+    <div class="end-kicker">Pure Edition <span style="color:rgba(243,236,223,.26)"> · 2026</span></div>
+    <div class="end-mark">55</div>
+    <h2 class="end-head">五五客厅<span>纯净版</span></h2>
+    <p class="end-sub">十间房，一个干净的入口。<br>把来源说清楚，再谈好看。</p>
+    <div class="end-url"><b>线上地址</b><br>https://4mkng20vr9mny.doubao.link/app/app_17ju4qnhwta</div>
+    <div class="end-qr"><img src="assets/qr.png" alt=""></div>
+    <div class="end-qr-cap">扫码打开</div>
+    <div class="chips end-chips">
+      <div class="chip"><span class="dot"></span>公开来源</div>
+      <div class="chip"><span class="dot"></span>单文件</div>
+      <div class="chip"><span class="dot"></span>离线可用</div>
+    </div>
+    <div class="end-rule"></div>
+    <div class="end-note">画面 / 配音 / 配乐 / 剪辑<br>by code · 2026</div>
+  </section>
+
+  <div class="wave" id="wave"></div>
+  <div class="caption" id="caption"><span class="capText" id="capText"></span></div>
+  <div class="progress"><div class="fill" id="progressFill"></div></div>
+  <div class="bottomline"><span>wuwu's living room · pure edition</span><span class="right">public sources, carefully kept</span></div>
+</div>
+
+<script src="subtitles.js"></script>
+<script>
+(() => {
+  const DURATION = 38.0;
+  const SCENES = [
+    {id:'s1', a:0.00, b:4.80, n:'01'},
+    {id:'s2', a:4.80, b:9.80, n:'02'},
+    {id:'s3', a:9.80, b:16.40, n:'03'},
+    {id:'s4', a:16.40,b:21.00, n:'04'},
+    {id:'s5', a:21.00,b:24.20, n:'05'},
+    {id:'s6', a:24.20,b:28.60, n:'06'},
+    {id:'s7', a:28.60,b:33.10, n:'07'},
+    {id:'s8', a:33.10,b:38.00, n:'08'}
+  ];
+  const byId = {};
+  SCENES.forEach(s => byId[s.id] = document.getElementById(s.id));
+  const imgs = {home:document.getElementById('img-home'), films:document.getElementById('img-films'),
+    detail:document.getElementById('img-detail'), source:document.getElementById('img-source'),
+    mh:document.getElementById('img-mh'), mf:document.getElementById('img-mf')};
+  const capText = document.getElementById('capText');
+  const chapter = document.getElementById('chapter');
+  const progressFill = document.getElementById('progressFill');
+  const glow = document.getElementById('glow');
+  const sweep = document.getElementById('sweep');
+  const scan = document.getElementById('scan');
+  const pulse = document.getElementById('pulse');
+  const grain = document.getElementById('grain');
+  const fullpage = document.getElementById('fullpage');
+  const s6hint = document.getElementById('s6hint');
+  const s1chips = document.getElementById('s1chips');
+  const wave = document.getElementById('wave');
+  const bars = [];
+  for(let i=0;i<64;i++){ const b=document.createElement('i'); wave.appendChild(b); bars.push(b); }
+
+  const clamp = (x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+  const ease = x => x<0.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2;
+  const easeOut = x => 1-Math.pow(1-x,3);
+  const fade = (t,a,b,fi=0.55,fo=0.55)=>clamp(Math.min((t-a)/fi,(b-t)/fo));
+  const lerp = (a,b,p)=>a+(b-a)*p;
+
+  function sceneOp(t,s){
+    // 硬切：每镜只在 [a,b) 内可见，避免转场文字叠印
+    return (t >= s.a && t < s.b) ? 1 : 0;
+  }
+  function localP(t,s){ return clamp((t-s.a)/(s.b-s.a)); }
+
+  function setSubs(t){
+    const subs = window.SUBS || [];
+    let active = null;
+    for(const s of subs){ if(t>=s.start && t<=s.end){ active=s; break; } }
+    // 首尾镜头的大字已经承担字幕职责，不再重复
+    if(!active || active.id==='l01' || active.id==='l07'){
+      capText.style.opacity = 0; return;
+    }
+    const a = active.start, b = active.end;
+    const op = clamp(Math.min((t-a)/0.35,(b-t)/0.35));
+    capText.textContent = active.text;
+    capText.style.opacity = String(op);
+    capText.style.transform = `translateY(${(1-op)*10}px)`;
+  }
+
+  window.renderAt = function(t){
+    t = Math.max(0,Math.min(DURATION-0.0001,t));
+
+    glow.style.transform = `translate(${Math.sin(t*0.18)*44}px,${Math.cos(t*0.13)*30}px) scale(1.06)`;
+    const triP = (t * 0.22) % 2;
+    const tri = triP < 1 ? triP : 2 - triP;
+    const sx = 20 + 740 * tri;
+    const sy = -420 + Math.sin(t*0.23) * 90;
+    sweep.style.transform = `translate3d(${sx}px,${sy}px,0) rotate(10deg)`;
+    sweep.style.opacity = String(0.50 + 0.09*Math.sin(t*0.55 + 1));
+    scan.style.transform = `translate3d(${((t * 150) % 1240) - 80}px,0,0)`;
+    pulse.style.opacity = String(0.055 + 0.030*Math.sin(t*0.42 + 0.6));
+    grain.style.backgroundPosition = `${(t*260)%540}px ${(t*170)%960}px`;
+
+    let activeScene = SCENES[0];
+    for(const s of SCENES){
+      const el = byId[s.id];
+      const op = sceneOp(t,s);
+      const p = localP(t,s);
+      el.style.opacity = String(op);
+      el.style.transform = `translateY(${(1-op)*22}px)`;
+      el.style.zIndex = op > 0.05 ? 10 : 5;
+      if(t>=s.a && t<s.b) activeScene=s;
+
+      if(s.id==='s2'){
+        imgs.home.style.transform = `scale(${1.02 + 0.055*easeOut(p)})`;
+        imgs.home.style.transformOrigin = '52% 0';
+      }
+      if(s.id==='s4'){
+        imgs.films.style.transform = `scale(${1.01 + 0.04*ease(p)})`;
+        imgs.films.style.transformOrigin = '50% 44%';
+      }
+      if(s.id==='s5'){
+        imgs.detail.style.transform = `scale(${1.0 + 0.018*easeOut(p)})`;
+        imgs.detail.style.transformOrigin = '50% 46%';
+      }
+      if(s.id==='s6'){
+        imgs.source.style.transform = `scale(${1.0 + 0.02*easeOut(p)})`;
+        imgs.source.style.transformOrigin = '50% 0';
+      }
+      if(s.id==='s7'){
+        imgs.mh.style.transform = `scale(${1.0 + 0.018*easeOut(p)})`;
+        imgs.mf.style.transform = `scale(${1.0 + 0.018*easeOut(p)})`;
+        imgs.mh.style.transformOrigin = '50% 0';
+        imgs.mf.style.transformOrigin = '50% 0';
+      }
+    }
+
+    chapter.innerHTML = `${activeScene.n} <span>/ 08</span>`;
+
+    // full page slow pan
+    const s3 = byId.s3;
+    const p3 = localP(t,SCENES[2]);
+    fullpage.style.backgroundPosition = `center ${lerp(-150,-720,ease(p3))}px`;
+
+    // chips drift a little, deterministic
+    const p1 = localP(t,SCENES[0]);
+    s1chips.style.transform = `translateY(${lerp(14,0,easeOut(p1))*1.0}px)`;
+    s6hint.style.opacity = String(clamp((t-25.0)/0.7));
+
+    // progress
+    progressFill.style.width = `${(t/DURATION)*100}%`;
+    const env = window.ENV || [];
+    const frame = Math.min(env.length - 1, Math.floor(t * 30));
+    for(let i=0;i<bars.length;i++){
+      const idx = Math.max(0, frame - (bars.length - 1 - i) * 2);
+      const v = env[idx] || 0;
+      bars[i].style.height = `${2 + v * 15}px`;
+      bars[i].style.opacity = String(0.28 + v * 0.55);
+    }
+    setSubs(t);
+  };
+
+  const ready = Promise.all([...document.images].map(img => img.decode ? img.decode().catch(()=>{}) : Promise.resolve()));
+  ready.then(()=>{ window.READY = true; window.renderAt(0); });
+  window.READY = false;
+})();
+</script>
+</body>
+</html>
