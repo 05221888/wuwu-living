@@ -150,7 +150,7 @@ public class RoomWebActivity extends Activity {
             return proxyStream(target, null);
         }
         String assetPath;
-        if (path.equals("/") || path.isEmpty()) {
+        if (path.equals("/") || path.isEmpty() || path.equals("/index.html")) {
             assetPath = "home/index.html";
         } else {
             assetPath = path.substring(1);
