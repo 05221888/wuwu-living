@@ -57,6 +57,7 @@ public class WebBridge {
                 android.app.Activity a = (android.app.Activity) ctx;
                 if (on) {
                     a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    web.evaluateJavascript("document.body.classList.add('dfz-fs')", null);
                     a.getWindow().getDecorView().setSystemUiVisibility(
                             android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                                     | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -65,6 +66,7 @@ public class WebBridge {
                 } else {
                     a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
                     a.getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
+                    web.evaluateJavascript("document.body.classList.remove('dfz-fs');document.body.classList.remove('is-fullscreen');if(window.__dfzSyncFs)window.__dfzSyncFs(false);", null);
                 }
             } catch (Exception e) {
                 android.util.Log.e("dafeizhu", "landscape fail", e);
@@ -77,21 +79,16 @@ public class WebBridge {
         web.post(() -> {
             try {
                 web.requestFocus();
-                web.requestFocusFromTouch();
+                // 不能用 requestFocusFromTouch()：它会模拟一次触摸（坐标落在左上角），
+                // 页面焦点会被抢到顶部链接上，输入框随即失焦，字就打不进去。
                 final android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
                         ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
                 if (imm == null) return;
-                imm.restartInput(web);
-                imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
-                // MIUI 上第一次常被吞掉，再补两次
+                // 不能 restartInput：它会把 WebView 的输入连接重置，键盘能弹出来但打字进不去。
+                imm.showSoftInput(web, 0);
                 web.postDelayed(() -> {
-                    try { imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT); } catch (Exception ignored) { }
-                }, 160);
-                web.postDelayed(() -> {
-                    try {
-                        if (web.getWindowToken() != null) imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_FORCED);
-                    } catch (Exception ignored) { }
-                }, 420);
+                    try { imm.showSoftInput(web, 0); } catch (Exception ignored) { }
+                }, 180);
             } catch (Exception e) {
                 android.util.Log.e("dafeizhu", "kb fail", e);
             }

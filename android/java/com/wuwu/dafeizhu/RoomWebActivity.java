@@ -134,7 +134,8 @@ public class RoomWebActivity extends Activity {
             } else {
                 ime = Math.max(0, insets.getSystemWindowInsetBottom());
             }
-            v.setPadding(0, 0, 0, ime);
+            // 交给 adjustResize 自己压缩窗口；这里再补 padding 会触发重排，
+            // 重排会让 WebView 的输入编辑器重连，IME 已打出的字就丢了。
             return insets;
         });
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -457,7 +458,7 @@ public class RoomWebActivity extends Activity {
         fsBtn.setOnClickListener(v -> {
             if (getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
                 setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-                web.evaluateJavascript("document.body.classList.remove('dfz-fs')", null);
+                web.evaluateJavascript("document.body.classList.remove('dfz-fs');document.body.classList.remove('is-fullscreen');if(window.__dfzSyncFs)window.__dfzSyncFs(false);", null);
                 getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
             } else {
                 setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -488,7 +489,7 @@ public class RoomWebActivity extends Activity {
         if (getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-            if (web != null) web.evaluateJavascript("document.body.classList.remove('dfz-fs')", null);
+            if (web != null) web.evaluateJavascript("document.body.classList.remove('dfz-fs');document.body.classList.remove('is-fullscreen');if(window.__dfzSyncFs)window.__dfzSyncFs(false);", null);
             getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
             return;
         }

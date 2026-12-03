@@ -1226,6 +1226,15 @@ body::before{background:
   box-shadow:0 18px 40px rgba(120,96,66,.22);backdrop-filter:blur(12px)}
 .ratePanel button{all:unset;padding:9px 24px;border-radius:10px;font-size:14px;text-align:center;color:#3b352c;min-width:70px}
 .ratePanel button.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600}
+
+body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;z-index:9000!important;margin:0!important;border-radius:0!important;background:#000!important}
+body.dfz-fs #top{display:none!important}
+body.dfz-fs>main,body.dfz-fs main{padding:0!important;margin:0!important}
+body.dfz-fs .v-badge,body.dfz-fs #hlsTag,body.dfz-fs .v-src{display:none!important}
+body.dfz-fs #videoWrap{height:100%!important;border-radius:0!important}
+body.dfz-fs #video{width:100%!important;height:100%!important;object-fit:contain!important}
+body.dfz-fs .v-bottom{padding-left:24px;padding-right:24px}
+body.dfz-fs .v-top{padding-left:24px;padding-right:24px}
 </style>
 </head>
 <body>
@@ -1237,7 +1246,7 @@ body::before{background:
     <span class="v">FIVE FIVE · SCREENING ROOM</span>
   </div>
   <div id="searchWrap">
-    <input id="kw" type="search" placeholder="搜片名 / 演员 / 关键词" autocomplete="off" spellcheck="false">
+    <input id="kw" type="text" inputmode="search" placeholder="搜片名 / 演员 / 关键词" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
     <select id="srcSel" title="片源" style="display:none"><option value="">全部源</option></select>
     <button id="go" type="button">找片</button>
   </div>
@@ -1284,7 +1293,7 @@ body::before{background:
             <span class="v-kicker">NOW PLAYING</span>
             <span id="vTitle">—</span><span id="vEp">—</span>
           </div>
-          <div class="v-live"><i></i>HLS</div>
+          <div class="v-live" style="display:none"><i></i></div>
         </div>
 
         <button id="vBigPlay" type="button" aria-label="播放">
@@ -2246,7 +2255,7 @@ function mount(proxyUrl, realUrl) {
     v.src = proxyUrl;
     v.load();
     v.play().catch(() => { updatePlayUI(); });
-    setStat('原生 HLS 播放', 'ok');
+    setStat('正在播放', 'ok');
     hideVLoading();
   } else {
     hideVLoading();
@@ -2302,6 +2311,7 @@ function updateSeek() {
   const d = Number(V.duration);
   const t = Number(V.currentTime);
   const p = Number.isFinite(d) && d > 0 ? Math.min(1, Math.max(0, t / d)) : 0;
+  if (window.__seekScrubbing && window.__seekScrubbing()) return;
   $('#vSeek').value = String(Math.round(p * 1000));
   $('#vSeek').style.setProperty('--p', (p * 100) + '%');
   $('#vCur').textContent = fmtClock(t);
@@ -2382,24 +2392,107 @@ $('#vRate').onchange = () => {
   }
   btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPanel(); }, true);
 })();
-$('#vSeek').oninput = () => {
-  const d = Number(V.duration);
-  if (!Number.isFinite(d) || d <= 0) return;
-  V.currentTime = (Number($('#vSeek').value) / 1000) * d;
-  updateSeek();
-};
+(function () {
+  const el = $('#vSeek');
+  if (!el) return;
+  let scrubbing = false;
+  function ratioFromX(clientX) {
+    const r = el.getBoundingClientRect();
+    if (!r.width) return 0;
+    return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+  }
+  function paint(p) {
+    el.style.setProperty('--p', (p * 100) + '%');
+    el.value = String(Math.round(p * 1000));
+    const d = Number(V.duration);
+    if (Number.isFinite(d) && d > 0) $('#vCur').textContent = fmtClock(p * d);
+  }
+  function commit(p) {
+    const d = Number(V.duration);
+    if (Number.isFinite(d) && d > 0) {
+      const t = p * d;
+      try { V.currentTime = t; } catch (e) {}
+      // HLS 跳到未缓冲的分片时会被忽略，手动让 hls.js 从目标位置重新拉流
+      try {
+        if (S.hls && S.hls.startLoad) S.hls.startLoad(Math.max(0, t - 1));
+      } catch (e) {}
+    }
+    scrubbing = false;
+    setTimeout(updateSeek, 60);
+  }
+  // 不依赖原生 range 拖动：WebView 里 range 的拖拽经常吃不到，改成自己算坐标
+  el.addEventListener('pointerdown', function (e) {
+    scrubbing = true;
+    el.setPointerCapture && el.setPointerCapture(e.pointerId);
+    paint(ratioFromX(e.clientX));
+    e.preventDefault();
+  });
+  el.addEventListener('pointermove', function (e) {
+    if (!scrubbing) return;
+    paint(ratioFromX(e.clientX));
+    e.preventDefault();
+  });
+  el.addEventListener('pointerup', function (e) {
+    if (!scrubbing) return;
+    commit(ratioFromX(e.clientX));
+  });
+  el.addEventListener('pointercancel', function () { scrubbing = false; });
+  el.addEventListener('touchstart', function (e) {
+    scrubbing = true;
+    const t = e.touches && e.touches[0];
+    if (t) paint(ratioFromX(t.clientX));
+  }, { passive: true });
+  el.addEventListener('touchmove', function (e) {
+    if (!scrubbing) return;
+    const t = e.touches && e.touches[0];
+    if (t) paint(ratioFromX(t.clientX));
+  }, { passive: true });
+  el.addEventListener('touchend', function (e) {
+    if (!scrubbing) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    commit(t ? ratioFromX(t.clientX) : Number(el.value) / 1000);
+  });
+  window.__seekScrubbing = function () { return scrubbing; };
+})();
 $('#vSeek').onchange = () => saveProgress(true);
-$('#vFull').onclick = async () => {
+$('#vFull').onclick = () => {
   const wrap = $('#videoWrap');
+  // WebView 里 Element.requestFullscreen 不可用，直接交给原生横屏沉浸式
+  if (window.DFZ && window.DFZ.setLandscape) {
+    S.fs = !S.fs;
+    try { window.DFZ.setLandscape(S.fs); } catch (e) {}
+    document.body.classList.toggle('dfz-fs', S.fs);
+    document.body.classList.toggle('is-fullscreen', S.fs);
+    const b = $('#vFull');
+    if (b) b.setAttribute('aria-label', S.fs ? '退出全屏' : '全屏');
+    return;
+  }
   try {
     if (!document.fullscreenElement) {
-      if (wrap.requestFullscreen) await wrap.requestFullscreen();
+      if (wrap.requestFullscreen) wrap.requestFullscreen();
       else if (V.webkitEnterFullscreen) V.webkitEnterFullscreen();
     } else {
-      await document.exitFullscreen();
+      document.exitFullscreen();
     }
   } catch (e) { toast('全屏失败：' + e.message, true); }
 };
+window.__dfzSyncFs = function (on) {
+  S.fs = !!on;
+  document.body.classList.toggle('dfz-fs', S.fs);
+  document.body.classList.toggle('is-fullscreen', S.fs);
+};
+window.addEventListener('resize', function () {
+  if (window.innerHeight > window.innerWidth && document.body.classList.contains('dfz-fs')) {
+    document.body.classList.remove('dfz-fs');
+    document.body.classList.remove('is-fullscreen');
+    S.fs = false;
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  if (window.DFZ && window.DFZ.setLandscape) return;
+  const on = document.fullscreenElement === $('#videoWrap');
+  document.body.classList.toggle('is-fullscreen', on);
+});
 $('#vPip').onclick = async () => {
   try {
     if (!document.pictureInPictureEnabled) { toast('此浏览器不支持画中画', true); return; }
@@ -2407,10 +2500,7 @@ $('#vPip').onclick = async () => {
     else await V.requestPictureInPicture();
   } catch (e) { toast('画中画失败：' + e.message, true); }
 };
-document.addEventListener('fullscreenchange', () => {
-  const on = document.fullscreenElement === $('#videoWrap');
-  document.body.classList.toggle('is-fullscreen', on);
-});
+
 V.addEventListener('timeupdate', () => { updateSeek(); saveProgress(); });
 V.addEventListener('loadedmetadata', () => { updateSeek(); hideVLoading(); applyResume(); });
 V.addEventListener('durationchange', updateSeek);
@@ -2489,5 +2579,6 @@ try {
   document.body.style.setProperty('padding-top', '0', 'important');
 } catch (e) {}
 </script>
+
 </body>
 </html>
