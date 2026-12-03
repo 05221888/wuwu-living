@@ -77,9 +77,21 @@ public class WebBridge {
         web.post(() -> {
             try {
                 web.requestFocus();
-                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                web.requestFocusFromTouch();
+                final android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
                         ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
-                if (imm != null) imm.showSoftInput(web, 0);
+                if (imm == null) return;
+                imm.restartInput(web);
+                imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                // MIUI 上第一次常被吞掉，再补两次
+                web.postDelayed(() -> {
+                    try { imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT); } catch (Exception ignored) { }
+                }, 160);
+                web.postDelayed(() -> {
+                    try {
+                        if (web.getWindowToken() != null) imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_FORCED);
+                    } catch (Exception ignored) { }
+                }, 420);
             } catch (Exception e) {
                 android.util.Log.e("dafeizhu", "kb fail", e);
             }

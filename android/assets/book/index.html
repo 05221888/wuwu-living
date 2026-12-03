@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#f3eee4">
 <title>书房 · 大肥猪</title>
 <style>
+  *:focus{outline:none !important}
+  button:focus,button:focus-visible,.btn:focus{outline:none}
   :root{
     --cream:#f3eee4; --card:#fffdf8; --line:#e6ddcd; --ink:#2b2622; --sub:#7a6f60;
     --faint:#a39784; --accent:#c96f4a; --accent-soft:#f0d9cd; --r:18px;
@@ -52,7 +54,7 @@
     flex:1;text-align:center;font-weight:500;font-size:13.5px;color:var(--sub);
     padding:9px 0;border-radius:10px;transition:.18s;
   }
-  .seg b.on{background:var(--ink);color:#f8f3e8;font-weight:600}
+  .seg b.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600;box-shadow:0 6px 16px rgba(233,84,31,.28)}
 
   /* ── 列表 ── */
   .card{
@@ -99,7 +101,8 @@
   .dt .row{margin-top:10px;display:flex}
   .btn{
     border:none;border-radius:12px;padding:10px 16px;font-size:13.5px;letter-spacing:.03em;
-    background:var(--ink);color:#f8f3e8;
+    background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;
+    box-shadow:0 8px 18px rgba(233,84,31,.24);
   }
   .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--sub);margin-left:8px}
   .intro-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:14px}
@@ -185,7 +188,7 @@
   <header class="top">
     <a class="back" id="backHome" href="javascript:void(0)" aria-label="回客厅">←</a>
     <div class="titles"><h1>书房</h1><em>reading room</em></div>
-    <div class="badge"><i></i>1 个书源</div>
+    <div class="badge"><i></i>在线书库</div>
   </header>
 
   <div class="searchbar">
@@ -229,7 +232,8 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="/book/server.js?v=1"></script>
+<script src="/book/legado.js?v=1"></script>
+<script src="/book/server.js?v=2"></script>
 <script>
 (function () {
   var view = document.getElementById('view');
@@ -354,16 +358,26 @@
     var q = kw.value.trim();
     if (!q) { toast('先输入书名'); return; }
     setTab('search', true);
+    var seq = (state._seq = (state._seq || 0) + 1);
     view.innerHTML = '<div class="loading">正在搜「' + esc(q) + '」…</div>';
-    window.BOOK.search(q).then(function (r) {
-      if (!r.items.length) {
-        view.innerHTML = '<div class="empty"><b>没有找到</b>换个短一点的关键词，比如只输书名的前两个字。</div>';
+    var painted = false;
+    function paint(items, done) {
+      if (seq !== state._seq) return;
+      if (!items.length) {
+        if (done) view.innerHTML = '<div class="empty"><b>没有找到</b>换个关键词试试，比如只输书名前两个字。</div>';
         return;
       }
-      view.innerHTML = '<div class="sec">找到 ' + r.items.length + ' 本</div>'
-        + r.items.map(function (b) { return cardHtml(b, false); }).join('');
+      painted = true;
+      view.innerHTML = '<div class="sec">找到 ' + items.length + ' 本' + (done ? '' : '，还在收…') + '</div>'
+        + items.map(function (b) { return cardHtml(b, false); }).join('');
+    }
+    window.BOOK.search(q, function (items) {
+      if (items && items.length) paint(items, false);
+    }).then(function (r) {
+      paint(r.items || [], true);
     }).catch(function () {
-      view.innerHTML = '<div class="empty">搜索失败，网络或书源暂时不通。</div>';
+      if (seq !== state._seq) return;
+      if (!painted) view.innerHTML = '<div class="empty">搜索失败，网络暂时不通，稍后再试。</div>';
     });
   }
 
@@ -492,7 +506,7 @@
       document.getElementById('rdShelf').textContent = inS ? '已在书架' : '加书架';
       document.getElementById('rdShelf').className = inS ? 't done' : 't';
     }).catch(function () {
-      document.getElementById('rdBody').innerHTML = '<p style="text-indent:0">这一章取不到，可能是源站限制了，换下一章试试。</p>';
+      document.getElementById('rdBody').innerHTML = '<p style="text-indent:0">这一章取不到，换下一章试试。</p>';
     });
   }
 
@@ -612,7 +626,7 @@
     else if (tab === 'discover') renderDiscover();
     else if (tab === 'search' && !keepInput) {
       if (kw.value.trim()) { doSearch(); return; }
-      view.innerHTML = '<div class="empty"><b>搜点什么</b>输入书名或作者，书源里翻出来的都能直接读。</div>';
+      view.innerHTML = '<div class="empty"><b>搜点什么</b>输入书名或作者，直接开始读。</div>';
     }
   }
   seg.addEventListener('click', function (e) {

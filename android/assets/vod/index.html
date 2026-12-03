@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="bento">
 <head>
 <script>
 /* 老版 WebView 兼容垫片（Chrome<85 没有 Promise.any / AggregateError） */
@@ -55,7 +55,7 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0d0b">
+<meta name="theme-color" content="#f3eee4">
 <script>try{if(window.top!==window)document.documentElement.setAttribute("data-embedded","1")}catch(e){document.documentElement.setAttribute("data-embedded","1")}</script>
 <title>放映室 · 看视频</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%230a0d0b'/><path d='M36 24l40 26-40 26z' fill='%23efe9dd'/></svg>">
@@ -70,24 +70,24 @@
    ───────────────────────────────────────────────────────────── */
 
 :root{
-  --bg:#0a0d0b;
-  --bg2:#0e1210;
-  --panel:#111512;
-  --panel2:#161a17;
-  --ink:#efe9dd;
-  --sub:#c8c0b2;
-  --muted:#a8a196;
-  --faint:#857f74;
-  --line:rgba(239,233,221,.16);
-  --line2:rgba(239,233,221,.075);
-  --a:#b9a6d3;
-  --a-soft:rgba(185,166,211,.12);
-  --a-edge:rgba(185,166,211,.34);
-  --coral:#dd7768;
-  --coral-soft:rgba(221,119,104,.12);
-  --brass:#c4a36e;
-  --brass-soft:rgba(196,163,110,.11);
-  --shadow:0 24px 70px rgba(0,0,0,.48);
+  --bg:#f3eee4;
+  --bg2:#f8f3ea;
+  --panel:#fffdf9;
+  --panel2:#f7f2e8;
+  --ink:#1b1813;
+  --sub:#4a443a;
+  --muted:#6f685c;
+  --faint:#9a9284;
+  --line:rgba(27,24,19,.14);
+  --line2:rgba(27,24,19,.08);
+  --a:#d9642f;
+  --a-soft:rgba(217,100,47,.12);
+  --a-edge:rgba(217,100,47,.30);
+  --coral:#d0523c;
+  --coral-soft:rgba(208,82,60,.12);
+  --brass:#b98a4e;
+  --brass-soft:rgba(185,138,78,.12);
+  --shadow:0 24px 60px rgba(120,96,66,.16);
   --serif:"Songti SC","STSong","Noto Serif SC",serif;
   --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
@@ -102,7 +102,7 @@
   --ok:#9cbaa0;
   --warn:var(--brass);
   --card:var(--panel2);
-  --card2:#1b201c;
+  --card2:#f0e9dd;
   --r:2px;
   --sh:0 18px 50px rgba(0,0,0,.42);
 }
@@ -116,7 +116,7 @@ body{
   background:
     radial-gradient(1050px 620px at 6% -12%,rgba(196,163,110,.085),transparent 66%),
     radial-gradient(900px 600px at 102% -4%,rgba(185,166,211,.105),transparent 70%),
-    linear-gradient(180deg,#0a0d0b 0%,#0b0f0d 48%,#090c0a 100%);
+    linear-gradient(180deg,#f3eee4 0%,#f6f1e7 48%,#f3eee4 100%);
   color:var(--ink);
   font-family:var(--sans);
   font-size:13px;
@@ -135,8 +135,8 @@ a{color:inherit}
 ::selection{background:var(--a-soft);color:var(--ink)}
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:rgba(239,233,221,.14);border-radius:99px}
-::-webkit-scrollbar-thumb:hover{background:rgba(239,233,221,.24)}
+::-webkit-scrollbar-thumb{background:rgba(27,24,19,.14);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(27,24,19,.24)}
 :focus-visible{outline:2px solid var(--a-edge);outline-offset:2px}
 
 /* ── 与客厅外壳共存：视频房只保留页面自己的顶栏，消除双层头栏 ── */
@@ -145,7 +145,7 @@ html body[data-room="vod"].ww-shell{
   background:
     radial-gradient(1050px 620px at 6% -12%,rgba(196,163,110,.085),transparent 66%),
     radial-gradient(900px 600px at 102% -4%,rgba(185,166,211,.105),transparent 70%),
-    linear-gradient(180deg,#0a0d0b 0%,#0b0f0d 48%,#090c0a 100%)!important;
+    linear-gradient(180deg,#f3eee4 0%,#f6f1e7 48%,#f3eee4 100%)!important;
 }
 html body[data-room="vod"].ww-shell .ww-bar{display:none!important}
 html body[data-room="vod"].ww-shell #main{
@@ -164,7 +164,7 @@ body.ww-shell .ww-foot{flex:0 0 auto;position:relative;z-index:2}
   gap:16px;
   padding:0 22px;
   border-bottom:1px solid var(--line2);
-  background:rgba(10,13,11,.86);
+  background:rgba(243,238,228,.86);
   backdrop-filter:blur(18px) saturate(135%);
   -webkit-backdrop-filter:blur(18px) saturate(135%);
 }
@@ -190,7 +190,7 @@ body.ww-shell .ww-foot{flex:0 0 auto;position:relative;z-index:2}
   transition:.16s var(--ease);
 }
 #homeLink span{color:var(--brass);font-size:12px;line-height:1}
-#homeLink:hover{color:var(--ink);border-color:var(--line2);background:rgba(239,233,221,.035)}
+#homeLink:hover{color:var(--ink);border-color:var(--line2);background:rgba(27,24,19,.035)}
 html[data-embedded] #homeLink{display:none!important}
 #brand .brand-rule{width:1px;height:18px;background:var(--line2);flex:0 0 auto}
 body:not(.ww-shell) .brand-rule{display:none}
@@ -223,7 +223,7 @@ body:not(.ww-shell) .brand-rule{display:none}
   padding:0 14px;
   border:1px solid var(--line);
   border-radius:2px;
-  background:rgba(239,233,221,.035);
+  background:rgba(27,24,19,.035);
   color:var(--ink);
   font-size:13px;
   letter-spacing:.02em;
@@ -231,7 +231,7 @@ body:not(.ww-shell) .brand-rule{display:none}
   transition:border-color .18s var(--ease),background .18s var(--ease);
 }
 #kw::placeholder{color:var(--faint);letter-spacing:.04em}
-#kw:focus{border-color:rgba(196,163,110,.55);background:rgba(239,233,221,.055)}
+#kw:focus{border-color:rgba(196,163,110,.55);background:rgba(27,24,19,.055)}
 #srcSel{
   flex:0 0 auto;
   height:38px;
@@ -239,7 +239,7 @@ body:not(.ww-shell) .brand-rule{display:none}
   padding:0 26px 0 10px;
   border:1px solid var(--line);
   border-radius:2px;
-  background:rgba(239,233,221,.035);
+  background:rgba(27,24,19,.035);
   color:var(--sub);
   font-size:11.5px;
   outline:none;
@@ -281,13 +281,13 @@ body.detail-on #backResults{display:inline-flex}
   padding:0 12px;
   border:1px solid var(--line2);
   border-radius:2px;
-  background:rgba(239,233,221,.025);
+  background:rgba(27,24,19,.025);
   color:var(--sub);
   font-size:11.5px;
   letter-spacing:.03em;
   transition:border-color .18s var(--ease),color .18s var(--ease),background .18s var(--ease);
 }
-#poolBtn:hover{border-color:var(--line);color:var(--ink);background:rgba(239,233,221,.045)}
+#poolBtn:hover{border-color:var(--line);color:var(--ink);background:rgba(27,24,19,.045)}
 #poolDot{
   display:inline-block;
   width:6px;height:6px;
@@ -312,7 +312,7 @@ body.detail-on #backResults{display:inline-flex}
   min-height:0;
   flex-direction:column;
   border-right:1px solid var(--line2);
-  background:linear-gradient(180deg,rgba(17,21,18,.66),rgba(10,13,11,.52));
+  background:linear-gradient(180deg,rgba(255,253,249,.66),rgba(243,238,228,.52));
   backdrop-filter:blur(8px);
   -webkit-backdrop-filter:blur(8px);
 }
@@ -508,8 +508,8 @@ body.searching #vr-board{display:none!important}
   cursor:pointer;
   transition:background .18s var(--ease),border-color .18s var(--ease),transform .18s var(--ease);
 }
-.item:hover{background:rgba(239,233,221,.045);border-color:var(--line2)}
-.item.on{background:linear-gradient(90deg,var(--a-soft),rgba(239,233,221,.018));border-color:var(--a-edge)}
+.item:hover{background:rgba(27,24,19,.045);border-color:var(--line2)}
+.item.on{background:linear-gradient(90deg,var(--a-soft),rgba(27,24,19,.018));border-color:var(--a-edge)}
 .item .poster{
   flex:0 0 60px;
   width:60px;
@@ -519,7 +519,7 @@ body.searching #vr-board{display:none!important}
   overflow:hidden;
   background:
     linear-gradient(145deg,rgba(185,166,211,.18),rgba(196,163,110,.12) 48%,rgba(255,255,255,.03)),
-    #1a1c1a;
+    #f0e9dd;
   color:var(--sub);
   font-family:var(--serif);
   font-size:18px;
@@ -575,8 +575,8 @@ body.searching #vr-board{display:none!important}
 .item .tag.more{border-style:dashed}
 .sk-item{pointer-events:none;opacity:.72}
 .sk-item .poster,.sk-item .nm,.sk-item .sub,.sk-item .tag{
-  background:linear-gradient(90deg,transparent 0%,rgba(239,233,221,.1) 42%,transparent 76%);
-  background-color:rgba(239,233,221,.055);
+  background:linear-gradient(90deg,transparent 0%,rgba(27,24,19,.1) 42%,transparent 76%);
+  background-color:rgba(27,24,19,.055);
   background-size:220% 100%;
   animation:shimmer 1.5s infinite;
   color:transparent!important;
@@ -615,7 +615,7 @@ body.searching #vr-board{display:none!important}
   align-items:center;justify-content:center;
   background:
     linear-gradient(145deg,rgba(185,166,211,.16),rgba(196,163,110,.1) 55%,rgba(5,8,6,.9)),
-    #101511;
+    #fffdf9;
   background-size:cover;
   background-position:center;
   pointer-events:none;
@@ -630,7 +630,7 @@ body.searching #vr-board{display:none!important}
   position:relative;z-index:1;
   font-family:var(--serif);
   font-size:34px;
-  color:rgba(239,233,221,.5);
+  color:rgba(27,24,19,.5);
   letter-spacing:.12em;
 }
 .v-poster.has-image span{display:none}
@@ -640,7 +640,7 @@ body.searching #vr-board{display:none!important}
   display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
   padding:16px 18px 32px;
   pointer-events:none;
-  background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,.22) 48%,transparent);
+  background:linear-gradient(180deg,rgba(120,96,66,.18),rgba(0,0,0,.22) 48%,transparent);
 }
 .v-now{min-width:0}
 .v-kicker{
@@ -657,12 +657,12 @@ body.searching #vr-board{display:none!important}
   font-size:16px;
   letter-spacing:.06em;
   color:var(--ink);
-  text-shadow:0 1px 16px rgba(0,0,0,.55);
+  text-shadow:0 1px 16px rgba(120,96,66,.14);
 }
 #vEp{
   display:inline;
   margin-left:8px;
-  color:rgba(239,233,221,.64);
+  color:rgba(27,24,19,.64);
   font-size:10.5px;
   letter-spacing:.04em;
 }
@@ -671,10 +671,10 @@ body.searching #vr-board{display:none!important}
   display:inline-flex;align-items:center;gap:6px;
   margin-top:2px;
   padding:4px 7px;
-  border:1px solid rgba(239,233,221,.18);
+  border:1px solid rgba(27,24,19,.18);
   border-radius:2px;
   background:rgba(0,0,0,.28);
-  color:rgba(239,233,221,.7);
+  color:rgba(27,24,19,.7);
   font-size:8px;letter-spacing:.15em;
 }
 .v-live i{width:5px;height:5px;border-radius:50%;background:var(--a);box-shadow:0 0 8px var(--a)}
@@ -692,7 +692,7 @@ body.searching #vr-board{display:none!important}
 .v-loading.show{display:flex}
 .v-spinner{
   width:18px;height:18px;
-  border:1px solid rgba(239,233,221,.2);
+  border:1px solid rgba(27,24,19,.2);
   border-top-color:var(--brass);
   border-radius:50%;
   animation:spin .8s linear infinite;
@@ -708,7 +708,7 @@ body.searching #vr-board{display:none!important}
 #vBigPlay span{
   display:flex;align-items:center;justify-content:center;
   width:62px;height:62px;
-  border:1px solid rgba(239,233,221,.35);
+  border:1px solid rgba(27,24,19,.35);
   border-radius:50%;
   background:rgba(8,11,9,.46);
   backdrop-filter:blur(8px);
@@ -720,7 +720,7 @@ body.searching #vr-board{display:none!important}
   position:absolute;left:0;right:0;bottom:0;
   z-index:4;
   padding:34px 16px 12px;
-  background:linear-gradient(0deg,rgba(0,0,0,.86) 0%,rgba(0,0,0,.48) 52%,transparent 100%);
+  background:linear-gradient(0deg,rgba(120,96,66,.22) 0%,rgba(120,96,66,.20) 52%,transparent 100%);
 }
 #vSeek{
   --p:0%;
@@ -735,20 +735,20 @@ body.searching #vr-board{display:none!important}
 #vSeek::-webkit-slider-runnable-track{
   height:2px;
   border-radius:99px;
-  background:linear-gradient(90deg,var(--coral) 0%,var(--coral) var(--p),rgba(239,233,221,.24) var(--p),rgba(239,233,221,.24) 100%);
+  background:linear-gradient(90deg,var(--coral) 0%,var(--coral) var(--p),rgba(27,24,19,.24) var(--p),rgba(27,24,19,.24) 100%);
 }
 #vSeek::-webkit-slider-thumb{
   -webkit-appearance:none;appearance:none;
   width:10px;height:10px;
   margin-top:-4px;
-  border:1px solid rgba(0,0,0,.35);
+  border:1px solid rgba(120,96,66,.12);
   border-radius:50%;
   background:var(--ink);
   box-shadow:0 0 0 3px rgba(221,119,104,.16);
 }
-#vSeek::-moz-range-track{height:2px;border-radius:99px;background:rgba(239,233,221,.24)}
+#vSeek::-moz-range-track{height:2px;border-radius:99px;background:rgba(27,24,19,.24)}
 #vSeek::-moz-range-progress{height:2px;border-radius:99px;background:var(--coral)}
-#vSeek::-moz-range-thumb{width:10px;height:10px;border:1px solid rgba(0,0,0,.35);border-radius:50%;background:var(--ink)}
+#vSeek::-moz-range-thumb{width:10px;height:10px;border:1px solid rgba(120,96,66,.12);border-radius:50%;background:var(--ink)}
 .v-row{
   display:flex;
   align-items:center;
@@ -763,21 +763,21 @@ body.searching #vr-board{display:none!important}
   border:1px solid transparent;
   border-radius:2px;
   background:transparent;
-  color:rgba(239,233,221,.86);
+  color:rgba(27,24,19,.86);
   transition:background .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease);
 }
-.v-btn:hover{background:rgba(239,233,221,.09);border-color:rgba(239,233,221,.16);color:var(--ink)}
+.v-btn:hover{background:rgba(27,24,19,.09);border-color:rgba(27,24,19,.16);color:var(--ink)}
 .v-btn svg{width:16px;height:16px;display:block}
 .v-time{
   flex:0 0 auto;
   min-width:37px;
-  color:rgba(239,233,221,.78);
+  color:rgba(27,24,19,.78);
   font-size:10.5px;
   font-variant-numeric:tabular-nums;
   letter-spacing:.03em;
   text-align:center;
 }
-.v-slash{color:rgba(239,233,221,.35);font-size:9px}
+.v-slash{color:rgba(27,24,19,.35);font-size:9px}
 .v-spacer{flex:1 1 auto}
 .v-vol{display:flex;align-items:center;gap:1px;flex:0 1 auto}
 #vVol{
@@ -788,10 +788,10 @@ body.searching #vr-board{display:none!important}
   background:transparent;
   cursor:pointer;
 }
-#vVol::-webkit-slider-runnable-track{height:2px;border-radius:99px;background:linear-gradient(90deg,rgba(239,233,221,.48) 0%,rgba(239,233,221,.48) var(--v),rgba(239,233,221,.18) var(--v),rgba(239,233,221,.18) 100%)}
+#vVol::-webkit-slider-runnable-track{height:2px;border-radius:99px;background:linear-gradient(90deg,rgba(27,24,19,.48) 0%,rgba(27,24,19,.48) var(--v),rgba(27,24,19,.18) var(--v),rgba(27,24,19,.18) 100%)}
 #vVol::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:7px;height:7px;margin-top:-2.5px;border-radius:50%;background:var(--ink)}
-#vVol::-moz-range-track{height:2px;border-radius:99px;background:rgba(239,233,221,.18)}
-#vVol::-moz-range-progress{height:2px;border-radius:99px;background:rgba(239,233,221,.48)}
+#vVol::-moz-range-track{height:2px;border-radius:99px;background:rgba(27,24,19,.18)}
+#vVol::-moz-range-progress{height:2px;border-radius:99px;background:rgba(27,24,19,.48)}
 #vVol::-moz-range-thumb{width:7px;height:7px;border:0;border-radius:50%;background:var(--ink)}
 #vRate{
   height:28px;
@@ -799,13 +799,13 @@ body.searching #vr-board{display:none!important}
   border:1px solid transparent;
   border-radius:2px;
   background:transparent;
-  color:rgba(239,233,221,.78);
+  color:rgba(27,24,19,.78);
   font-size:10.5px;
   outline:none;
   cursor:pointer;
 }
-#vRate:hover{border-color:rgba(239,233,221,.18);background:rgba(239,233,221,.08)}
-#vRate option{background:#111512;color:var(--ink)}
+#vRate:hover{border-color:rgba(27,24,19,.18);background:rgba(27,24,19,.08)}
+#vRate option{background:#fffdf9;color:var(--ink)}
 body.is-fullscreen #videoWrap{aspect-ratio:auto;width:100vw;height:100vh;border:0;border-radius:0;box-shadow:none}
 body.is-fullscreen #video{height:100vh}
 #videoWrap:fullscreen{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:#000}
@@ -828,7 +828,7 @@ body.is-fullscreen #video{height:100vh}
   padding:0 8px;
   border:1px solid var(--line2);
   border-radius:2px;
-  background:rgba(239,233,221,.025);
+  background:rgba(27,24,19,.025);
 }
 .p-chip>span{color:var(--muted);font-size:9px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
 #srcSelPlay,#epSelPlay{
@@ -843,7 +843,7 @@ body.is-fullscreen #video{height:100vh}
   outline:none;
   cursor:pointer;
 }
-#srcSelPlay option,#epSelPlay option{background:#111512;color:var(--ink)}
+#srcSelPlay option,#epSelPlay option{background:#fffdf9;color:var(--ink)}
 #reload,#nextEp{
   height:28px;
   padding:0 11px;
@@ -894,7 +894,7 @@ body.is-fullscreen #video{height:100vh}
   border-radius:3px;
   background:
     linear-gradient(145deg,rgba(185,166,211,.2),rgba(196,163,110,.12) 52%,rgba(255,255,255,.03)),
-    #1a1d1a;
+    #f0e9dd;
   color:var(--sub);
   font-family:var(--serif);
   font-size:22px;
@@ -984,13 +984,13 @@ body.is-fullscreen #video{height:100vh}
   height:34px;
   border:1px solid var(--line2);
   border-radius:2px;
-  background:rgba(239,233,221,.025);
+  background:rgba(27,24,19,.025);
   color:var(--sub);
   font-size:11.5px;
   letter-spacing:.02em;
   transition:.16s var(--ease);
 }
-.ep:hover{border-color:var(--line);color:var(--ink);background:rgba(239,233,221,.06)}
+.ep:hover{border-color:var(--line);color:var(--ink);background:rgba(27,24,19,.06)}
 .ep.on{border-color:var(--a-edge);background:var(--a-soft);color:#e8def5}
 .ep .k{margin-left:5px;color:var(--faint);font-size:8.5px}
 
@@ -1011,7 +1011,7 @@ body.is-fullscreen #video{height:100vh}
   overflow-y:auto;
   border:1px solid var(--line);
   border-radius:3px;
-  background:linear-gradient(180deg,#141814,#101411);
+  background:linear-gradient(180deg,#f6f1e7,#fffdf9);
   box-shadow:var(--shadow);
   padding:22px 24px 24px;
 }
@@ -1029,7 +1029,7 @@ body.is-fullscreen #video{height:100vh}
   padding:0;border:1px solid var(--line2);border-radius:2px;
   background:transparent;color:var(--muted);font-size:17px;line-height:1;
 }
-#modalClose:hover{color:var(--ink);border-color:var(--line);background:rgba(239,233,221,.05)}
+#modalClose:hover{color:var(--ink);border-color:var(--line);background:rgba(27,24,19,.05)}
 .pool-row{
   display:grid;
   grid-template-columns:minmax(0,1fr) 82px 64px;
@@ -1056,7 +1056,7 @@ body.is-fullscreen #video{height:100vh}
 .st{display:inline-block;padding:3px 8px;border-radius:2px;font-size:10.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
 .st.ok{color:#c8d8c5;background:rgba(113,148,111,.16);border:1px solid rgba(113,148,111,.3)}
 .st.cool{color:#e0cca8;background:var(--brass-soft);border:1px solid rgba(196,163,110,.3)}
-.st.off{color:var(--muted);background:rgba(239,233,221,.06);border:1px solid var(--line2)}
+.st.off{color:var(--muted);background:rgba(27,24,19,.06);border:1px solid var(--line2)}
 
 
 /* ── toast ──────────────────────────────────────────────── */
@@ -1067,7 +1067,7 @@ body.is-fullscreen #video{height:100vh}
   padding:9px 14px;
   border:1px solid var(--line);
   border-radius:2px;
-  background:rgba(17,21,18,.92);
+  background:rgba(255,253,249,.92);
   box-shadow:0 8px 26px rgba(0,0,0,.4);
   color:var(--ink);
   font-size:11.5px;
@@ -1170,8 +1170,62 @@ body.is-fullscreen #video{height:100vh}
   #top{
     -webkit-backdrop-filter:none!important;
     backdrop-filter:none!important;
-    background:rgba(10,13,11,.94)!important;
+    background:rgba(243,238,228,.94)!important;
   }
+*:focus{outline:none!important}
+</style>
+
+<style>
+/* ── 奶油覆盖（与听音乐同款色板） ─────────────────── */
+html,body{background:#f3eee4;color:var(--ink)}
+body::before{background:
+  radial-gradient(900px 520px at 12% -8%, rgba(232,168,96,.20), transparent 66%),
+  radial-gradient(760px 480px at 92% 4%, rgba(226,138,96,.14), transparent 64%),
+  linear-gradient(180deg,#faf6ee 0%,#f2ece1 100%)}
+.main,#app,.wrap,.page{background:transparent}
+.list-foot{color:var(--faint)}
+.v-btn,#vRate,button,select{color:var(--ink)}
+#vRate option{background:#fffdf9;color:var(--ink)}
+.card,.item,.ep, .res, .sheet, .modal, dialog{background:var(--panel);border-color:var(--line2);box-shadow:0 10px 26px rgba(120,96,66,.10)}
+.hd,.chip,.tag{background:rgba(27,24,19,.05);border-color:rgba(27,24,19,.12);color:var(--muted)}
+#player, .player, .v-wrap{background:#0b0b0f}
+.item{background:var(--panel);border:1px solid var(--line2);border-radius:18px;box-shadow:0 8px 22px rgba(120,96,66,.07);margin:0 0 10px;padding:12px}
+.item.on{background:linear-gradient(90deg,var(--a-soft),#fffdf9);border-color:var(--a-edge)}
+.item .nm{color:var(--ink)}
+.item .sub{color:var(--muted)}
+.item .tag{background:rgba(27,24,19,.05);border:1px solid rgba(27,24,19,.10);color:var(--muted);border-radius:8px;padding:2px 7px;font-size:11px}
+.item .tag.src{display:none}
+.item .tag.more{color:var(--brass);background:rgba(185,138,78,.10);border-color:rgba(185,138,78,.22)}
+.item .poster{border-radius:12px;overflow:hidden;box-shadow:0 8px 18px rgba(120,96,66,.16)}
+
+/* 播放器内部保持深底浅字 */
+#player,.v-shell,.v-stage{background:#0b0b0f}
+.v-top,.v-kicker,.v-now b,.v-now span,.v-live,.v-time,.v-time b{color:#efe9dd}
+.v-kicker{color:rgba(239,233,221,.62)}
+.v-btn{color:#efe9dd;border-color:rgba(239,233,221,.16);background:rgba(239,233,221,.06)}
+.v-btn:hover{background:rgba(239,233,221,.12);color:#fff}
+.v-slash{color:rgba(239,233,221,.4)}
+.v-bottom{background:linear-gradient(180deg,rgba(8,8,12,0),rgba(8,8,12,.72))}
+.v-loading b,.v-loading span{color:#efe9dd}
+.v-loading{color:#efe9dd}
+
+.epGroup h4{color:var(--muted);border-color:var(--line2)}
+.ep{background:#fffdf9;border:1px solid rgba(27,24,19,.12);color:#3b352c;border-radius:10px}
+.ep:hover{background:#fff;border-color:var(--a-edge)}
+.ep.on{background:var(--a-soft);border-color:var(--a-edge);color:#b8501f;font-weight:600}
+.v-top{background:linear-gradient(180deg,rgba(8,8,12,.70),rgba(8,8,12,0))}
+.v-prog,.v-progress{background:rgba(239,233,221,.22)}
+
+.v-now b,.v-now span{color:#f4efe6 !important;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.v-now span{color:rgba(244,239,230,.78) !important}
+.v-kicker{color:rgba(244,239,230,.8) !important;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+
+.v-rate-btn{min-width:38px;font-size:11px;letter-spacing:.02em}
+.ratePanel{position:fixed;z-index:2147483000;display:flex;flex-direction:column;gap:2px;padding:7px;
+  background:rgba(253,249,242,.98);border:1px solid rgba(27,24,19,.12);border-radius:16px;
+  box-shadow:0 18px 40px rgba(120,96,66,.22);backdrop-filter:blur(12px)}
+.ratePanel button{all:unset;padding:9px 24px;border-radius:10px;font-size:14px;text-align:center;color:#3b352c;min-width:70px}
+.ratePanel button.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600}
 </style>
 </head>
 <body>
@@ -1184,12 +1238,12 @@ body.is-fullscreen #video{height:100vh}
   </div>
   <div id="searchWrap">
     <input id="kw" type="search" placeholder="搜片名 / 演员 / 关键词" autocomplete="off" spellcheck="false">
-    <select id="srcSel" title="片源"><option value="">全部源</option></select>
+    <select id="srcSel" title="片源" style="display:none"><option value="">全部源</option></select>
     <button id="go" type="button">找片</button>
   </div>
   <div id="topRight">
     <button id="backResults" type="button" aria-label="返回片库">‹ 片库</button>
-    <button id="poolBtn" type="button" title="线路池状态"><span id="poolDot"></span><span id="poolTxt">源状态</span></button>
+    <button id="poolBtn" type="button" title="线路池状态" style="display:none"><span id="poolDot"></span><span id="poolTxt">源状态</span></button>
   </div>
 </header>
 
@@ -1200,7 +1254,7 @@ body.is-fullscreen #video{height:100vh}
       <span id="listStat">—</span>
     </div>
     <div id="list"></div>
-    <div class="list-foot">多源聚合 · 自动换源 · HLS</div>
+    <div class="list-foot">海量影视 · 高清在线</div>
   </aside>
 
   <section id="viewPane">
@@ -1209,7 +1263,7 @@ body.is-fullscreen #video{height:100vh}
       <div class="empty-eyebrow">FIVE FIVE · SCREENING ROOM</div>
       <div class="big">今晚，挑一部。</div>
       <p class="h">搜片名、演员或关键词。线路自己挑，字幕和进度留在这里。</p>
-      <div class="empty-meta"><span><i></i>07 个源</span><span class="sep">/</span><span>自动换源</span><span class="sep">/</span><span>片库每日更新</span></div>
+      <div class="empty-meta"><span><i></i>线路自动挑</span><span class="sep">/</span><span>片库每日更新</span></div>
     </div>
 
     <div id="searchHint">
@@ -1255,7 +1309,8 @@ body.is-fullscreen #video{height:100vh}
               </button>
               <input id="vVol" type="range" min="0" max="100" step="1" value="80" aria-label="音量">
             </div>
-            <select id="vRate" title="倍速">
+            <button id="vRateBtn" class="v-btn v-rate-btn" type="button" aria-label="倍速">1×</button>
+            <select id="vRate" title="倍速" style="display:none">
               <option value="0.75">0.75×</option>
               <option value="1" selected>1×</option>
               <option value="1.25">1.25×</option>
@@ -1531,7 +1586,7 @@ async function doSearch() {
     $('#listStat').textContent = e.status ? 'HTTP ' + e.status : '未完成';
     $('#hintTitle').textContent = e.isTimeout ? '片源都在忙，这次没赶上。' : '这次没检索到结果。';
     $('#hintText').textContent = e.isTimeout
-      ? '点「检索」再来一次；常走的那几个源慢时就会这样，不是搜不到片。'
+      ? '点「检索」再来一次；线路偶尔会慢一点，不是搜不到片。'
       : (e.message || '换个关键词，或点右上角看看线路池。');
     toast(e.message, true);
   } finally {
@@ -1599,9 +1654,7 @@ function renderList(j) {
   // 流式阶段：stats 里只有已回来的源，pending 是还没回的。写明「N 个源还在路上」，
   // 不让用户以为已经搜完了（旧实现等齐才显示，自然没有这个问题）。
   const pending = Number(j.pending || 0);
-  $('#listStat').innerHTML = '<b>' + j.merged + '</b> 部 · ' + okN + '/' + (j.totalSources || (okN + pending)) + ' 源'
-    + (pending ? ' · 还有 ' + pending + ' 个在路上' : '')
-    + ' · ' + j.ms + 'ms';
+  $('#listStat').innerHTML = '<b>' + j.merged + '</b> 部' + (pending ? ' · 还在搜…' : '');
 
   const has = j.items.length > 0;
   $('#hintNo').textContent = has ? String(j.merged || j.items.length) : '0';
@@ -1641,10 +1694,7 @@ function renderList(j) {
     sub.textContent = [it.year, it.area, it.type].filter(Boolean).join(' · ') || it.sub || '';
     const tags = ce('div', 'tags');
     if (it.remarks) { const t = ce('span', 'tag rm'); t.textContent = it.remarks; tags.appendChild(t); }
-    for (const src of it.sources.slice(0, 3)) {
-      const t = ce('span', 'tag src'); t.textContent = src.sourceName; tags.appendChild(t);
-    }
-    if (it.sources.length > 3) { const t = ce('span', 'tag more'); t.textContent = '+' + (it.sources.length - 3); tags.appendChild(t); }
+    if (it.sources.length > 1) { const t = ce('span', 'tag more'); t.textContent = it.sources.length + ' 条线路'; tags.appendChild(t); }
 
     meta.append(top, sub, tags);
     d.append(poster, meta);
@@ -1854,18 +1904,15 @@ async function toggleTrack() {
 }
 
 function sourceLabel(s) {
-  const arr = (S.cur && Array.isArray(S.cur.sources)) ? S.cur.sources : [];
   const flag = String(s.flag || s.source || '').toLowerCase();
-  const hit = arr.find(function (x) {
-    const key = String(x.source || '').toLowerCase();
+  const detail = (S.detail && Array.isArray(S.detail.sources)) ? S.detail.sources : [];
+  const arr = (S.cur && Array.isArray(S.cur.sources)) ? S.cur.sources : detail;
+  let idx = arr.findIndex(function (x) {
+    const key = String(x.source || x.flag || '').toLowerCase();
     return key && (flag === key || flag.indexOf(key) === 0 || key.indexOf(flag) === 0);
   });
-  if (hit && (hit.sourceName || hit.name)) return hit.sourceName || hit.name;
-  if (S.usedSource && S.usedSource.sourceName) {
-    const usedKey = String(S.usedSource.source || '').toLowerCase();
-    if (usedKey && flag.indexOf(usedKey) === 0) return S.usedSource.sourceName;
-  }
-  return s.flag || s.source || '线路';
+  if (idx < 0) idx = arr.findIndex(function (x) { return x === s; });
+  return idx >= 0 ? ('线路 ' + (idx + 1)) : '线路';
 }
 
 function shortName(name, idx) {
@@ -1886,12 +1933,12 @@ function renderEps(detail) {
 
   srcs.forEach((s, i) => {
     const o = ce('option'); o.value = i;
-    o.textContent = sourceLabel(s) + '（' + s.episodes.length + '集）';
+    o.textContent = '线路 ' + (i + 1) + '（' + s.episodes.length + '集）';
     sp.appendChild(o);
 
     const g = ce('div', 'epGroup');
     const h = ce('h4');
-    h.innerHTML = esc(sourceLabel(s)) + '<span class="n">' + s.episodes.length + ' 集</span>';
+    h.innerHTML = '线路 ' + (i + 1) + '<span class="n">' + s.episodes.length + ' 集</span>';
     g.appendChild(h);
 
     const list = ce('div', 'epList');
@@ -2295,9 +2342,46 @@ $('#vRate').onchange = () => {
   const rate = Number($('#vRate').value);
   if (Number.isFinite(rate) && rate > 0) {
     V.playbackRate = rate;
+    const btn = $('#vRateBtn');
+    if (btn) btn.textContent = (rate === 1 ? '1' : String(rate)) + '×';
     try { localStorage.setItem(RATE_KEY, String(rate)); } catch {}
   }
 };
+
+/* 奶油倍速面板（替掉原生 select 弹窗） */
+(function () {
+  const btn = $('#vRateBtn'), sel = $('#vRate');
+  if (!btn || !sel) return;
+  const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  let panel = null;
+  function close() { if (panel) { panel.remove(); panel = null; document.removeEventListener('click', outside, true); } }
+  function outside(e) { if (panel && !panel.contains(e.target)) close(); }
+  function openPanel() {
+    if (panel) { close(); return; }
+    const r = btn.getBoundingClientRect();
+    panel = document.createElement('div');
+    panel.className = 'ratePanel';
+    panel.style.left = Math.max(10, Math.min(r.left - 26, window.innerWidth - 120)) + 'px';
+    panel.style.top = Math.max(68, r.top - RATES.length * 40 - 12) + 'px';
+    const cur = Number(sel.value) || 1;
+    RATES.forEach(function (v) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = (v === 1 ? '1' : String(v)) + '×';
+      if (Math.abs(v - cur) < 0.001) b.className = 'on';
+      b.onclick = function (e) {
+        e.stopPropagation();
+        sel.value = String(v);
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        close();
+      };
+      panel.appendChild(b);
+    });
+    document.body.appendChild(panel);
+    setTimeout(function () { document.addEventListener('click', outside, true); }, 30);
+  }
+  btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPanel(); }, true);
+})();
 $('#vSeek').oninput = () => {
   const d = Number(V.duration);
   if (!Number.isFinite(d) || d <= 0) return;

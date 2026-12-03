@@ -27,11 +27,19 @@ public class RoomWebActivity extends Activity {
 
     private static final String VOD_FS = "(function(){\nif(window.__vodFsCss)return;window.__vodFsCss=1;\nvar c='body.dfz-fs{overflow:hidden!important;background:#000!important}'\n+'body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;margin:0!important;z-index:2147482000!important;background:#000!important;border-radius:0!important;max-width:none!important}'\n+'body.dfz-fs #videoWrap{height:100%!important;border-radius:0!important}'\n+'body.dfz-fs #video{width:100%!important;height:100%!important;object-fit:contain!important}'\n+'body.dfz-fs .v-head{opacity:0!important;pointer-events:none!important}'\n+'body.dfz-fs .v-ctrl{bottom:0!important}';\nvar st=document.createElement('style');st.textContent=c;document.head.appendChild(st);\n})();";
 
+    private int topInset = 0;
+    private int navInset = 0;
+
+    private int sysRes(String name) {
+        int id = getResources().getIdentifier(name, "dimen", "android");
+        return id > 0 ? Math.round(getResources().getDimension(id)) : 0;
+    }
+
     private static final String VOD_UI = "(function(){\nif(window.__vodUi2)return;window.__vodUi2=1;\nvar RATES=[0.75,1,1.25,1.5,1.75,2];\nvar panel=null, hit=null;\nfunction sel(){return document.getElementById('vRate');}\nfunction curRate(){var s=sel();return s?(Number(s.value)||1):1;}\nfunction label(r){return r===1?'1×':r+'×';}\nfunction close(){if(panel){panel.remove();panel=null;document.removeEventListener('click',outside,true);}}\nfunction outside(e){if(panel&&!panel.contains(e.target))close();}\nfunction apply(r){\nvar s=sel();if(!s)return;\ns.value=String(r);\ntry{s.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}\n}\nfunction open(){\nif(panel){close();return;}\nvar s=sel();if(!s)return;\nvar rect=s.getBoundingClientRect();\npanel=document.createElement('div');\npanel.style.cssText='position:fixed;z-index:2147483000;background:#141810;border:1px solid rgba(239,233,221,.2);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:2px;box-shadow:0 14px 36px rgba(0,0,0,.65);';\npanel.style.left=Math.max(10,Math.min(rect.left-24,window.innerWidth-110))+'px';\npanel.style.top=Math.max(10,rect.top-RATES.length*42-14)+'px';\nRATES.forEach(function(r){\nvar x=document.createElement('button');\nx.textContent=label(r);\nx.style.cssText='all:unset;padding:9px 22px;border-radius:9px;font-size:14px;text-align:center;min-width:62px;color:#efe9dd;'+(Math.abs(r-curRate())<0.001?'background:rgba(240,100,47,.92);color:#fff;':'');\nx.addEventListener('click',function(e){e.stopPropagation();apply(r);close();});\npanel.appendChild(x);\n});\ndocument.body.appendChild(panel);\nsetTimeout(function(){document.addEventListener('click',outside,true);},30);\n}\nfunction sync(){\nvar s=sel();if(!s)return;\nif(s.style.visibility!=='hidden')s.style.visibility='hidden';\nvar r=s.getBoundingClientRect();\nif(!hit){\nhit=document.createElement('div');\nhit.style.cssText='position:fixed;z-index:2147482600;background:transparent;';\nhit.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open();},true);\ndocument.body.appendChild(hit);\n}\nif(r.width<6||r.height<6){hit.style.display='none';return;}\nhit.style.display='block';\nhit.style.left=(r.left-6)+'px';hit.style.top=(r.top-6)+'px';\nhit.style.width=(r.width+12)+'px';hit.style.height=(r.height+12)+'px';\n}\nvar f=document.getElementById('vFull');\nif(f&&!f.__dfzFs){f.__dfzFs=1;f.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();try{window.DFZ.setLandscape(true);}catch(x){}},true);}\nsync();\nsetInterval(sync,250);\n})();";
 
     private static final String LEGACY_CSS = "(function(){\nif(window.__legacyCss)return;window.__legacyCss=1;\nvar css='#player{top:0!important;left:0!important;right:0!important;bottom:0!important;height:100%!important}'\n+'.p-bg{top:-46px!important;left:-46px!important;right:-46px!important;bottom:-46px!important}'\n+'.hero-bg{top:-52px!important;left:-52px!important;right:-52px!important;bottom:-52px!important}'\n+'.hero-veil,.detail-bg,.detail-veil,.p-veil,.sheet-mask{top:0!important;left:0!important;right:0!important;bottom:0!important}'\n+'.disc::after{top:14%!important;left:14%!important;right:14%!important;bottom:14%!important}';\nvar st=document.createElement('style');st.textContent=css;document.head.appendChild(st);\n})();";
 
-    private static final String KBFIX = "document.addEventListener('focusin',function(e){\nvar t=e.target;\nif(!t)return;\nif(t.tagName==='TEXTAREA'||t.isContentEditable){\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},80);\nreturn;\n}\nif(t.tagName==='INPUT'){\nvar ty=(t.getAttribute('type')||'text').toLowerCase();\nif(['text','search','tel','url','email','password','number'].indexOf(ty)<0)return;\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},80);\n}\n},true);";
+    private static final String KBFIX = "document.addEventListener('focusin',function(e){\nvar t=e.target;\nif(!t)return;\nif(t.tagName==='TEXTAREA'||t.isContentEditable){\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},120);setTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},400);\nreturn;\n}\nif(t.tagName==='INPUT'){\nvar ty=(t.getAttribute('type')||'text').toLowerCase();\nif(['text','search','tel','url','email','password','number'].indexOf(ty)<0)return;\nsetTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},120);setTimeout(function(){try{window.DFZ.showKeyboard();}catch(x){}},400);\n}\n},true);";
 
     private static final String SWIPE = "(function(){\nif(window.__swipeFix)return;window.__swipeFix=1;\nvar sx=0,sy=0,st=0,n=0;\ndocument.addEventListener('touchstart',function(e){\nif(e.touches.length!==1){n=0;return;}\nn=1;var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();\n},true);\ndocument.addEventListener('touchend',function(e){\nif(!n)return;n=0;\ntry{\nvar t=e.changedTouches[0];\nvar dx=t.clientX-sx,dy=t.clientY-sy;\nif(Math.abs(dx)<70)return;\nif(Math.abs(dx)<Math.abs(dy)*1.5)return;\nif(Date.now()-st>1200)return;\nvar stg=document.getElementById('pStage');\nif(!stg)return;\nvar rr=stg.getBoundingClientRect();\nif(rr.height<120)return;\nvar pane=dx<0?'lyrics':'disc';\nvar tab=document.querySelector('.p-tab[data-pane=\"'+pane+'\"]');\nif(tab){tab.click();console.log('SWIPE '+pane);}\n}catch(x){console.log('SWERR '+x);}\n},true);\n})();";
 
@@ -46,14 +54,22 @@ public class RoomWebActivity extends Activity {
         if (getIntent() != null && getIntent().getStringExtra("room") != null) {
             room = getIntent().getStringExtra("room");
         }
-        boolean light = "home".equals(room);
-        int bg = Color.parseColor(light ? "#F3EEE4" : "#0B0B0F");
+        int bg = Color.parseColor("#F7F3EC");
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(bg);
         web = new WebView(this);
         web.setBackgroundColor(bg);
+        topInset = sysRes("status_bar_height");
+        navInset = sysRes("navigation_bar_height");
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        int vis = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            vis |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(vis);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -122,7 +138,6 @@ public class RoomWebActivity extends Activity {
             return insets;
         });
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if ("vod".equals(room)) buildVodControls(root);
         setContentView(root);
         Ui.fitSystemBars(root, 0, 0, 0, 0, false);
         Ui.lightBars(this);
@@ -161,7 +176,12 @@ public class RoomWebActivity extends Activity {
         android.util.Log.i("dafeizhu", "asset " + assetPath);
         try {
             InputStream in = getAssets().open(assetPath);
-            return new WebResourceResponse(mime(assetPath), "utf-8", in);
+            WebResourceResponse rr = new WebResourceResponse(mime(assetPath), "utf-8", in);
+            java.util.HashMap<String, String> hd = new java.util.HashMap<>();
+            hd.put("Cache-Control", "no-store, must-revalidate");
+            hd.put("Pragma", "no-cache");
+            rr.setResponseHeaders(hd);
+            return rr;
         } catch (Exception e) {
             android.util.Log.e("dafeizhu", "asset miss " + assetPath);
             return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream("404".getBytes()));
@@ -224,8 +244,13 @@ public class RoomWebActivity extends Activity {
                 while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 in.close();
             }
+            byte[] raw = bo.toByteArray();
+            String cs = detectCharset(c, raw);
+            if (!"utf-8".equalsIgnoreCase(cs)) {
+                try { raw = new String(raw, cs).getBytes("UTF-8"); } catch (Exception ig) { }
+            }
             WebResourceResponse r = new WebResourceResponse("text/plain", "utf-8",
-                    new java.io.ByteArrayInputStream(bo.toByteArray()));
+                    new java.io.ByteArrayInputStream(raw));
             java.util.HashMap<String, String> h = new java.util.HashMap<>();
             h.put("Access-Control-Allow-Origin", "*");
             h.put("Cache-Control", "no-store");
@@ -237,6 +262,32 @@ public class RoomWebActivity extends Activity {
             android.util.Log.e("dafeizhu", "apiproxy fail " + target, e);
             return new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream("{\"status\":0}".getBytes()));
         }
+    }
+
+    /** 老书站大量 GBK/GB2312：先看响应头，再扫 HTML meta，最后默认 UTF-8。 */
+    private String detectCharset(java.net.HttpURLConnection c, byte[] raw) {
+        try {
+            String ct = c.getContentType();
+            if (ct != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("charset\\s*=\\s*[\"']?([\\w-]+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(ct);
+                if (m.find()) return normCs(m.group(1));
+            }
+            int n = Math.min(raw.length, 4096);
+            String head = new String(raw, 0, n, "ISO-8859-1");
+            java.util.regex.Matcher m2 = java.util.regex.Pattern
+                    .compile("charset\\s*=\\s*[\"']?([\\w-]+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(head);
+            if (m2.find()) return normCs(m2.group(1));
+        } catch (Exception e) { }
+        return "utf-8";
+    }
+
+    private String normCs(String cs) {
+        String s2 = cs == null ? "utf-8" : cs.trim().toLowerCase();
+        if (s2.isEmpty() || "utf8".equals(s2)) return "utf-8";
+        if ("gbk".equals(s2) || "gb2312".equals(s2) || "gb-2312".equals(s2) || "gb18030".equals(s2)) return "GBK";
+        if ("big5".equals(s2) || "big-5".equals(s2)) return "BIG5";
+        return s2;
     }
 
     private static String mime(String p) {

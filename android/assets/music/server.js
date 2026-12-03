@@ -135,10 +135,16 @@ const KW_COVER = 'http://img2.kuwo.cn/star/albumcover/';
 
 /* 酷我图片在部分浏览器里会挂起（https 尤甚），统一走本地代理 */
 const IMG_HOST_RE = /(^|\.)(kuwo\.cn|126\.net)$/i;
+function imgProxy(u) {
+  if (!u) return '';
+  const raw = String(u);
+  if (raw.indexOf('/api/img?') === 0) return raw;   // 已经是代理地址，别套第二层
+  const full = raw.replace(/^http:\/\//, 'https://');
+  return '/api/img?src=' + encodeURIComponent(full);
+}
 function kwCover(short) {
   if (!short) return '';
-  const full = KW_COVER + short.replace(/^\//, '');
-  return '/api/img?src=' + encodeURIComponent(full);
+  return imgProxy(KW_COVER + String(short).replace(/^\//, ''));
 }
 
 function normKuwoSearchSong(it) {
@@ -182,7 +188,7 @@ const KW_BANGS = [
   { id: '64', name: '酷我影视榜', desc: '影视原声主题曲' },
 ];
 
-function normKuwoBangSong(it) {
+function normKuwoBangSong(it, fallbackCover) {
   const rid = String(it.id || '').replace(/^MUSIC_/, '');
   if (!rid) return null;
   return {
@@ -191,7 +197,8 @@ function normKuwoBangSong(it) {
     name: (it.name || '').replace(/&nbsp;/g, ' ').trim(),
     artists: [{ id: String(it.artistid || ''), name: (it.artist || '').replace(/&nbsp;/g, ' ').trim() }],
     album: { id: String(it.albumid || ''), name: (it.album || '').replace(/&nbsp;/g, ' ').trim() },
-    cover: '',
+    cover: imgProxy(it.web_albumpic_short ? (KW_COVER + String(it.web_albumpic_short).replace(/^\//, '')) : (it.v9_pic2 || fallbackCover || '')),
+    coverFallback: !it.web_albumpic_short && !it.v9_pic2,
     duration: Number(it.song_duration || it.duration || 0) * 1000,
     fee: 0,
   };
@@ -207,17 +214,18 @@ async function kuwoBang(id, limit = 100) {
   let data;
   try { data = JSON.parse(r.text); } catch { throw new ApiError(502, '酷我榜单返回异常'); }
   const meta = KW_BANGS.find(b => b.id === id) || { name: data.name || '酷我榜单', desc: '' };
+  const bangCover = imgProxy(data.v9_pic2 || data.pic2 || '');
   const result = {
     id: 'kw-' + id,
     source: 'kuwo',
     type: 'bang',
     name: data.name || meta.name,
-    cover: '',
+    cover: bangCover,
     description: data.info || meta.desc,
     updateFrequency: data.pub ? (data.pub + ' 更新') : '',
     playCount: 0,
     trackCount: Number(data.num || (data.musiclist || []).length),
-    tracks: (data.musiclist || []).map(normKuwoBangSong).filter(Boolean),
+    tracks: (data.musiclist || []).map(x => normKuwoBangSong(x, bangCover)).filter(Boolean),
   };
   cacheSet(key, result, TTL.playlist);
   return result;
@@ -391,9 +399,35 @@ async function homeFromKuwo() {
     source: 'kuwo',
     hero: { id: hot.id, source: 'kuwo', type: 'bang', name: hot.name, cover: hot.cover || '', playCount: 0, trackCount: hot.trackCount, description: hot.description, kind: 'bang' },
     playlists: list,
-    songs: (hot.tracks || []).slice(0, 12),
+    songs: await fillCovers((hot.tracks || []).slice(0, 12)),
     toplist: list,
   };
+}
+
+
+/* 榜单条目没有封面：按 歌名 + 歌手 查一次搜索接口补图（并发 4，失败就留占位） */
+async function fillCovers(songs, limit = 12) {
+  const targets = songs.slice(0, limit).filter(s => s && s.coverFallback);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < targets.length) {
+      const s = targets[cursor++];
+      try {
+        const kw = (s.name + ' ' + ((s.artists || [])[0] || {}).name).trim();
+        const u = 'http://search.kuwo.cn/r.s?from=pc&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json' +
+          '&ver=kwplayer_ar_9.2.2.1&vipver=1&show_copyright_off=1&newver=1&pagenum=1&pn=0&rn=5&all=' +
+          encodeURIComponent(kw) + '&correct=1&isbang=1';
+        const r = await httpGet(u, KW_HEADERS, 4000);
+        const m = /web_albumpic_short':'([^']+)'/.exec(r.text) || /web_albumpic_short["']?\s*:\s*["']([^"']+)/.exec(r.text);
+        if (m && m[1]) {
+          s.cover = kwCover(m[1]);
+          s.coverFallback = false;
+        }
+      } catch (e) { /* 静默 */ }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return songs;
 }
 
 async function getHome() {
@@ -450,7 +484,7 @@ async function getHome() {
       notice: '网易云接口临时受限，已自动切换到酷我音源',
       hero: hot ? { id: hot.id, source: 'kuwo', type: 'bang', name: hot.name, cover: '', playCount: 0, trackCount: hot.trackCount, description: hot.description, kind: 'bang' } : null,
       playlists: list,
-      songs: (hot ? hot.tracks.slice(0, 12) : []),
+      songs: hot ? await fillCovers(hot.tracks.slice(0, 12)) : [],
       toplist: list,
     };
     cacheSet(key, data, 3 * 60 * 1000);
@@ -511,6 +545,16 @@ async function getSearch(kw, type, limit, offset) {
   const neType = { song: 1, playlist: 1000, artist: 100 }[type] || 1;
 
   if (type === 'song') {
+    // 纯酷我优先：网易云搜索接口不带封面，混排会出现大量无图条目
+    try {
+      const only = await kuwoSearch(kw, limit, offset);
+      if (only && only.songs && only.songs.length) {
+        const songs = await fillCovers(only.songs, Math.min(limit, 12));
+        const res = { type, source: 'kuwo', degraded: false, total: Number(only.total || songs.length), songs };
+        cacheSet(key, res, TTL.search);
+        return res;
+      }
+    } catch (e) { /* 回落混合源 */ }
     const [nePart, kwPart] = await Promise.allSettled([
       ne('/api/search/get/web?s=' + encodeURIComponent(kw) + '&type=1&limit=' + limit + '&offset=' + offset, TTL.search),
       kuwoSearch(kw, limit, offset),

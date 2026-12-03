@@ -68,7 +68,6 @@
 <header>
   <a class="back" href="/">← 客厅</a>
   <h1>搜磁力</h1>
-  <span class="pill" id="srcN">10 源</span>
 </header>
 
 <div class="bar">
@@ -76,7 +75,7 @@
   <button class="go" id="go">搜</button>
 </div>
 
-<div class="statrow"><div class="stat" id="stat">多个站点同时搜，谁先回先显示。</div><button class="sortbtn" id="sortBtn">综合 ↓</button></div>
+<div class="statrow"><div class="stat" id="stat">找个种子吧，谁先回先显示。</div><button class="sortbtn" id="sortBtn">综合 ↓</button></div>
 <div class="filters" id="filters"></div>
 <div id="list"></div>
 <div class="hint">结果来自公开索引站，点「复制」拿磁力，再交给手机上的下载器；也可以直接点开调用。</div>
@@ -96,7 +95,7 @@
 
   function srcChips(list) {
     var box = $('#srcN');
-    if (box) box.textContent = (list && list.length ? list.length : window.MAG.SOURCES.length) + ' 源';
+    if (box) box.style.display = 'none';
   }
 
   function card(it, i) {
@@ -110,7 +109,7 @@
         '<span class="sz"></span>' +
       '</div></div><button class="act">复制</button>';
     d.querySelector('h3').textContent = it.title;
-    d.querySelector('.tag').textContent = it.sourceLabel || it.source || '未知';
+    var tagEl = d.querySelector('.tag'); if (tagEl) tagEl.style.display = 'none';
     d.querySelector('.sz').textContent = (it.sizeText && it.sizeText !== '-') ? it.sizeText : '';
     var btn = d.querySelector('.act');
     var copied = false;
@@ -202,8 +201,7 @@
     try {
       var r = await window.__magnetApi('/api/search', 'kw=' + encodeURIComponent(kw));
       busy = false;
-      statBase = r.count + ' 条 · ' + r.sourceOk + '/' + r.sourceTotal + ' 源 · ' +
-        (r.ms / 1000).toFixed(1) + 's';
+      statBase = r.count + ' 条 · ' + (r.ms / 1000).toFixed(1) + 's';
       if (!r.items.length) {
         $('#list').innerHTML = '<div class="empty">没搜到。换个关键词，中文/英文/繁体都试试。</div>';
       } else {
@@ -229,7 +227,6 @@
   $('#kw').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); doSearch(); }
   });
-  srcChips();
   var q0 = new URLSearchParams(location.search).get('q');
   if (q0) { $('#kw').value = q0; doSearch(); }
 </script>
