@@ -1221,20 +1221,37 @@ body::before{background:
 .v-kicker{color:rgba(244,239,230,.8) !important;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 
 .v-rate-btn{min-width:38px;font-size:11px;letter-spacing:.02em}
-.ratePanel{position:fixed;z-index:2147483000;display:flex;flex-direction:column;gap:2px;padding:7px;
+.ratePanel{position:fixed;z-index:2147483000;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px;width:286px;box-sizing:border-box;
   background:rgba(253,249,242,.98);border:1px solid rgba(27,24,19,.12);border-radius:16px;
   box-shadow:0 18px 40px rgba(120,96,66,.22);backdrop-filter:blur(12px)}
-.ratePanel button{all:unset;padding:9px 24px;border-radius:10px;font-size:14px;text-align:center;color:#3b352c;min-width:70px}
+.ratePanel button{all:unset;padding:9px 0;border-radius:10px;font-size:14px;text-align:center;color:#3b352c;min-width:0}
 .ratePanel button.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600}
 
 body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;z-index:9000!important;margin:0!important;border-radius:0!important;background:#000!important}
 body.dfz-fs #top{display:none!important}
 body.dfz-fs>main,body.dfz-fs main{padding:0!important;margin:0!important}
 body.dfz-fs .v-badge,body.dfz-fs #hlsTag,body.dfz-fs .v-src{display:none!important}
-body.dfz-fs #videoWrap{height:100%!important;border-radius:0!important}
-body.dfz-fs #video{width:100%!important;height:100%!important;object-fit:contain!important}
+body.dfz-fs #videoWrap{aspect-ratio:auto!important;width:100vw!important;height:100vh!important;border:0!important;border-radius:0!important}
+body.dfz-fs #playerBox{padding:0!important}
+body.dfz-fs #videoWrap{padding:0!important}
+body.dfz-fs #video{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;object-fit:cover!important;z-index:1!important}
+body.dfz-fs .v-top,body.dfz-fs .v-bottom,body.dfz-fs #vBigPlay,body.dfz-fs .v-seekhint,body.dfz-fs #vLoading{z-index:6!important}
 body.dfz-fs .v-bottom{padding-left:24px;padding-right:24px}
 body.dfz-fs .v-top{padding-left:24px;padding-right:24px}
+
+/* 全屏：控件自动隐藏、滑动进度提示、长按加速设置 */
+body.dfz-fs #pbar,body.dfz-fs .v-hints{display:none!important}
+body.dfz-fs .v-top,body.dfz-fs .v-bottom,body.dfz-fs #vBigPlay{transition:opacity .26s ease}
+body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vBigPlay{opacity:0;pointer-events:none}
+.v-seekhint{position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:12;padding:9px 16px;
+  border-radius:13px;background:rgba(8,8,12,.66);color:#fff;font-size:15px;letter-spacing:.05em;
+  display:none;pointer-events:none}
+.v-seekhint.on{display:block}
+.rateHold{grid-column:1/-1;padding:2px 4px 0;font-size:11px;color:#9a8f80;letter-spacing:.08em}
+.rateHoldRow{grid-column:1/-1;display:flex;gap:6px;padding:0 2px 4px}
+.rateHoldRow button{all:unset;flex:1;text-align:center;padding:7px 8px;border-radius:9px;font-size:13px;
+  color:#3b352c;background:rgba(27,24,19,.06)}
+.rateHoldRow button.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600}
 </style>
 </head>
 <body>
@@ -1326,6 +1343,10 @@ body.dfz-fs .v-top{padding-left:24px;padding-right:24px}
               <option value="1.5">1.5×</option>
               <option value="1.75">1.75×</option>
               <option value="2">2×</option>
+              <option value="2.5">2.5×</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+              <option value="5">5×</option>
             </select>
             <button id="vPip" class="v-btn" type="button" aria-label="画中画">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="13" rx="1.5"/><rect x="12" y="10" width="7" height="5" rx="1"/></svg>
@@ -2324,7 +2345,7 @@ try {
 } catch { V.volume = 0.8; }
 try {
   const sr = Number(localStorage.getItem(RATE_KEY));
-  const rate = [0.75, 1, 1.25, 1.5, 1.75, 2].includes(sr) ? sr : 1;
+  const rate = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5].includes(sr) ? sr : 1;
   V.playbackRate = rate;
   $('#vRate').value = String(rate);
 } catch {}
@@ -2362,7 +2383,17 @@ $('#vRate').onchange = () => {
 (function () {
   const btn = $('#vRateBtn'), sel = $('#vRate');
   if (!btn || !sel) return;
-  const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+  const HOLD_KEY = 'lingting.vod.holdrate';
+  function getHold() {
+    let raw = null;
+    try { raw = localStorage.getItem(HOLD_KEY); } catch (e) {}
+    if (raw === null || raw === '') return 2;
+    const v = Number(raw);
+    if (v === 0) return 0;
+    return v > 1 && v <= 5 ? v : 2;
+  }
+  function setHold(v) { try { localStorage.setItem(HOLD_KEY, String(v)); } catch (e) {} window.__vodHoldRate = v; }
   let panel = null;
   function close() { if (panel) { panel.remove(); panel = null; document.removeEventListener('click', outside, true); } }
   function outside(e) { if (panel && !panel.contains(e.target)) close(); }
@@ -2371,8 +2402,35 @@ $('#vRate').onchange = () => {
     const r = btn.getBoundingClientRect();
     panel = document.createElement('div');
     panel.className = 'ratePanel';
-    panel.style.left = Math.max(10, Math.min(r.left - 26, window.innerWidth - 120)) + 'px';
-    panel.style.top = Math.max(68, r.top - RATES.length * 40 - 12) + 'px';
+    const H = Math.min(420, window.innerHeight - 28);
+    panel.style.maxHeight = H + 'px';
+    panel.style.overflowY = 'auto';
+    panel.style.left = Math.max(10, Math.min(r.right - 286, window.innerWidth - 296)) + 'px';
+    let top = r.top - H - 10;
+    if (top < 12) top = Math.max(12, window.innerHeight - H - 12);
+    panel.style.top = top + 'px';
+    // 长按加速设置放最前，保证全屏小面板里也一眼可见
+    const hr = document.createElement('div');
+    hr.className = 'rateHold';
+    hr.textContent = '长按视频加速';
+    panel.appendChild(hr);
+    const row = document.createElement('div');
+    row.className = 'rateHoldRow';
+    [2, 3, 0].forEach(function (v) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = v ? v + '×' : '关闭';
+      if ((v ? v === getHold() : getHold() === 0)) b.className = 'on';
+      b.onclick = function (e) {
+        e.stopPropagation();
+        setHold(v);
+        Array.prototype.forEach.call(row.children, function (x) { x.className = ''; });
+        b.className = 'on';
+        toast(v ? '长按加速已设为 ' + v + '×' : '长按加速已关闭', 1200);
+      };
+      row.appendChild(b);
+    });
+    panel.appendChild(row);
     const cur = Number(sel.value) || 1;
     RATES.forEach(function (v) {
       const b = document.createElement('button');
@@ -2453,6 +2511,149 @@ $('#vRate').onchange = () => {
     commit(t ? ratioFromX(t.clientX) : Number(el.value) / 1000);
   });
   window.__seekScrubbing = function () { return scrubbing; };
+  window.__seekPaint = paint;
+  window.__seekCommit = function (p) { scrubbing = true; commit(p); };
+
+/* ── 全屏手势：左右滑调进度 / 单击显隐控件 / 长按加速 ── */
+(function () {
+  const wrap = $('#videoWrap');
+  if (!wrap) return;
+  const HOLD_KEY = 'lingting.vod.holdrate';
+  function holdRate() {
+    let raw = null;
+    try { raw = localStorage.getItem(HOLD_KEY); } catch (e) {}
+    if (raw === null || raw === '') return 2;
+    const v = Number(raw);
+    if (v === 0) return 0;
+    return v > 1 && v <= 5 ? v : 2;
+  }
+  const hint = document.createElement('div');
+  hint.className = 'v-seekhint';
+  wrap.appendChild(hint);
+
+  let x0 = 0, y0 = 0, w = 1, t0 = 0, startT = 0, mode = '', holdTimer = 0, idleTimer = 0;
+
+  function setLabel(r) {
+    const b = $('#vRateBtn');
+    if (b) b.textContent = (r === 1 ? '1' : String(r)) + '×';
+  }
+  function idle(on) { document.body.classList.toggle('fs-idle', on); }
+  function poke() {
+    idle(false);
+    clearTimeout(idleTimer);
+    if (!S.fs) return;
+    idleTimer = setTimeout(function () {
+      if (S.fs && !V.paused) idle(true);
+    }, 3200);
+  }
+  window.__vodPoke = poke;
+
+  function seekTo(clientX) {
+    const d = Number(V.duration);
+    if (!(d > 0)) return;
+    const dx = clientX - x0;
+    const p = Math.min(1, Math.max(0, (startT + dx / (w * 1.4) * d) / d));
+    if (window.__seekPaint) window.__seekPaint(p);
+    const target = p * d;
+    hint.textContent = fmtClock(target) + ' / ' + fmtClock(d) + (dx > 0 ? '  ⏩' : '  ⏪');
+    hint.classList.add('on');
+    return p;
+  }
+
+  wrap.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) { mode = ''; clearTimeout(holdTimer); return; }
+    const t = e.touches[0];
+    x0 = t.clientX; y0 = t.clientY;
+    t0 = Date.now();
+    w = wrap.getBoundingClientRect().width || 1;
+    startT = Number(V.currentTime) || 0;
+    mode = '';
+    clearTimeout(holdTimer);
+    const hr = holdRate();
+    if (hr) {
+      holdTimer = setTimeout(function () {
+        if (mode) return;
+        mode = 'hold';
+        V.playbackRate = hr;
+        setLabel(hr);
+        hint.textContent = '长按 ' + hr + '× 加速中';
+        hint.classList.add('on');
+      }, 460);
+    }
+  }, { passive: true });
+
+  wrap.addEventListener('touchmove', function (e) {
+    const t = e.touches[0];
+    if (!t) return;
+    const dx = t.clientX - x0, dy = t.clientY - y0;
+    if (mode === 'hold') { e.preventDefault(); return; }
+    if (!mode) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { clearTimeout(holdTimer); return; }
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        clearTimeout(holdTimer);
+        if (!S.fs) return;
+        mode = 'seek';
+        poke();
+      }
+    }
+    if (mode === 'seek') {
+      seekTo(t.clientX);
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, { passive: false });
+
+  wrap.addEventListener('touchend', function (e) {
+    clearTimeout(holdTimer);
+    const dt = Date.now() - t0;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (mode === 'hold') {
+      V.playbackRate = Number($('#vRate').value) || 1;
+      setLabel(V.playbackRate);
+      hint.classList.remove('on');
+      mode = '';
+      poke();
+      return;
+    }
+    if (mode === 'seek') {
+      const d = Number(V.duration);
+      if (t && d > 0) {
+        const dx = t.clientX - x0;
+        const p = Math.min(1, Math.max(0, (startT + dx / (w * 1.4) * d) / d));
+        if (window.__seekCommit) window.__seekCommit(p);
+      }
+      hint.classList.remove('on');
+      mode = '';
+      poke();
+      return;
+    }
+    // 轻点：显隐控件（点在按钮/控件上时交给它们自己处理）
+    if (dt < 320 && t && Math.abs(t.clientX - x0) < 12 && Math.abs(t.clientY - y0) < 12) {
+      const tgt = e.target;
+      const onCtrl = !!(tgt && tgt.closest && tgt.closest('button,input,select,.v-bottom,.v-top'));
+      if (S.fs && !onCtrl) {
+        idle(!document.body.classList.contains('fs-idle'));
+        e.preventDefault();
+      }
+    }
+    mode = '';
+    poke();
+  }, { passive: true });
+
+  wrap.addEventListener('touchcancel', function () {
+    clearTimeout(holdTimer);
+    if (mode === 'hold') {
+      V.playbackRate = Number($('#vRate').value) || 1;
+      setLabel(V.playbackRate);
+      hint.classList.remove('on');
+    }
+    mode = '';
+  });
+
+  V.addEventListener('play', function () { poke(); });
+  V.addEventListener('pause', function () { idle(false); clearTimeout(idleTimer); });
+})();
+
 })();
 $('#vSeek').onchange = () => saveProgress(true);
 $('#vFull').onclick = () => {
@@ -2461,8 +2662,13 @@ $('#vFull').onclick = () => {
   if (window.DFZ && window.DFZ.setLandscape) {
     S.fs = !S.fs;
     try { window.DFZ.setLandscape(S.fs); } catch (e) {}
-    document.body.classList.toggle('dfz-fs', S.fs);
-    document.body.classList.toggle('is-fullscreen', S.fs);
+    if (window.__dfzSyncFs) window.__dfzSyncFs(S.fs);
+    else {
+      document.body.classList.toggle('dfz-fs', S.fs);
+      document.body.classList.toggle('is-fullscreen', S.fs);
+    }
+    if (window.__vodPoke) window.__vodPoke();
+    if (!S.fs) document.body.classList.remove('fs-idle');
     const b = $('#vFull');
     if (b) b.setAttribute('aria-label', S.fs ? '退出全屏' : '全屏');
     return;
@@ -2480,6 +2686,8 @@ window.__dfzSyncFs = function (on) {
   S.fs = !!on;
   document.body.classList.toggle('dfz-fs', S.fs);
   document.body.classList.toggle('is-fullscreen', S.fs);
+  if (window.__vodPoke) window.__vodPoke();
+  if (!S.fs) document.body.classList.remove('fs-idle');
 };
 window.addEventListener('resize', function () {
   if (window.innerHeight > window.innerWidth && document.body.classList.contains('dfz-fs')) {
