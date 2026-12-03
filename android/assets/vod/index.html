@@ -1252,12 +1252,116 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
 .rateHoldRow button{all:unset;flex:1;text-align:center;padding:7px 8px;border-radius:9px;font-size:13px;
   color:#3b352c;background:rgba(27,24,19,.06)}
 .rateHoldRow button.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600}
+
+/* 返回客厅：与听音乐房间一致的精修胶囊 */
+.hall-link{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;text-decoration:none;color:#6f685c;
+  font-size:12.5px;letter-spacing:.04em;padding:6px 10px 6px 7px;border-radius:99px;background:rgba(27,24,19,.05);
+  border:1px solid rgba(27,24,19,.08);-webkit-tap-highlight-color:transparent;transition:background .16s ease,border-color .16s ease,color .16s ease}
+.hall-link svg{width:15px;height:15px;flex:0 0 auto}
+.hall-link:active{background:rgba(201,120,70,.14);border-color:rgba(201,120,70,.26);color:#b8501f}
+
+/* ══ 精修：顶栏与搜索（老 WebView 不支持 flex gap，全部用 margin 兜底） ══ */
+#top{flex-wrap:wrap;min-height:0;padding:12px 18px 12px;gap:0;border-bottom:1px solid rgba(27,24,19,.07);
+  background:rgba(247,243,236,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#brand{width:100%;gap:0;align-items:center}
+#homeLink.hall-link,#homeLink.hall-link:link{font-size:12.5px;letter-spacing:.04em;padding:6px 10px 6px 7px;
+  border-radius:99px;border:1px solid rgba(27,24,19,.08);background:rgba(27,24,19,.05);color:#6f685c;
+  gap:0;line-height:1}
+#homeLink.hall-link svg{width:15px;height:15px;margin-right:2px}
+#homeLink.hall-link:active{background:rgba(201,120,70,.14);border-color:rgba(201,120,70,.26);color:#b8501f}
+#brand .brand-rule{margin:0 11px;height:15px;display:block}
+#brand .mark{font-size:19px;letter-spacing:.02em;font-family:inherit;font-weight:600}
+#brand .v{display:none}
+#topRight{margin-left:auto;gap:0}
+#topRight>*+*{margin-left:8px}
+#searchWrap{flex:1 1 100%;max-width:none;margin-top:11px;gap:0;align-items:center;
+  background:#fffdfa;border:1px solid rgba(27,24,19,.09);border-radius:15px;padding:4px;
+  box-shadow:0 4px 14px rgba(120,96,66,.05)}
+#kw{height:38px;border:0;background:transparent;border-radius:11px;padding:0 12px;font-size:14.5px;letter-spacing:.01em}
+#kw:focus{border:0;background:transparent}
+#go{height:38px;border:0;border-radius:11px;padding:0 17px;margin-left:6px;font-size:13.5px;letter-spacing:.03em;
+  font-weight:600;background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;
+  box-shadow:0 6px 14px rgba(233,84,31,.22)}
+#go:hover{background:linear-gradient(180deg,#ff7a45,#e9541f)}
+#go:active{transform:translateY(1px)}
+#backResults{height:34px;border-radius:11px;border:1px solid rgba(27,24,19,.09);background:#fffdfa;
+  color:#6f685c;font-size:12.5px;padding:0 12px}
+
+/* 胶囊微调：箭头与文字留气口 */
+.hall-link{padding-left:8px;padding-right:11px}
+.hall-link svg{width:14px;height:14px;margin-right:3px}
+
+/* 空态上移，别在屏幕中间吊着 */
+#empty{min-height:0;justify-content:flex-start;padding:7vh 6vw 8vh}
+#empty .empty-no{display:none}
+#empty .big{font-size:clamp(28px,3.6vw,46px);margin-top:14px;line-height:1.2}
+#empty .h{margin-top:12px;font-size:13.5px;line-height:1.85}
+#empty .empty-meta{margin-top:22px;gap:0;flex-wrap:wrap;font-size:10.5px;letter-spacing:.09em}
+#empty .empty-meta span{margin-right:15px}
+#empty .empty-meta i{margin-right:7px}
+#empty .empty-meta .sep{display:none}
+
+/* ══ 精修：片库列表卡片（gap 在老 WebView 失效，用 margin 兜底） ══ */
+.item{gap:0;align-items:flex-start;padding:12px;border-radius:18px}
+.item .meta{margin-left:13px;padding-top:1px}
+.item .nm{font-size:15px;line-height:1.4;letter-spacing:.02em}
+.item .sub{margin-top:6px;font-size:11.5px;letter-spacing:.02em}
+.item .tags{margin-top:8px;gap:0}
+.item .tag{padding:3px 9px;border-radius:999px;font-size:11.5px;letter-spacing:.02em;line-height:1.4}
+.item .tag+.tag{margin-left:6px}
+.item .score{font-size:11.5px;padding-top:1px}
+.item .poster{flex:0 0 62px;width:62px;height:88px;border-radius:12px}
+
+/* ══ 精修：线路 / 选集 / 重载 一栏（gap 兜底 + 圆角化） ══ */
+#pbar{gap:0;margin-top:14px;padding:12px 0 0;border-top:1px solid rgba(27,24,19,.08)}
+#pbar>*{margin-right:8px}
+#pbar .p-spacer{margin-right:0}
+.p-chip{min-height:34px;padding:0 11px;border-radius:11px;border:1px solid rgba(27,24,19,.09);
+  background:#fffdfa;gap:0;box-shadow:0 3px 10px rgba(120,96,66,.04)}
+.p-chip>span{margin-right:8px;font-size:10px;color:#a89f90;letter-spacing:.08em}
+#srcSelPlay,#epSelPlay{height:32px;max-width:150px;font-size:12.5px;color:#3b352c;
+  -webkit-appearance:none;appearance:none;padding:0 17px 0 0;border:0;background:transparent
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23a89f90' stroke-width='1.6' stroke-linecap='round'/></svg>")
+  no-repeat right 1px center}
+#reload,#nextEp{height:34px;padding:0 14px;border-radius:11px;border:1px solid rgba(27,24,19,.09);
+  background:#fffdfa;color:#4a443a;font-size:12.5px;letter-spacing:.02em}
+#reload:active,#nextEp:active{background:rgba(201,120,70,.1);border-color:rgba(201,120,70,.24);color:#b8501f}
+#pstat{font-size:11px;color:#a89f90;letter-spacing:.02em}
+.v-hints{margin-top:9px;font-size:10.5px;color:#b3aa9b;letter-spacing:.02em;line-height:1.7}
+
+/* ══ 精修：pbar 两列网格 / 追更按钮 / 选集块 ══ */
+#pbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;padding:12px 0 0;border-top:1px solid rgba(27,24,19,.08)}
+#pbar>*{margin:0}
+.p-chip{width:100%;box-sizing:border-box;justify-content:space-between}
+#srcSelPlay,#epSelPlay{flex:1 1 auto;max-width:none;text-align:left}
+#reload,#nextEp{width:100%}
+.p-spacer{display:none}
+#pstat{grid-column:1/-1;margin-top:2px;font-size:11px;color:#a89f90}
+
+#dTrackRow{gap:0;margin-top:18px}
+#trackBtn{height:34px;padding:0 16px;border-radius:11px;border:1px solid rgba(27,24,19,.1);
+  background:#fffdfa;color:#4a443a;font-size:12.5px;letter-spacing:.02em;box-shadow:0 3px 10px rgba(120,96,66,.05)}
+#trackState{margin-left:10px;font-size:11px;color:#a89f90}
+
+#eps{margin-top:24px;padding-top:18px;border-top:1px solid rgba(27,24,19,.08)}
+.epGroup h4{margin-bottom:10px;font-size:10px;letter-spacing:.12em}
+.epGroup h4 .n{border-radius:99px;padding:2px 7px;font-size:9.5px}
+.epList{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px}
+.ep{height:36px;border-radius:11px;font-size:12px;display:flex;align-items:center;justify-content:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+
+/* 顶栏：品牌行与右上角按钮同一行，搜索独占第二行 */
+#brand{width:auto;flex:1 1 auto;min-width:0}
+#top{padding-top:12px}
+#topRight{flex:0 0 auto}
+/* 选集块：单集也别缩成一小条 */
+.epList{grid-template-columns:repeat(auto-fit,minmax(88px,112px));gap:7px}
 </style>
 </head>
 <body>
 <header id="top">
   <div id="brand">
-    <a id="homeLink" class="ww-home" href="/" title="返回五五客厅"><span>←</span> 客厅</a>
+    <a id="homeLink" class="ww-home hall-link" href="/" title="返回五五客厅" aria-label="返回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg><span>客厅</span></a>
     <span class="brand-rule"></span>
     <span class="mark">放映室</span>
     <span class="v">FIVE FIVE · SCREENING ROOM</span>
@@ -1366,7 +1470,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
         <div class="p-spacer"></div>
         <span id="pstat">—</span>
       </div>
-      <div class="v-hints">Space 暂停 · ← / → 快退快进 · F 全屏 · N 下一集</div>
+      <div class="v-hints">全屏后：左右滑调进度 · 单击显隐 · 双击暂停 · 长按加速</div>
     </div>
 
     <div id="detail">

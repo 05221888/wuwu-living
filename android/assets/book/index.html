@@ -22,11 +22,12 @@
   .wrap{min-height:100%;padding:0 18px 30px}
   /* ── 顶部 ── */
   .top{display:flex;align-items:center;padding:16px 0 10px}
-  .back{
-    display:flex;align-items:center;justify-content:center;width:36px;height:36px;
-    border-radius:12px;background:var(--card);border:1px solid var(--line);
-    color:var(--ink);text-decoration:none;font-size:15px;flex:none;
-  }
+  /* 返回客厅：与听音乐房间一致的精修胶囊 */
+  .hall-link{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;text-decoration:none;color:#6f685c;
+    font-size:12.5px;letter-spacing:.04em;padding:6px 10px 6px 7px;border-radius:99px;background:rgba(27,24,19,.05);
+    border:1px solid rgba(27,24,19,.08);-webkit-tap-highlight-color:transparent;transition:background .16s ease,border-color .16s ease,color .16s ease}
+  .hall-link svg{width:15px;height:15px;flex:0 0 auto}
+  .hall-link:active{background:rgba(201,120,70,.14);border-color:rgba(201,120,70,.26);color:#b8501f}
   .titles{margin-left:12px;flex:1;min-width:0}
   .titles h1{font-family:"Songti SC",serif;font-size:23px;font-weight:600;letter-spacing:.02em;line-height:1.1}
   .titles em{font-style:normal;font-size:10.5px;color:var(--faint);letter-spacing:.14em;text-transform:uppercase}
@@ -181,12 +182,37 @@
     opacity:0;transition:.25s;z-index:80;pointer-events:none;
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ══ 精修：顶栏与搜索 ══ */
+  .top{gap:0;padding:14px 0 8px;align-items:center}
+  .top .hall-link{margin-right:13px}
+  .titles{margin-left:0}
+  .titles h1{font-size:22px;letter-spacing:.01em}
+  .badge{margin-left:10px}
+  .searchbar{gap:0;margin:6px 0 14px;align-items:center;
+    background:var(--card);border:1px solid rgba(27,24,19,.09);border-radius:15px;padding:4px;
+    box-shadow:0 4px 14px rgba(120,96,66,.05)}
+  .searchbar input{height:38px;border:0;background:transparent;border-radius:11px;padding:0 12px;font-size:14.5px}
+  .searchbar input:focus{border:0}
+  .searchbar button{height:38px;border-radius:11px;margin-left:6px;padding:0 17px;font-size:13.5px;font-weight:600;
+    background:linear-gradient(180deg,#ff7a45,#e9541f);box-shadow:0 6px 14px rgba(233,84,31,.22)}
+  .seg{border-radius:16px;padding:4px}
+  .seg b.on{box-shadow:none}
+
+/* 胶囊微调：箭头与文字留气口 */
+.hall-link{padding-left:8px;padding-right:11px}
+.hall-link svg{width:14px;height:14px;margin-right:3px}
+
+/* 分段控件：选中块与容器留出等距内缩 */
+.seg{padding:4px}
+.seg b{border-radius:12px;padding:9px 0}
+.seg b.on{box-shadow:0 4px 12px rgba(233,84,31,.2)}
 </style>
 </head>
 <body>
 <div class="wrap" id="wrap">
   <header class="top">
-    <a class="back" id="backHome" href="javascript:void(0)" aria-label="回客厅">←</a>
+    <a class="hall-link" id="backHome" href="javascript:void(0)" aria-label="返回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg><span>客厅</span></a>
     <div class="titles"><h1>书房</h1><em>reading room</em></div>
     <div class="badge"><i></i>在线书库</div>
   </header>

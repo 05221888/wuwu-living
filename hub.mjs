@@ -145,7 +145,12 @@ const ORDER = ['magnet', 'book', 'music', 'vod', 'listen'];
 const REWRITE = {
   magnet: ['/api/', '/lib/', '/player', '/favicon.ico'],
   music: ['/api/', '/assets/'],
-  vod: ['/api/', '/hls.min.js', '/proxy'],
+  // ★ '/hg-stream' 是红果播放反代（/hg-stream?vid=...），必须一起改写：
+  //   它在页面里以 JSON 字段形式出现（/api/resolve 与 /api/play 的 m3u8），
+  //   形如 "m3u8":"/hg-stream?vid=..." —— 引号紧跟路径，正好命中本表的规则。
+  //   漏掉它的后果：经 8890 打开时页面去请求 8890 根下的 /hg-stream → 404，
+  //   表现为「红果搜得到、点播放黑屏」，而直连 8900 却正常。
+  vod: ['/api/', '/hls.min.js', '/proxy', '/hg-stream'],
 };
 
 const busy = new Map();

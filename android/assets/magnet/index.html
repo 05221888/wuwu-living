@@ -15,7 +15,12 @@
     padding:0 14px 40px}
   #list{flex:1 0 auto}
   header{display:flex;align-items:center;gap:10px;padding:14px 2px 8px}
-  header .back{color:var(--muted);text-decoration:none;font-size:14px}
+  /* 返回客厅：与听音乐房间一致的精修胶囊 */
+  .hall-link{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;text-decoration:none;color:#6f685c;
+    font-size:12.5px;letter-spacing:.04em;padding:6px 10px 6px 7px;border-radius:99px;background:rgba(27,24,19,.05);
+    border:1px solid rgba(27,24,19,.08);-webkit-tap-highlight-color:transparent;transition:background .16s ease,border-color .16s ease,color .16s ease}
+  .hall-link svg{width:15px;height:15px;flex:0 0 auto}
+  .hall-link:active{background:rgba(201,120,70,.14);border-color:rgba(201,120,70,.26);color:#b8501f}
   header h1{font-size:18px;margin:0;font-weight:600;flex:1}
   .pill{font-size:11.5px;color:var(--muted);background:var(--card);border:1px solid var(--line);
     padding:4px 9px;border-radius:999px}
@@ -60,13 +65,39 @@
   .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#3a332c;color:#fff;
     font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;max-width:80%}
   .toast.on{opacity:1}
+
+  /* ══ 精修：顶栏与搜索 ══ */
+  header{gap:0;padding:14px 2px 10px;align-items:center}
+  header h1{font-size:20px;letter-spacing:.01em;margin:0 0 0 12px;font-weight:600}
+  .bar{gap:0;margin:10px 0 10px;align-items:center;
+    background:#fffdfa;border:1px solid rgba(27,24,19,.09);border-radius:15px;padding:4px;
+    box-shadow:0 4px 14px rgba(120,96,66,.05)}
+  .bar input{height:38px;border:0;background:transparent;border-radius:11px;padding:0 12px;font-size:14.5px}
+  .bar input:focus{border:0}
+  .bar .go{height:38px;border-radius:11px;padding:0 17px;margin-left:6px;font-size:13.5px;font-weight:600;
+    background:linear-gradient(180deg,#ff7a45,#e9541f);box-shadow:0 6px 14px rgba(233,84,31,.22)}
+
+/* 胶囊微调：箭头与文字留气口 */
+.hall-link{padding-left:8px;padding-right:11px}
+.hall-link svg{width:14px;height:14px;margin-right:3px}
+
+/* 空列表：居中一句提示，别让页面空成一片 */
+#list:empty{display:flex;align-items:center;justify-content:center;min-height:46vh}
+#list:empty::after{content:'先搜个片名，结果会按热度排好，点开就能拿磁力。';color:#b8afa0;font-size:13.5px;
+  letter-spacing:.03em;text-align:center;line-height:1.9;max-width:250px}
+/* 排序按钮收敛成素净小胶囊 */
+.sortbtn{color:#6f685c!important;background:#fffdfa!important;border:1px solid rgba(27,24,19,.09)!important;
+  border-radius:99px!important;padding:6px 12px!important;font-size:12px!important}
+/* 页脚说明：细线分隔 + 居中 */
+.hint{margin-top:16px;padding-top:14px;border-top:1px solid rgba(27,24,19,.07);
+  font-size:11.5px;color:#a89f90;line-height:1.75;text-align:center}
 </style>
 <script src="core.js"></script>
 <script src="server.js"></script>
 </head>
 <body>
 <header>
-  <a class="back" href="/">← 客厅</a>
+  <a class="hall-link" href="/" aria-label="返回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg><span>客厅</span></a>
   <h1>搜磁力</h1>
 </header>
 
@@ -75,7 +106,7 @@
   <button class="go" id="go">搜</button>
 </div>
 
-<div class="statrow"><div class="stat" id="stat">找个种子吧，谁先回先显示。</div><button class="sortbtn" id="sortBtn">综合 ↓</button></div>
+<div class="statrow"><div class="stat" id="stat">输入片名，搜完按热度排好。</div><button class="sortbtn" id="sortBtn">综合 ↓</button></div>
 <div class="filters" id="filters"></div>
 <div id="list"></div>
 <div class="hint">结果来自公开索引站，点「复制」拿磁力，再交给手机上的下载器；也可以直接点开调用。</div>
