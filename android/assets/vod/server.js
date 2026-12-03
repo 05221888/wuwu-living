@@ -2,6 +2,9 @@
 
 const VOD_SITES = [
   { id: 'ffzy', name: '非凡', base: 'https://api.ffzyapi.com/api.php/provide/vod/' },
+  { id: 'lz', name: '量子', base: 'https://cj.lziapi.com/api.php/provide/vod/' },
+  { id: 'dytt', name: '天堂', base: 'https://caiji.dyttzyapi.com/api.php/provide/vod/' },
+  { id: 'bfzy', name: '暴风', base: 'https://bfzyapi.com/api.php/provide/vod/' },
   { id: 'modu', name: '魔都', base: 'https://caiji.moduapi.cc/api.php/provide/vod/' },
   { id: 'bdzy', name: '百度', base: 'https://api.apibdzy.com/api.php/provide/vod/' },
   { id: 'uku', name: 'U酷', base: 'https://api.ukuapi88.com/api.php/provide/vod/' }
@@ -65,7 +68,13 @@ async function vodSearchSite(site, wd) {
 
 async function vodSearch(wd) {
   const t0 = Date.now();
-  const stats = await Promise.all(VOD_SITES.map(s => vodSearchSite(s, wd)));
+  const SITE_TIMEOUT = 9000;
+  const stats = await Promise.all(VOD_SITES.map(s => {
+    return Promise.race([
+      vodSearchSite(s, wd),
+      new Promise(res => setTimeout(() => res({ source: s.id, sourceName: s.name, ok: false, ms: SITE_TIMEOUT, count: 0, list: [], error: 'timeout' }), SITE_TIMEOUT))
+    ]);
+  }));
   const groups = new Map();
   for (const st of stats) {
     for (const it of st.list) {
