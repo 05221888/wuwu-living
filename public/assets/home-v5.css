@@ -471,17 +471,29 @@ body.loading .status i{background:var(--line)}
 body.load-failed .entry-main{color:var(--faint)}
 body.load-failed .status{color:var(--faint)}
 
-/* ══════════ 密码房间：锁 ══════════ */
+/* ══════════ 密码房间：一粒微尘 ══════════
+   设计意图：左下角一个 9px 的极淡圆点，只有知道位置的人才找得到；
+   鼠标悬停、聚焦都不许变亮（一变亮就等于告诉别人这里有个暗门）。
+   视觉 9px，命中区用 ::after 扩到 28px —— 手能点到，但不占视觉。
+   注意：弹层是 div + [open]，不是 <dialog>，所以不要写 ::backdrop。 */
 .ww-mote{
-  position:fixed;right:18px;bottom:18px;z-index:40;width:38px;height:38px;
-  display:grid;place-items:center;border-radius:50%;
-  border:1px solid var(--line2);background:var(--surf-toast);color:var(--muted);
-  box-shadow:var(--shadow-2);cursor:pointer;transition:color .16s,border-color .16s,transform .16s var(--ease-out);
+  position:fixed;left:14px;bottom:12px;z-index:40;width:9px;height:9px;padding:0;
+  border:0;border-radius:50%;background:var(--mote);cursor:default;
+  transition:none;-webkit-appearance:none;appearance:none;
 }
-.ww-mote:hover,.ww-mote:focus-visible{color:var(--brass-ink);border-color:var(--brass-edge);transform:translateY(-1px)}
-.ww-lockdialog{border:1px solid var(--line);border-radius:var(--r-xl);padding:0;background:var(--panel);color:var(--ink);box-shadow:var(--shadow-3)}
-.ww-lockdialog::backdrop{background:var(--overlay);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.ww-lockcard{padding:24px 26px;min-width:320px;max-width:420px}
+.ww-mote::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;transform:translate(-50%,-50%);border-radius:50%}
+.ww-mote:hover,.ww-mote:active{background:var(--mote);border:0}
+.ww-mote:focus-visible{outline:1px solid var(--mote-ring);outline-offset:4px}
+.ww-lockdialog{
+  position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:20px;
+  background:var(--overlay);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+.ww-lockdialog[open]{display:flex}
+.ww-lockcard{
+  border:1px solid var(--line);border-radius:var(--r-xl);background:var(--panel);
+  color:var(--ink);box-shadow:var(--shadow-3);
+}
+.ww-lockcard{padding:24px 26px;width:min(420px,100%);min-width:0}
 .ww-lockcard h3{margin:0 0 6px;font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.06em}
 .ww-lockcard p{margin:0 0 16px;font-size:12.5px;line-height:1.8;color:var(--muted)}
 .ww-lockcard .row{display:flex;gap:8px}

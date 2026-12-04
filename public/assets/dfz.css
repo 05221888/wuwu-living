@@ -124,6 +124,9 @@
   --hair:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);
   --inset-hair:rgba(255,255,255,.04);
   --overlay:rgba(5,7,6,.74);
+  /* 密码房微尘：一颗几乎看不见的紫尘（原始设计就是这个色），只在左下角 */
+  --mote:rgba(176,127,214,.16);
+  --mote-ring:rgba(176,127,214,.3);
   --backdrop:linear-gradient(180deg,rgba(9,12,10,.94) 0%,rgba(9,12,10,.80) 70%,rgba(9,12,10,0) 100%);
   --top-glow:rgba(242,237,227,.055);
   --sel:rgba(202,165,110,.26);

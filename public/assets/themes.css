@@ -13,6 +13,7 @@
 /* ══════════ 极光 aurora ══════════ */
 html[data-theme="aurora"]{
   --bg:#0a0f1f;
+  --mote:rgba(190,175,255,.26);--mote-ring:rgba(190,175,255,.4);
   --bg-2:#0e1528;
   --panel:#111a31;
   --panel-2:#162040;
@@ -167,9 +168,11 @@ html[data-theme="bento"] .grain{opacity:.05;mix-blend-mode:multiply}
 html[data-theme="bento"] body::before{background:radial-gradient(700px 310px at 50% -16%,rgba(255,255,255,.8),transparent 72%)}
 
 /* 浅底上：深色浮标要换成浅底，否则字看不见（提示条已由 --surf-toast 统一成浅面） */
-html[data-theme="bento"] .ww-mote,
 html[data-theme="bento"] .ww-tab,
 html[data-theme="bento"] .td-pop{background:var(--panel);color:var(--muted)}
+/* 密码房微尘：奶油底上用暖棕微光（不能用 --panel，否则就是一颗白点） */
+html[data-theme="bento"] .ww-mote{background:rgba(120,86,44,.2)}
+html[data-theme="bento"]{--mote-ring:rgba(120,86,44,.3)}
 html[data-theme="bento"] .ww-tab{box-shadow:20px 0 44px -36px rgba(72,54,28,.5)}
 html[data-theme="bento"] .empty.error b{color:#8e2b1f}
 html[data-theme="bento"] .empty.unavailable b{color:#7a5a10}
@@ -177,8 +180,8 @@ html[data-theme="bento"] .btn.danger{color:#c2412f}
 html[data-theme="bento"] .stage{background:var(--sunken)}
 html[data-theme="bento"] .frame{background:var(--bg)}
 html[data-theme="bento"] .rooms-dialog::backdrop,
-html[data-theme="bento"] .ww-lockdialog::backdrop,
 html[data-theme="bento"] .modal{background:var(--overlay)}
+/* 密码房弹层是 div + [open]，没有 ::backdrop —— 它的遮罩写在 .ww-lockdialog 自身 */
 /* 奶油主题下滚动条别太重 */
 html[data-theme="bento"] ::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
 /* 书房阅读器是深色岛（阅读面 + 工具条都压深）：工具条上的字/描边必须浅，奶油皮肤下 --ink/--muted 是深色 */
