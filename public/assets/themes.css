@@ -9,7 +9,6 @@
      · 极光  aurora   深蓝紫，黄铜换成极光紫
      · 奶油  bento    奶油底 + 焦糖橙，圆角放大
    ───────────────────────────────────────────────────────────── */
-@import url("dfz.css");
 
 /* ══════════ 极光 aurora ══════════ */
 html[data-theme="aurora"]{
@@ -30,6 +29,7 @@ html[data-theme="aurora"]{
 
   --brass:#b7a2ff;
   --brass-2:#d2c6ff;
+  --brass-ink:#d2c6ff;
   --brass-soft:rgba(183,162,255,.14);
   --brass-edge:rgba(183,162,255,.42);
   --on-brass:#150f2e;
@@ -94,7 +94,7 @@ html[data-theme="bento"]{
 
   --ink:#2a241b;
   --muted:#6b6154;
-  --faint:#988d7d;
+  --faint:#7d7364;
 
   --line:rgba(42,36,27,.14);
   --line2:rgba(42,36,27,.08);
@@ -102,6 +102,11 @@ html[data-theme="bento"]{
 
   --brass:#d9772b;
   --brass-2:#ee8f45;
+  --brass-ink:#8a4a12;
+  --book:#9a6220;
+  --ok-ink:#1f7a52;
+  --warn-ink:#8a5d0b;
+  --danger-ink:#b0362a;
   --brass-soft:rgba(217,119,43,.12);
   --brass-edge:rgba(217,119,43,.36);
   --on-brass:#fffaf2;
@@ -134,7 +139,9 @@ html[data-theme="bento"]{
   --surf-sunken-2:rgba(42,36,27,.08);
   --surf-track:rgba(42,36,27,.09);
   --surf-skel:linear-gradient(100deg,rgba(42,36,27,.05),rgba(42,36,27,.1),rgba(42,36,27,.05));
-  --surf-toast:rgba(42,36,27,.94);
+  /* 浮层（提示条/撤销条/清理浮条/侧栏/浮标）一律浅底：文字全走 --ink/--muted/--faint，
+     奶油皮肤下必须是浅面，否则深底深字看不见。 */
+  --surf-toast:rgba(255,253,248,.97);
   --hair:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);
   --inset-hair:rgba(255,255,255,.9);
   --overlay:rgba(58,44,26,.44);
@@ -159,8 +166,7 @@ html[data-theme="bento"] body{
 html[data-theme="bento"] .grain{opacity:.05;mix-blend-mode:multiply}
 html[data-theme="bento"] body::before{background:radial-gradient(700px 310px at 50% -16%,rgba(255,255,255,.8),transparent 72%)}
 
-/* 浅底上：深色浮标 / 提示条要换成浅底，否则字看不见 */
-html[data-theme="bento"] .toast{color:#fbf6ec}
+/* 浅底上：深色浮标要换成浅底，否则字看不见（提示条已由 --surf-toast 统一成浅面） */
 html[data-theme="bento"] .ww-mote,
 html[data-theme="bento"] .ww-tab,
 html[data-theme="bento"] .td-pop{background:var(--panel);color:var(--muted)}
