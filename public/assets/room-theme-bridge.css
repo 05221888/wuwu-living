@@ -41,13 +41,13 @@ html[data-theme="bento"]{
   --card:#f7f1e6;--card2:#efe8db;
   --ink:#2a241b;--text:#2a241b;--fg:#2a241b;--tx:#2a241b;
   --sub:#6b6154;--muted:#6b6154;--dim:#6b6154;
-  --faint:#988d7d;--dim2:#988d7d;
+  --faint:#7d7364;--dim2:#7d7364;
   --line:rgba(42,36,27,.14);--line2:rgba(42,36,27,.08);--line-2:rgba(42,36,27,.08);
   --brass:#d9772b;--brass-soft:rgba(217,119,43,.12);--gold:#d9772b;--warn:#d9772b;
   --shadow:0 24px 70px -40px rgba(72,54,28,.45);
   --shadow-sm:0 14px 34px -26px rgba(72,54,28,.4);
   --sh:0 18px 50px -34px rgba(72,54,28,.4);
-  --ww-bg:#f4efe6;--ww-ink:#2a241b;--ww-muted:#6b6154;--ww-faint:#988d7d;
+  --ww-bg:#f4efe6;--ww-ink:#2a241b;--ww-muted:#6b6154;--ww-faint:#7d7364;
   --ww-line:rgba(42,36,27,.14);--ww-line2:rgba(42,36,27,.08);
 }
 /* 各房自己的强调色：浅底上要压暗，否则字看不清 */
@@ -67,6 +67,11 @@ html[data-theme="bento"] body[data-room="vod"]{
   --ok:#2f9d6d;--err:#cf5b4b;
 }
 html[data-theme="bento"] body[data-room="listen"]{--room:#4d8a80}
+/* 强调色当文字用：浅底上要压暗，否则 2.85:1 看不清 */
+html[data-theme="bento"] body[data-room="music"] .tag.vip{color:#8a4a12}
+
+/* 播放器加载蒙层永远盖在黑底上（底是深色），字必须浅 —— 奶油皮肤下 --ink 是深字 */
+html[data-theme="bento"] body[data-room="vod"] .v-loading{color:#f4eee3}
 
 /* 写死的深色面：按房补齐 */
 html[data-theme="bento"] .ww-bar{background:rgba(244,239,230,.88);border-bottom-color:rgba(42,36,27,.1)}
@@ -102,6 +107,37 @@ html[data-theme="bento"] body[data-room="music"] .p-count{background:rgba(255,25
 html[data-theme="bento"] body[data-room="music"] .sheet{background:#fffdf8}
 html[data-theme="bento"] body[data-room="music"] .sheet-mask{background:rgba(42,36,27,.32)}
 
+/* ── 听音乐：奶油皮肤下播放器 / 歌词区是浅底，页面里写死的象牙色字与图标（rgba(242,236,226,…)）要换深色 ── */
+html[data-theme="bento"] body[data-room="music"] .p-head .t span,
+html[data-theme="bento"] body[data-room="music"] .p-tab,
+html[data-theme="bento"] body[data-room="music"] .disc-hint,
+html[data-theme="bento"] body[data-room="music"] .p-time,
+html[data-theme="bento"] body[data-room="music"] .p-btn,
+html[data-theme="bento"] body[data-room="music"] .pc-btn,
+html[data-theme="bento"] body[data-room="music"] .song-act,
+html[data-theme="bento"] body[data-room="music"] .volume,
+html[data-theme="bento"] body[data-room="music"] .lyric-line,
+html[data-theme="bento"] body[data-room="music"] .lyric-tip,
+html[data-theme="bento"] body[data-room="music"] .p-cover .ph,
+html[data-theme="bento"] body[data-room="music"] .p-foot .lyric-config-toggle{color:rgba(42,36,27,.66)}
+html[data-theme="bento"] body[data-room="music"] .lyric-line .tr{color:rgba(42,36,27,.5)}
+html[data-theme="bento"] body[data-room="music"] .p-tab:hover{color:rgba(42,36,27,.92)}
+html[data-theme="bento"] body[data-room="music"] .lyric-line.on{color:#2a241b;text-shadow:0 3px 22px rgba(207,91,75,.32)}
+html[data-theme="bento"] body[data-room="music"] .lyric-line.on .tr{color:rgba(42,36,27,.72)}
+/* 浅底上浅色描边 / 悬停底看不见，一起换成深色 */
+html[data-theme="bento"] body[data-room="music"] .p-tabs{background:rgba(42,36,27,.06);border-color:rgba(42,36,27,.12)}
+html[data-theme="bento"] body[data-room="music"] .p-btn:hover,
+html[data-theme="bento"] body[data-room="music"] .song-act:hover{background:rgba(42,36,27,.08)}
+html[data-theme="bento"] body[data-room="music"] .p-foot .lyric-config-toggle{border-color:rgba(42,36,27,.14);background:rgba(42,36,27,.045)}
+
+/* 强调色当文字用（音乐房角标 / 回客厅按钮）：浅底上要压暗 */
+html[data-theme="bento"] body[data-room="music"] .quality,
+html[data-theme="bento"] body[data-room="music"] .hall-btn.hide{color:#a83f31}
+/* 视频区（#videoWrap）永远是黑底：播放键与控制条图标必须浅色 —— 奶油皮肤下 --ink 是深字 */
+html[data-theme="bento"] body[data-room="vod"] #videoWrap,
+html[data-theme="bento"] body[data-room="vod"] #vBigPlay,
+html[data-theme="bento"] body[data-room="vod"] #videoWrap .v-btn{color:#f4eee3}
+
 /* ── 听书台：底部播放条 / 拖放层写死了暖黑 ── */
 html[data-theme="bento"] body[data-room="listen"] .player{background:rgba(244,239,230,.93)}
 html[data-theme="bento"] body[data-room="listen"] .drop{background:rgba(244,239,230,.86)}
@@ -126,3 +162,7 @@ html[data-theme="aurora"] body[data-room="music"] .sheet-mask{background:rgba(2,
 html[data-theme="aurora"] body[data-room="listen"] .player{background:rgba(10,15,31,.93)}
 html[data-theme="aurora"] body[data-room="listen"] .drop{background:rgba(10,15,31,.86)}
 
+
+/* ── 音乐房手机底部导航（<900px 才显示）：底写死深色 rgba(11,12,14,.94)，奶油皮肤下字是深色 → 整条改浅底 ── */
+html[data-theme="bento"] .tabbar{background:rgba(255,253,248,.94);border-top-color:rgba(42,36,27,.12)}
+html[data-theme="bento"] .tabbar a.on{color:var(--accent-deep)}

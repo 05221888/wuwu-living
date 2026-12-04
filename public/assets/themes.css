@@ -181,6 +181,14 @@ html[data-theme="bento"] .ww-lockdialog::backdrop,
 html[data-theme="bento"] .modal{background:var(--overlay)}
 /* 奶油主题下滚动条别太重 */
 html[data-theme="bento"] ::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
+/* 书房阅读器是深色岛（阅读面 + 工具条都压深）：工具条上的字/描边必须浅，奶油皮肤下 --ink/--muted 是深色 */
+html[data-theme="bento"] .reader-toolbar{background:rgba(11,12,14,.9);border-bottom-color:rgba(239,233,221,.12)}
+html[data-theme="bento"] .reader-toolbar .chapnav button,
+html[data-theme="bento"] .reader-toolbar .tools button{color:#b8b0a2;border-color:rgba(239,233,221,.14)}
+html[data-theme="bento"] .reader-toolbar .chapnav button:hover:not(:disabled),
+html[data-theme="bento"] .reader-toolbar .tools button:hover{color:#e7c894;border-color:rgba(231,200,148,.4)}
+html[data-theme="bento"] .reader-toolbar .pos,
+html[data-theme="bento"] .reader-toolbar .widthctl .width-val{color:#8f887c}
 
 /* 房色在浅底上压暗一档，浅底 / 描边 / 聚光跟着换 */
 html[data-theme="bento"] [data-room="magnet"],html[data-theme="bento"] .room-row[data-id="magnet"],html[data-theme="bento"] .room-mini[data-room="magnet"]{--a:#3f6fd8;--soft:rgba(63,111,216,.12);--edge:rgba(63,111,216,.34);--glow:rgba(63,111,216,.14)}

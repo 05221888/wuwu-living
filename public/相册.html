@@ -257,23 +257,23 @@
   .lightbox img.full,.lightbox video.full{max-width:92vw;max-height:76vh;object-fit:contain;border-radius:3px;box-shadow:0 30px 80px -30px rgba(0,0,0,.9);background:#000}
   .lbtn{
     position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;border:1px solid var(--line);
-    background:rgba(18,20,24,.72);color:var(--ink);transition:.16s;z-index:3;
+    display:flex;align-items:center;justify-content:center;border:1px solid rgba(244,238,227,.2);
+    background:rgba(18,20,24,.72);color:#f4eee3;transition:.16s;z-index:3;
   }
-  .lbtn:hover{border-color:var(--edge);background:var(--soft)}
+  .lbtn:hover{border-color:rgba(244,238,227,.5);background:rgba(244,238,227,.14)}
   .lbtn.prev{left:18px}.lbtn.next{right:18px}
   .lbtn svg{width:17px;height:17px}
   .lclose{position:absolute;top:16px;right:18px;z-index:3}
   .lmeta{
     display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 22px;
-    border-top:1px solid var(--line2);font-size:11.5px;color:var(--muted);
+    border-top:1px solid rgba(244,238,227,.12);font-size:11.5px;color:rgba(244,238,227,.72);
   }
-  .lmeta .name{color:var(--ink);font-weight:600;font-size:13px;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lmeta .name{color:#f4eee3;font-weight:600;font-size:13px;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lmeta .spacer{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;min-width:0}
   /* 按钮文字不允许被压成折行；密集按钮堆在 11.5px 下几乎零字距，会糊成一团 */
   .lmeta .spacer .btn{white-space:nowrap;flex:0 0 auto;letter-spacing:.08em}
   #lbDel{font-size:12px;padding:5px 11px}
-  .ldir{max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--faint)}
+  .ldir{max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(244,238,227,.5)}
 
   /* 投屏弹层 */
   .dlna-devices{display:flex;flex-direction:column;gap:9px;margin:12px 0}
