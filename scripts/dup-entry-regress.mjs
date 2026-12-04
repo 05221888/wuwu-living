@@ -116,7 +116,9 @@ await test('负向臂：去掉规则后检测函数必须报 false（否则本�
 });
 
 await test('负向臂：套壳前上游确实只有一个锚点，套壳后 DOM 里变两个（问题真实存在）', () => {
-  const count = (h) => (h.match(/<a[^>]*title="返回五五客厅"/g) || []).length;
+  /* 品牌从「五五客厅」改成「大肥猪」后，顶栏自己的锚点标题也变了；
+     这里按「返回*」计数，判据不变：套壳后上游一个 + 顶栏一个 = 两个。 */
+  const count = (h) => (h.match(/<a[^>]*title="返回(五五客厅|大肥猪)"/g) || []).length;
   assert.equal(count(UPSTREAM_VOD), 1, '上游原始 HTML 只有一个锚点');
   assert.equal(count(applyShell(UPSTREAM_VOD, 'vod')), 2, '套壳后会多一个顶栏锚点 —— 靠 CSS 收敛，不靠删 DOM');
 });

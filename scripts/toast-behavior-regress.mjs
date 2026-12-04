@@ -359,7 +359,10 @@ async function probeRoom(port, room, neg, degradeVis, forceBg) {
   await cdp.send('Runtime.enable');
   if (neg) await armNegOn(cdp);
 
-  const url = room ? `${BASE}/${room}/` : `${BASE}/`;
+  /* ★ 2026-12-04：download / library 已并进影库，裸访问会 308 到 /media/（壳里没有 #toast）。
+     要量它们自己的页面得带 ?inner=1，否则量到的是影库壳。 */
+  const INNER = ['download', 'library'];
+  const url = room ? `${BASE}/${room}/${INNER.includes(room) ? '?inner=1' : ''}` : `${BASE}/`;
   const loaded = new Promise(res => {
     let done = false;
     cdp.on('Page.loadEventFired', () => { if (!done) { done = true; res(); } });

@@ -74,10 +74,10 @@
   .ew-frame{
     position:relative;display:flex;align-items:center;justify-content:center;min-height:360px;padding:16px;
     border:1px solid var(--line2);border-radius:3px;
-    background:radial-gradient(120% 100% at 50% 0%,rgba(255,255,255,.028),transparent 62%),#100e0b;
+    background:var(--surf-sunken);
   }
   #ewCv{max-width:100%;max-height:430px;display:block;touch-action:none;cursor:crosshair;border-radius:3px;
-    background-color:#191612;background-image:
+    background-color:var(--surf-sunken-2);background-image:
       linear-gradient(45deg,rgba(255,255,255,.055) 25%,transparent 25%),
       linear-gradient(-45deg,rgba(255,255,255,.055) 25%,transparent 25%),
       linear-gradient(45deg,transparent 75%,rgba(255,255,255,.055) 75%),
@@ -85,7 +85,7 @@
     background-size:14px 14px;background-position:0 0,0 7px,7px -7px,-7px 0;
     box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.07)}
   .ew-drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
-    border:1px dashed var(--line);border-radius:3px;background:rgba(12,10,8,.6);color:var(--faint);font-size:12.5px;
+    border:1px dashed var(--line);border-radius:3px;background:var(--surf-sunken-2);color:var(--faint);font-size:12.5px;
     text-align:center;padding:20px;cursor:pointer;transition:.16s}
   .ew-drop:hover{color:var(--muted);border-color:var(--edge)}
   .ew-drop b{font-size:14px;font-weight:500;color:var(--muted)}
@@ -113,8 +113,8 @@
   .ew-presets{display:flex;gap:5px}
   .ew-presets button{flex:1;font-size:11px;padding:5px 0;border:1px solid var(--line2);border-radius:3px;color:var(--muted);transition:.14s}
   .ew-presets button:hover{border-color:var(--edge);color:var(--ink)}
-  .ew-frames{display:flex;gap:6px;flex-wrap:wrap;min-height:54px;padding:6px;border:1px solid var(--line2);border-radius:3px;background:rgba(0,0,0,.2)}
-  .ew-th{position:relative;width:46px;height:46px;border-radius:3px;overflow:hidden;background:#1a1611;border:1px solid var(--line2)}
+  .ew-frames{display:flex;gap:6px;flex-wrap:wrap;min-height:54px;padding:6px;border:1px solid var(--line2);border-radius:3px;background:var(--surf-sunken)}
+  .ew-th{position:relative;width:46px;height:46px;border-radius:3px;overflow:hidden;background:var(--surf-sunken-2);border:1px solid var(--line2)}
   .ew-th img{width:100%;height:100%;object-fit:contain;display:block}
   .ew-th button{position:absolute;right:0;top:0;width:15px;height:15px;line-height:13px;text-align:center;font-size:11px;
     background:rgba(0,0,0,.65);color:#e8e2d6;border-radius:0 0 0 3px}
@@ -133,9 +133,12 @@
 <div class="wrap">
 
   <header class="top">
-    <a class="back" href="/"><span>返回客厅</span></a>
-    <h1><span class="dot"></span>工具箱</h1>
-    <div class="tools">
+    <a class="ww-home" href="/" title="返回大肥猪" aria-label="回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M15 6l-6 6 6 6"/></svg><span>回客厅</span></a>
+    <div class="titlebar">
+      <h1><i></i>工具箱</h1>
+      <span class="sub">十四件小事，全在浏览器里算完</span>
+    </div>
+    <div class="top-act">
       <span class="pill ok"><i></i>全在本机</span>
     </div>
   </header>
@@ -428,6 +431,9 @@
     </div>
   </section>
 
+  <footer class="foot">
+    <span>十四件工具都在浏览器里算 · 一个字都不往外发</span>
+  </footer>
 </div>
 
 <script src="/assets/toast.js"></script>

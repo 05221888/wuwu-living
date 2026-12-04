@@ -188,7 +188,11 @@ async function probeRoom(port, room) {
     cdp.on('Page.loadEventFired', () => { if (!d) { d = true; res(); } });
     setTimeout(() => { if (!d) { d = true; res(); } }, 15000);
   });
-  try { await Promise.race([cdp.send('Page.navigate', { url: `${BASE}/${room}/` }), sleep(10000)]); } catch {}
+  /* ★ 2026-12-04：download / library 已并进影库，裸访问会 308 到 /media/（壳里没有消息入口）。
+     要量它们自己的页面得带 ?inner=1。 */
+  const INNER = ['download', 'library'];
+  const innerUrl = `${BASE}/${room}/${INNER.includes(room) ? '?inner=1' : ''}`;
+  try { await Promise.race([cdp.send('Page.navigate', { url: innerUrl }), sleep(10000)]); } catch {}
   await loaded;
   await sleep(900);
 

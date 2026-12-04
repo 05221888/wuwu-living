@@ -61,9 +61,9 @@
   .compose .s{font-size:12.5px;color:var(--muted);line-height:1.7}
   .undo-bar{
     position:fixed;left:50%;bottom:26px;z-index:390;transform:translate(-50%,10px);
-    display:flex;align-items:center;gap:14px;background:rgba(18,20,24,.96);
+    display:flex;align-items:center;gap:14px;background:var(--surf-toast);
     border:1px solid var(--edge);border-radius:3px;padding:11px 16px;
-    box-shadow:0 18px 44px -18px rgba(0,0,0,.85);opacity:0;visibility:hidden;transition:.22s;
+    box-shadow:var(--shadow-2);opacity:0;visibility:hidden;transition:.22s;
     font-size:12.5px;color:var(--ink);
   }
   .undo-bar.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
@@ -192,6 +192,9 @@
       <div class="fig"><b id="fTracks">—</b><span>手动追更</span></div>
     </div>
   </section>
+
+  <!-- 首屏骨架：四个分区一起等数据时，只铺一屏骨架，不再各转一个圈 -->
+  <div class="page-skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 
   <section class="sec">
     <div class="sec-h">
@@ -764,14 +767,9 @@
   var calFirst = true;
   function paintCalLoading() {
     if (!calFirst) return;
-    var box = '<div class="loading" role="status" aria-live="polite">' +
-      '<span class="spinner"></span><span>正在读追更…</span></div>';
-    // 只铺真的有 id 的容器：#figs 不存在（那是 .figs 类名），
-    // 统计数字靠 renderFigs 写 textContent，铺骨架反而会把数字抹掉。
-    ['#week', '#bili', '#feeds', '#tracks'].forEach(function (sel) {
-      var el = $(sel);
-      if (el) el.innerHTML = box;
-    });
+    // ★ 2026-12-04：四个分区各转一个圈改成整页骨架（.page-skeleton + body.is-loading）。
+    // 分区容器保持空着，由 CSS 统一铺一屏骨架行，数据回来再一次性撤掉。
+    document.body.classList.add('is-loading');
   }
 
   function load() {
@@ -782,6 +780,7 @@
         if (!d.ok) throw new Error(d.message || '接口没返回');
         S.data = d;
         calFirst = false;
+        document.body.classList.remove('is-loading');
         renderAll();
         if (!S.seenPosted) {
           S.seenPosted = true;
@@ -790,6 +789,7 @@
       })
       .catch(function (e) {
         calFirst = false;
+        document.body.classList.remove('is-loading');
         $('#week').innerHTML = '<div class="empty error"><b>日历没读出来</b><span>' + esc(e.message || e) + '</span></div>';
       });
   }

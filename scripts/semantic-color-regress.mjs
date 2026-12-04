@@ -34,7 +34,11 @@ const ROOT = path.resolve(argOf('--root', path.join(HERE, '..')));
 const ARM = process.argv.find((a) => a.startsWith('--arm='))?.split('=')[1] || 'pos';
 const MIN_DELTA_E = Number(argOf('--min-de', '10'));
 
-const CSS = path.join(ROOT, 'public', 'assets', 'room.css');
+/* ★ 2026-12-04 v6：设计真相搬到了 dfz.css，room.css 变成只 @import 的薄层。
+   这里跟着读 dfz.css（没有就退回 room.css），判据一个字没改。 */
+const CSS = fs.existsSync(path.join(ROOT, 'public', 'assets', 'dfz.css'))
+  ? path.join(ROOT, 'public', 'assets', 'dfz.css')
+  : path.join(ROOT, 'public', 'assets', 'room.css');
 if (!fs.existsSync(CSS)) {
   console.error(`[检查器故障] 缺文件：${CSS}`);
   process.exit(2);
@@ -69,7 +73,8 @@ const vars = {};
 for (const m of rootBlock.matchAll(/--([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\s*;/g)) {
   vars[m[1]] = m[2];
 }
-const SEMANTIC = ['ok', 'warn', 'danger'];
+/* --bad 是 --danger 的语义别名（书房用），不是房色，别拿它去比 ΔE */
+const SEMANTIC = ['ok', 'warn', 'danger', 'bad'];
 const ROOM_COLORS = Object.keys(vars).filter((k) => !SEMANTIC.includes(k) && !['bg', 'ink', 'muted', 'faint', 'brass'].includes(k));
 
 const problems = [];

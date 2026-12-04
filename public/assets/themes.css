@@ -1,598 +1,226 @@
 /* ─────────────────────────────────────────────────────────────
-   大肥猪 · 主题层  themes.css
-   2026-12-02
+   大肥猪 · 皮肤  themes.css
+   2026-12-04 · v6
 
-   三层皮肤，只改视觉，不改结构、不改路由、不改业务：
-     （无标记）        卷 · 原版（暖黑 / 象牙 / 黄铜）
-     data-theme=aurora 夜 · 暗夜极光（深空 / 青紫 / 玻璃）
-     data-theme=bento  昼 · 奶油便当盒（奶油 / 橙 / 大圆角）
+   三套皮肤都只改 token（dfz.css 里那一组），组件本身一行都不用重写，
+   所以舞台、弹层、浮标、吸顶条不会再漏。
 
-   原则：
-   1. 原版一个字节都不改；主题只覆盖 :root 变量和少量硬编码色。
-   2. 主题选择器一律 `html[data-theme="x"]`，特异性 (0,1,1) >
-      `:root` (0,1,0)，所以无论页面内联样式在哪儿都能赢。
-   3. 不改布局尺寸，只换颜色、圆角、阴影、质感。
+     · 原版  classic  暖黑 + 象牙 + 黄铜（默认，不写 data-theme）
+     · 极光  aurora   深蓝紫，黄铜换成极光紫
+     · 奶油  bento    奶油底 + 焦糖橙，圆角放大
    ───────────────────────────────────────────────────────────── */
+@import url("dfz.css");
 
-/* 切换时整体过渡，避免闪一下 */
-html[data-theme] body,
-html[data-theme] .card,
-html[data-theme] .today,
-html[data-theme] .top,
-html[data-theme] .btn,
-html[data-theme] .chip,
-html[data-theme] .input,
-html[data-theme] .sheet,
-html[data-theme] .modal,
-html[data-theme] .empty{
-  transition:background-color .42s cubic-bezier(.16,1,.3,1),
-             border-color .42s cubic-bezier(.16,1,.3,1),
-             color .42s cubic-bezier(.16,1,.3,1),
-             box-shadow .42s cubic-bezier(.16,1,.3,1);
-}
-
-
-/* ═════════════════════════════════════════════════════════════
-   夜 · 暗夜极光
-   深空底 + 青紫极光，玻璃感的顶栏与面板，黄铜退场。
-   ═════════════════════════════════════════════════════════════ */
+/* ══════════ 极光 aurora ══════════ */
 html[data-theme="aurora"]{
-  --bg:#06070d;
-  --ink:#e9eeff;
-  --muted:#98a3c2;
-  --faint:#6b7695;
-  --line:rgba(148,170,255,.17);
-  --line2:rgba(148,170,255,.08);
-  --brass:#8b7cff;
-  --brass-2:#b3abff;
-  --brass-soft:rgba(139,124,255,.14);
-  --on-brass:#070912;
-  --panel:#0c0e1a;
-  --panel-2:#111528;
-  --ok:#43d6a0;
-  --warn:#e8b45c;
-  --danger:#ff6b8a;
-  --shadow-1:0 1px 0 rgba(160,180,255,.07) inset,0 10px 30px -22px rgba(0,0,0,.9);
-  --shadow-2:0 30px 70px -38px rgba(6,8,20,.95),0 1px 0 rgba(160,180,255,.06) inset;
+  --bg:#0a0f1f;
+  --bg-2:#0e1528;
+  --panel:#111a31;
+  --panel-2:#162040;
+  --panel-3:#1c2850;
+  --sunken:#070b17;
 
-  /* 房色整体提亮，适配深蓝底 */
-  --magnet:#7fa8ff;
-  --book:#e0b072;
-  --music:#ff8f9e;
-  --vod:#b0a2ff;
-  --listen:#93b9ad;
-  --download:#5ad4cc;
-  --library:#b6c97a;
-  --notes:#cfc6ab;
-  --calendar:#d98fbb;
-  --photos:#7fc9e0;
-  --cast:#f0b27a;
-  --jiexi:#6fe0d2;
+  --ink:#eef0fa;
+  --muted:#aab3d0;
+  --faint:#7c86a6;
+
+  --line:rgba(196,206,255,.15);
+  --line2:rgba(196,206,255,.075);
+  --line3:rgba(196,206,255,.04);
+
+  --brass:#b7a2ff;
+  --brass-2:#d2c6ff;
+  --brass-soft:rgba(183,162,255,.14);
+  --brass-edge:rgba(183,162,255,.42);
+  --on-brass:#150f2e;
+
+  --ok:#5fcf9f;
+  --warn:#e2b35c;
+  --danger:#f07d6d;
+  --ok-soft:rgba(95,207,159,.15);
+  --warn-soft:rgba(226,179,92,.15);
+  --danger-soft:rgba(240,125,109,.15);
+
+  --shadow-1:0 1px 0 rgba(255,255,255,.05) inset,0 10px 28px -22px rgba(2,4,14,.95);
+  --shadow-2:0 1px 0 rgba(255,255,255,.06) inset,0 26px 56px -34px rgba(2,4,14,.98);
+  --shadow-3:0 44px 96px -42px rgba(2,4,14,.98),0 1px 0 rgba(255,255,255,.05) inset;
+  --glow-brass:0 12px 28px -16px rgba(183,162,255,.9);
+
+  --surf-card:linear-gradient(180deg,rgba(150,170,255,.075),rgba(150,170,255,.02));
+  --surf-btn:linear-gradient(180deg,rgba(150,170,255,.09),rgba(150,170,255,.03));
+  --surf-btn-hover:linear-gradient(180deg,rgba(150,170,255,.14),rgba(150,170,255,.06));
+  --surf-flat:rgba(150,170,255,.045);
+  --surf-raise:rgba(150,170,255,.09);
+  --surf-raise-2:rgba(150,170,255,.14);
+  --surf-sunken:rgba(3,6,18,.34);
+  --surf-sunken-2:rgba(3,6,18,.46);
+  --surf-track:rgba(150,170,255,.1);
+  --surf-skel:linear-gradient(100deg,rgba(150,170,255,.05),rgba(150,170,255,.12),rgba(150,170,255,.05));
+  --surf-toast:rgba(14,20,40,.97);
+  --hair:linear-gradient(90deg,transparent,rgba(190,205,255,.16),transparent);
+  --inset-hair:rgba(255,255,255,.05);
+  --overlay:rgba(4,7,18,.76);
+  --backdrop:linear-gradient(180deg,rgba(10,15,31,.94) 0%,rgba(10,15,31,.8) 70%,rgba(10,15,31,0) 100%);
+  --top-glow:rgba(170,190,255,.075);
+  --sel:rgba(183,162,255,.28);
+  --scroll-thumb:rgba(196,206,255,.18);
+  --scroll-thumb-hover:rgba(196,206,255,.3);
+  --card:rgba(17,26,49,.96);
+  --on-accent:#120d26;
+  --bad:#f07d6d;
+  --book-soft:rgba(216,166,98,.14);
+  --book-edge:rgba(216,166,98,.38);
 }
-
 html[data-theme="aurora"] body{
   background:
-    radial-gradient(900px 560px at 78% -12%, rgba(124,92,255,.22), transparent 62%),
-    radial-gradient(820px 520px at 6% -2%, rgba(34,211,238,.13), transparent 66%),
-    radial-gradient(1100px 700px at 50% 114%, rgba(255,95,162,.075), transparent 70%),
-    linear-gradient(180deg,#080a14 0%,#06070d 56%,#04050a 100%);
+    radial-gradient(980px 600px at 84% -14%, rgba(120,130,255,.16), transparent 64%),
+    radial-gradient(760px 520px at -6% 14%, rgba(60,200,220,.07), transparent 70%),
+    linear-gradient(180deg,#0d1428 0%,#0a0f1f 56%,#070b17 100%);
   background-attachment:fixed;
 }
+html[data-theme="aurora"] .grain{opacity:.05}
+html[data-theme="aurora"] .empty.error b{color:#f6c9c1}
+html[data-theme="aurora"] .empty.unavailable b{color:#f0dcae}
+html[data-theme="aurora"] .btn.danger{color:#f3a698}
 
-/* 极光带：慢速漂移，只做一层，别加第三种动效 */
-html[data-theme="aurora"] body::before{
-  content:"";position:fixed;left:-8%;top:-34vh;width:116%;height:96vh;z-index:0;pointer-events:none;
-  background:
-    radial-gradient(closest-side at 32% 42%, rgba(124,92,255,.30), transparent 70%),
-    radial-gradient(closest-side at 66% 54%, rgba(34,211,238,.19), transparent 72%),
-    radial-gradient(closest-side at 48% 74%, rgba(255,95,162,.13), transparent 74%);
-  filter:blur(28px);
-  animation:wwAurora 24s ease-in-out infinite alternate;
-}
-@keyframes wwAurora{
-  0%{transform:translate3d(-2%,0,0) scale(1)}
-  50%{transform:translate3d(2%,2.5%,0) scale(1.07)}
-  100%{transform:translate3d(-1%,-1.5%,0) scale(1.03)}
-}
-html[data-theme="aurora"] .grain{opacity:.026;mix-blend-mode:soft-light}
-
-/* 顶栏玻璃 */
-html[data-theme="aurora"] .top{
-  border-bottom-color:rgba(148,170,255,.14);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-}
-html[data-theme="aurora"] .seal{
-  color:#c9c4ff;
-  border-color:rgba(139,124,255,.45);
-  background:linear-gradient(180deg,rgba(139,124,255,.22),rgba(34,211,238,.07));
-  box-shadow:0 8px 26px -14px rgba(124,92,255,.95),inset 0 1px 0 rgba(255,255,255,.08);
-}
-html[data-theme="aurora"] .brand-text i{color:#6b7695}
-
-/* 今天 / 面板：换成极光光斑 */
-html[data-theme="aurora"] .today{
-  background:
-    radial-gradient(340px 160px at 100% -24%, rgba(124,92,255,.18), transparent 72%),
-    linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
-  border-color:rgba(148,170,255,.15);
-  box-shadow:0 26px 60px -42px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.05);
-}
-html[data-theme="aurora"] .net,
-html[data-theme="aurora"] .btn-all,
-html[data-theme="aurora"] .intro-note{
-  background:rgba(148,170,255,.055);
-  border-color:rgba(148,170,255,.16);
-}
-html[data-theme="aurora"] .sear-trigger,
-html[data-theme="aurora"] .btn-all:hover{color:var(--brass-2);border-color:rgba(139,124,255,.45);background:var(--brass-soft)}
-html[data-theme="aurora"] .card{
-  background:rgba(255,255,255,.035);
-  border-color:rgba(148,170,255,.14);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
-}
-html[data-theme="aurora"] .card:hover{border-color:rgba(139,124,255,.42);background:rgba(139,124,255,.06)}
-html[data-theme="aurora"] .room-row:hover,
-html[data-theme="aurora"] .room-mini:hover{border-color:rgba(139,124,255,.40);background:rgba(139,124,255,.055)}
-html[data-theme="aurora"] ::selection{background:rgba(139,124,255,.34);color:#fff}
-html[data-theme="aurora"] ::-webkit-scrollbar-thumb{background:rgba(148,170,255,.22);border:2px solid var(--bg)}
-html[data-theme="aurora"] *:focus-visible{outline-color:var(--brass)}
-
-
-/* ═════════════════════════════════════════════════════════════
-   昼 · 奶油便当盒
-   米白纸感 + 纯白卡片 + 橙色强调；圆角放大，阴影变柔。
-   ═════════════════════════════════════════════════════════════ */
+/* ══════════ 奶油 bento ══════════ */
 html[data-theme="bento"]{
-  --bg:#f3eee4;
-  --ink:#1b1813;
-  --muted:#5c5546;
-  --faint:#8a8170;
-  --line:rgba(27,24,19,.14);
-  --line2:rgba(27,24,19,.075);
-  --brass:#f0642f;
-  --brass-2:#c9471a;
-  --brass-soft:rgba(240,100,47,.10);
-  --on-brass:#fffcf6;
-  --panel:#fffcf6;
-  --panel-2:#fbf6ec;
-  --ok:#3f8f63;
-  --warn:#a8721c;
-  --danger:#c0392b;
-  --shadow-1:0 1px 2px rgba(27,24,19,.05),0 10px 26px -18px rgba(27,24,19,.30);
-  --shadow-2:0 2px 6px rgba(27,24,19,.06),0 30px 60px -34px rgba(27,24,19,.42);
+  --bg:#f4efe6;
+  --bg-2:#efe9de;
+  --panel:#fffdf8;
+  --panel-2:#fffaf1;
+  --panel-3:#f7f1e6;
+  --sunken:#ebe4d7;
 
-  /* 圆角四档：小件 10 / 面 14 / 卡 22 / 大卡 26，胶囊不变 */
-  --r-xs:10px;
-  --r-sm:14px;
-  --r-md:20px;
-  --r-lg:24px;
-  --r-xl:26px;
+  --ink:#2a241b;
+  --muted:#6b6154;
+  --faint:#988d7d;
 
-  /* 房色在浅底上压深，保证对比 */
-  --magnet:#4a6fd0;
-  --book:#b5762a;
-  --music:#c4513c;
-  --vod:#7a63c4;
-  --listen:#5f7f74;
-  --download:#2f8f88;
-  --library:#6b7c33;
-  --notes:#8a7c52;
-  --calendar:#b05f86;
-  --photos:#3d8ca3;
-  --cast:#bd7331;
-  --jiexi:#1f8f84;
+  --line:rgba(42,36,27,.14);
+  --line2:rgba(42,36,27,.08);
+  --line3:rgba(42,36,27,.045);
+
+  --brass:#d9772b;
+  --brass-2:#ee8f45;
+  --brass-soft:rgba(217,119,43,.12);
+  --brass-edge:rgba(217,119,43,.36);
+  --on-brass:#fffaf2;
+
+  --ok:#2f9d6d;
+  --warn:#c58a1a;
+  --danger:#d24b3a;
+  --ok-soft:rgba(47,157,109,.13);
+  --warn-soft:rgba(197,138,26,.14);
+  --danger-soft:rgba(210,75,58,.12);
+
+  --r-xs:6px;
+  --r-sm:10px;
+  --r-md:12px;
+  --r-lg:16px;
+  --r-xl:22px;
+
+  --shadow-1:0 1px 0 rgba(255,255,255,.9) inset,0 8px 22px -18px rgba(72,54,28,.5);
+  --shadow-2:0 1px 0 rgba(255,255,255,.9) inset,0 22px 44px -30px rgba(72,54,28,.55);
+  --shadow-3:0 40px 80px -40px rgba(72,54,28,.5),0 1px 0 rgba(255,255,255,.9) inset;
+  --glow-brass:0 12px 26px -16px rgba(217,119,43,.75);
+
+  --surf-card:linear-gradient(180deg,#fffdf9,#fbf6ec);
+  --surf-btn:linear-gradient(180deg,#fffdf9,#f6efe3);
+  --surf-btn-hover:linear-gradient(180deg,#ffffff,#f3ebdd);
+  --surf-flat:rgba(42,36,27,.045);
+  --surf-raise:rgba(42,36,27,.07);
+  --surf-raise-2:rgba(42,36,27,.1);
+  --surf-sunken:rgba(42,36,27,.055);
+  --surf-sunken-2:rgba(42,36,27,.08);
+  --surf-track:rgba(42,36,27,.09);
+  --surf-skel:linear-gradient(100deg,rgba(42,36,27,.05),rgba(42,36,27,.1),rgba(42,36,27,.05));
+  --surf-toast:rgba(42,36,27,.94);
+  --hair:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);
+  --inset-hair:rgba(255,255,255,.9);
+  --overlay:rgba(58,44,26,.44);
+  --backdrop:linear-gradient(180deg,rgba(244,239,230,.94) 0%,rgba(244,239,230,.82) 70%,rgba(244,239,230,0) 100%);
+  --top-glow:rgba(255,255,255,.75);
+  --sel:rgba(217,119,43,.22);
+  --scroll-thumb:rgba(42,36,27,.18);
+  --scroll-thumb-hover:rgba(42,36,27,.3);
+  --card:rgba(255,253,248,.96);
+  --on-accent:#fffaf2;
+  --bad:#d24b3a;
+  --book-soft:rgba(185,120,43,.12);
+  --book-edge:rgba(185,120,43,.36);
 }
-
 html[data-theme="bento"] body{
   background:
-    radial-gradient(760px 480px at 84% -12%, rgba(255,178,138,.42), transparent 62%),
-    radial-gradient(660px 440px at 4% 2%, rgba(206,224,186,.42), transparent 66%),
-    linear-gradient(180deg,#f8f3ea 0%,#f3eee4 54%,#eee8dc 100%);
+    radial-gradient(1100px 640px at 82% -16%, rgba(255,214,170,.55), transparent 62%),
+    radial-gradient(820px 560px at -8% 18%, rgba(170,214,200,.35), transparent 70%),
+    linear-gradient(180deg,#f8f4ec 0%,#f4efe6 54%,#eee7db 100%);
   background-attachment:fixed;
 }
-html[data-theme="bento"] body::before{
-  background:radial-gradient(760px 340px at 50% -18%, rgba(255,255,255,.85), transparent 70%);
-}
-html[data-theme="bento"] .grain{opacity:.22;mix-blend-mode:multiply}
+html[data-theme="bento"] .grain{opacity:.05;mix-blend-mode:multiply}
+html[data-theme="bento"] body::before{background:radial-gradient(700px 310px at 50% -16%,rgba(255,255,255,.8),transparent 72%)}
 
-html[data-theme="bento"] .top{border-bottom-color:rgba(27,24,19,.10)}
-html[data-theme="bento"] .seal{
-  color:#fff;
-  border-color:transparent;
-  border-radius:12px;
-  background:linear-gradient(160deg,#f47a44,#d9521f);
-  box-shadow:0 10px 22px -12px rgba(224,84,31,.85),inset 0 1px 0 rgba(255,255,255,.35);
-}
-html[data-theme="bento"] .brand-text i{color:#8a8170}
+/* 浅底上：深色浮标 / 提示条要换成浅底，否则字看不见 */
+html[data-theme="bento"] .toast{color:#fbf6ec}
+html[data-theme="bento"] .ww-mote,
+html[data-theme="bento"] .ww-tab,
+html[data-theme="bento"] .td-pop{background:var(--panel);color:var(--muted)}
+html[data-theme="bento"] .ww-tab{box-shadow:20px 0 44px -36px rgba(72,54,28,.5)}
+html[data-theme="bento"] .empty.error b{color:#8e2b1f}
+html[data-theme="bento"] .empty.unavailable b{color:#7a5a10}
+html[data-theme="bento"] .btn.danger{color:#c2412f}
+html[data-theme="bento"] .stage{background:var(--sunken)}
+html[data-theme="bento"] .frame{background:var(--bg)}
+html[data-theme="bento"] .rooms-dialog::backdrop,
+html[data-theme="bento"] .ww-lockdialog::backdrop,
+html[data-theme="bento"] .modal{background:var(--overlay)}
+/* 奶油主题下滚动条别太重 */
+html[data-theme="bento"] ::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
 
-/* 所有"抬升面"改成实心白卡 + 柔影 */
-html[data-theme="bento"] .today,
-html[data-theme="bento"] .net,
-html[data-theme="bento"] .btn-all,
-html[data-theme="bento"] .intro-note,
-html[data-theme="bento"] .sear-trigger,
-html[data-theme="bento"] .card,
-html[data-theme="bento"] .sheet,
-html[data-theme="bento"] .modal,
-html[data-theme="bento"] .empty,
-html[data-theme="bento"] .rooms-dialog{
-  background:var(--panel);
-  border-color:rgba(27,24,19,.10);
-  box-shadow:var(--shadow-1);
-}
-html[data-theme="bento"] .today{
-  background:
-    radial-gradient(340px 160px at 100% -24%, rgba(240,100,47,.10), transparent 72%),
-    var(--panel);
-  border-radius:var(--r-xl);
-}
-html[data-theme="bento"] .card{
-  border-radius:var(--r-lg);
-}
-html[data-theme="bento"] .card:hover{
-  background:var(--panel);
-  border-color:rgba(240,100,47,.30);
-  box-shadow:0 2px 6px rgba(27,24,19,.06),0 20px 44px -26px rgba(27,24,19,.40);
-}
-html[data-theme="bento"] .card.flat{background:var(--panel-2)}
+/* 房色在浅底上压暗一档，浅底 / 描边 / 聚光跟着换 */
+html[data-theme="bento"] [data-room="magnet"],html[data-theme="bento"] .room-row[data-id="magnet"],html[data-theme="bento"] .room-mini[data-room="magnet"]{--a:#3f6fd8;--soft:rgba(63,111,216,.12);--edge:rgba(63,111,216,.34);--glow:rgba(63,111,216,.14)}
+html[data-theme="bento"] [data-room="book"],html[data-theme="bento"] .room-row[data-id="book"],html[data-theme="bento"] .room-mini[data-room="book"]{--a:#b9782b;--soft:rgba(185,120,43,.12);--edge:rgba(185,120,43,.34);--glow:rgba(185,120,43,.14)}
+html[data-theme="bento"] [data-room="music"],html[data-theme="bento"] .room-row[data-id="music"],html[data-theme="bento"] .room-mini[data-room="music"]{--a:#cf5b4b;--soft:rgba(207,91,75,.12);--edge:rgba(207,91,75,.34);--glow:rgba(207,91,75,.14)}
+html[data-theme="bento"] [data-room="vod"],html[data-theme="bento"] .room-row[data-id="vod"],html[data-theme="bento"] .room-mini[data-room="vod"]{--a:#7a60cf;--soft:rgba(122,96,207,.12);--edge:rgba(122,96,207,.34);--glow:rgba(122,96,207,.14)}
+html[data-theme="bento"] [data-room="listen"],html[data-theme="bento"] .room-row[data-id="listen"],html[data-theme="bento"] .room-mini[data-room="listen"]{--a:#4d8a80;--soft:rgba(77,138,128,.12);--edge:rgba(77,138,128,.34);--glow:rgba(77,138,128,.14)}
+html[data-theme="bento"] [data-room="download"],html[data-theme="bento"] .room-row[data-id="download"],html[data-theme="bento"] .room-mini[data-room="download"]{--a:#2c8f88;--soft:rgba(44,143,136,.12);--edge:rgba(44,143,136,.34);--glow:rgba(44,143,136,.14)}
+html[data-theme="bento"] [data-room="library"],html[data-theme="bento"] .room-row[data-id="library"],html[data-theme="bento"] .room-mini[data-room="library"]{--a:#5f7b2d;--soft:rgba(95,123,45,.12);--edge:rgba(95,123,45,.34);--glow:rgba(95,123,45,.14)}
+html[data-theme="bento"] [data-room="media"],html[data-theme="bento"] .room-row[data-id="media"],html[data-theme="bento"] .room-mini[data-room="media"]{--a:#4a70a0;--soft:rgba(74,112,160,.12);--edge:rgba(74,112,160,.34);--glow:rgba(74,112,160,.14)}
+html[data-theme="bento"] [data-room="notes"],html[data-theme="bento"] .room-row[data-id="notes"],html[data-theme="bento"] .room-mini[data-room="notes"]{--a:#7c7259;--soft:rgba(124,114,89,.12);--edge:rgba(124,114,89,.34);--glow:rgba(124,114,89,.14)}
+html[data-theme="bento"] [data-room="calendar"],html[data-theme="bento"] .room-row[data-id="calendar"],html[data-theme="bento"] .room-mini[data-room="calendar"]{--a:#b25d88;--soft:rgba(178,93,136,.12);--edge:rgba(178,93,136,.34);--glow:rgba(178,93,136,.14)}
+html[data-theme="bento"] [data-room="photos"],html[data-theme="bento"] .room-row[data-id="photos"],html[data-theme="bento"] .room-mini[data-room="photos"]{--a:#368598;--soft:rgba(54,133,152,.12);--edge:rgba(54,133,152,.34);--glow:rgba(54,133,152,.14)}
+html[data-theme="bento"] [data-room="cast"],html[data-theme="bento"] .room-row[data-id="cast"],html[data-theme="bento"] .room-mini[data-room="cast"]{--a:#b9742f;--soft:rgba(185,116,47,.12);--edge:rgba(185,116,47,.34);--glow:rgba(185,116,47,.14)}
+html[data-theme="bento"] [data-room="jiexi"],html[data-theme="bento"] .room-row[data-id="jiexi"],html[data-theme="bento"] .room-mini[data-room="jiexi"]{--a:#2a8f84;--soft:rgba(42,143,132,.12);--edge:rgba(42,143,132,.34);--glow:rgba(42,143,132,.14)}
+html[data-theme="bento"] [data-room="cleanup"],html[data-theme="bento"] .room-row[data-id="cleanup"],html[data-theme="bento"] .room-mini[data-room="cleanup"]{--a:#5a6f7e;--soft:rgba(90,111,126,.12);--edge:rgba(90,111,126,.34);--glow:rgba(90,111,126,.14)}
+html[data-theme="bento"] [data-room="remind"],html[data-theme="bento"] .room-row[data-id="remind"],html[data-theme="bento"] .room-mini[data-room="remind"]{--a:#9f7b12;--soft:rgba(159,123,18,.12);--edge:rgba(159,123,18,.34);--glow:rgba(159,123,18,.14)}
+html[data-theme="bento"] [data-room="tools"],html[data-theme="bento"] .room-row[data-id="tools"],html[data-theme="bento"] .room-mini[data-room="tools"]{--a:#99623a;--soft:rgba(153,98,58,.12);--edge:rgba(153,98,58,.34);--glow:rgba(153,98,58,.14)}
+html[data-theme="bento"] [data-room="vault"],html[data-theme="bento"] .room-row[data-id="vault"],html[data-theme="bento"] .room-mini[data-room="vault"]{--a:#7b4bb0;--soft:rgba(123,75,176,.12);--edge:rgba(123,75,176,.34);--glow:rgba(123,75,176,.14)}
 
-html[data-theme="bento"] .btn,
-html[data-theme="bento"] .back,
-html[data-theme="bento"] .ww-home,
-html[data-theme="bento"] .chip,
-html[data-theme="bento"] .input,
-html[data-theme="bento"] .select,
-html[data-theme="bento"] .textarea{
-  background:var(--panel);
-  border-color:rgba(27,24,19,.12);
-  border-radius:var(--r-sm);
-}
-html[data-theme="bento"] .btn:hover{
-  background:#fff;
-  border-color:rgba(240,100,47,.38);
-  color:#1b1813;
-}
-html[data-theme="bento"] .btn.primary{
-  background:linear-gradient(160deg,#f47a44,#e0531f);
-  border-color:transparent;color:#fff;
-  box-shadow:0 10px 22px -14px rgba(224,84,31,.9);
-}
-html[data-theme="bento"] .btn.primary:hover{filter:brightness(1.04);color:#fff}
-html[data-theme="bento"] .btn.ghost{background:transparent;border-color:transparent}
-html[data-theme="bento"] .chip.on{background:var(--brass);border-color:var(--brass);color:#fff}
-html[data-theme="bento"] .input,
-html[data-theme="bento"] .textarea{background:#fff}
-html[data-theme="bento"] .input:focus,
-html[data-theme="bento"] .textarea:focus{border-color:rgba(240,100,47,.45);background:#fff}
-
-/* 房间行：白底 + 细分隔 */
-html[data-theme="bento"] .room-row,
-html[data-theme="bento"] .room-mini{
-  background:var(--panel);
-  border-color:rgba(27,24,19,.09);
-  border-radius:var(--r-lg);
-  box-shadow:0 1px 2px rgba(27,24,19,.04);
-}
-html[data-theme="bento"] .room-row:hover,
-html[data-theme="bento"] .room-mini:hover{
-  border-color:rgba(240,100,47,.30);
-  background:#fff;
-  box-shadow:0 2px 6px rgba(27,24,19,.05),0 18px 40px -26px rgba(27,24,19,.35);
-}
-html[data-theme="bento"] .directory{border-color:rgba(27,24,19,.10)}
-
-html[data-theme="bento"] ::selection{background:rgba(240,100,47,.22);color:#1b1813}
-html[data-theme="bento"] ::-webkit-scrollbar-thumb{background:rgba(27,24,19,.18);border:2px solid var(--bg)}
-html[data-theme="bento"] ::-webkit-scrollbar-track{background:transparent}
-html[data-theme="bento"] *:focus-visible{outline-color:#e0531f}
-
-/* 浅底上原本靠白色半透明堆出来的分隔，换成墨色细线 */
-html[data-theme="bento"] .entry,
-html[data-theme="bento"] .dir-line,
-html[data-theme="bento"] .sec-h,
-html[data-theme="bento"] .roster,
-html[data-theme="bento"] .bar-line{border-color:rgba(27,24,19,.08)}
-html[data-theme="bento"] .bar{background:rgba(27,24,19,.08)}
-
-/* 移动端：奶油主题的顶栏不要玻璃，直接米白 */
-@media (max-width:720px){
-  html[data-theme="bento"] .top{background:transparent}
-}
-
-
-/* ═════════════════════════════════════════════════════════════
-   主题切换器（三段色点，三套底子上都成立）
-   ═════════════════════════════════════════════════════════════ */
-.ww-theme{
-  display:inline-flex;align-items:center;gap:2px;flex:none;
-  padding:3px;border:1px solid var(--line2);border-radius:999px;
-  background:rgba(255,255,255,.035);
-}
-.ww-theme button{
-  position:relative;display:grid;place-items:center;width:26px;height:22px;
-  border-radius:999px;cursor:pointer;background:none;border:0;padding:0;
-  transition:background .18s,border-color .18s;
-}
-.ww-theme button i{
-  width:9px;height:9px;border-radius:50%;display:block;
-  background:var(--c,#c9a26b);
-  box-shadow:0 0 0 1px rgba(0,0,0,.22) inset;
-  transition:transform .22s cubic-bezier(.2,.9,.34,1.16),box-shadow .22s;
-}
-.ww-theme button:hover i{transform:scale(1.18)}
-.ww-theme button[aria-checked="true"]{
-  background:rgba(255,255,255,.10);
-}
-.ww-theme button[aria-checked="true"] i{
-  box-shadow:0 0 0 1.5px var(--bg),0 0 0 3px var(--c,#c9a26b);
-}
-html[data-theme="bento"] .ww-theme{background:#fff;border-color:rgba(27,24,19,.12)}
-html[data-theme="bento"] .ww-theme button[aria-checked="true"]{background:rgba(27,24,19,.07)}
-
-/* 首屏未定位前先隐藏，免得闪一下错位 */
-.ww-theme[data-ready="0"]{opacity:0}
-
-@media (prefers-reduced-motion: reduce){
-  html[data-theme="aurora"] body::before{animation:none}
-  html[data-theme] body,
-  html[data-theme] .card,
-  html[data-theme] .today,
-  html[data-theme] .btn{transition:none}
-}
-
-
-/* ═════════════════════════════════════════════════════════════
-   补充：外壳件（收纳抽屉、消息记录、弹层）与卡片光
-   这些样式不在 room.css / home-v5.css 里，是页面内联或 JS 注入的，
-   单独把它们的硬编码深色接回主题。
-   ═════════════════════════════════════════════════════════════ */
-
-/* 消息记录浮标用 var(--card) / var(--edge) 取色，主题把这两个补上即可 */
-html[data-theme="aurora"]{ --card:rgba(12,14,26,.92); --edge:rgba(148,170,255,.36) }
-html[data-theme="bento"] { --card:#fffcf6;            --edge:rgba(27,24,19,.14) }
-
-/* ── 夜 ── */
-html[data-theme="aurora"] .ww-tab{
-  background:linear-gradient(90deg,rgba(12,14,26,.97),rgba(12,14,26,.80));
-  border-color:rgba(148,170,255,.16);
-  box-shadow:20px 0 44px -36px rgba(0,0,0,.95);
-}
-html[data-theme="aurora"] .ww-tab:hover,
-html[data-theme="aurora"] .ww-tab:focus-visible{
-  color:var(--brass-2);border-color:rgba(139,124,255,.42);
-  box-shadow:24px 0 50px -34px rgba(124,92,255,.55);
-}
-html[data-theme="aurora"] .ww-tab-n{color:#c9c4ff;background:rgba(139,124,255,.16);border-color:rgba(139,124,255,.34)}
-html[data-theme="aurora"] .ww-drawer{
-  background:linear-gradient(180deg,#111533,#0b0e1e 58%,#06070d);
-  border-right-color:rgba(148,170,255,.16);
-  box-shadow:44px 0 96px -50px rgba(0,0,0,.98);
-}
-html[data-theme="aurora"] .ww-drawer::after{background:radial-gradient(440px 230px at 104% -6%,rgba(124,92,255,.18),transparent 70%)}
-html[data-theme="aurora"] .ww-dhead{border-bottom-color:rgba(148,170,255,.12)}
-html[data-theme="aurora"] .ww-seal{
-  border-color:rgba(139,124,255,.4);background:rgba(139,124,255,.14);color:#c9c4ff;
-}
-html[data-theme="aurora"] .ww-dx{background:rgba(255,255,255,.04);border-color:rgba(148,170,255,.16);color:var(--muted)}
-html[data-theme="aurora"] .ww-scrim{background:rgba(3,4,10,.66)}
-html[data-theme="aurora"] .room-row,
-html[data-theme="aurora"] .room-mini{
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
-}
-html[data-theme="aurora"] .toast{
-  background:rgba(12,14,26,.96);border-color:rgba(148,170,255,.24);color:var(--ink);
-}
-
-/* ── 昼 ── */
-html[data-theme="bento"] .ww-tab{
-  background:linear-gradient(90deg,#fffcf6,rgba(255,252,246,.92));
-  border-color:rgba(27,24,19,.12);
-  box-shadow:20px 0 44px -34px rgba(27,24,19,.45);
-}
-html[data-theme="bento"] .ww-tab:hover,
-html[data-theme="bento"] .ww-tab:focus-visible{
-  color:#c9471a;border-color:rgba(240,100,47,.42);
-  box-shadow:24px 0 50px -32px rgba(240,100,47,.45);
-}
-html[data-theme="bento"] .ww-tab-n{color:#c9471a;background:rgba(240,100,47,.10);border-color:rgba(240,100,47,.30)}
-html[data-theme="bento"] .ww-drawer{
-  background:linear-gradient(180deg,#fffdf8,#fffcf6 58%,#fbf6ec);
-  border-right-color:rgba(27,24,19,.10);
-  box-shadow:44px 0 96px -50px rgba(27,24,19,.45);
-}
-html[data-theme="bento"] .ww-drawer::after{background:radial-gradient(440px 230px at 104% -6%,rgba(240,100,47,.10),transparent 70%)}
-html[data-theme="bento"] .ww-dhead{border-bottom-color:rgba(27,24,19,.08)}
-html[data-theme="bento"] .ww-seal{
-  border-color:transparent;background:linear-gradient(160deg,#f47a44,#d9521f);color:#fff;
-}
-html[data-theme="bento"] .ww-dx{background:#fff;border-color:rgba(27,24,19,.12);color:#5c5546}
-html[data-theme="bento"] .ww-dx:hover{background:#fff;border-color:rgba(27,24,19,.2);color:#1b1813}
-html[data-theme="bento"] .ww-scrim{background:rgba(58,49,36,.34)}
-html[data-theme="bento"] .room-row,
-html[data-theme="bento"] .room-mini{background:#fffcf6}
-html[data-theme="bento"] .toast{
-  background:#fffcf6;border-color:rgba(27,24,19,.14);color:#1b1813;
-  box-shadow:0 2px 6px rgba(27,24,19,.06),0 24px 50px -30px rgba(27,24,19,.5);
-}
-html[data-theme="bento"] .rooms-dialog{background:#fffcf6;border-color:rgba(27,24,19,.10)}
-html[data-theme="bento"] .veil{background:rgba(58,49,36,.30)}
-
-
-/* ═════════════════════════════════════════════════════════════
-   调色 · 第二轮
-   夜：极光收窄到顶部、整屏去紫雾，卡片改玻璃高光
-   昼：背景提暖提亮，卡片纯白拉出层次
-   ═════════════════════════════════════════════════════════════ */
-
-html[data-theme="aurora"] body{
-  background:
-    radial-gradient(920px 560px at 76% -14%, rgba(124,92,255,.15), transparent 62%),
-    radial-gradient(840px 520px at 4% -4%, rgba(34,211,238,.085), transparent 66%),
-    radial-gradient(1100px 720px at 50% 118%, rgba(255,95,162,.05), transparent 70%),
-    linear-gradient(180deg,#080a13 0%,#05060c 56%,#030409 100%);
-}
-html[data-theme="aurora"] body::before{
-  left:-10%;top:-40vh;width:120%;height:94vh;
-  background:
-    radial-gradient(closest-side at 30% 40%, rgba(124,92,255,.26), transparent 70%),
-    radial-gradient(closest-side at 68% 52%, rgba(34,211,238,.16), transparent 72%),
-    radial-gradient(closest-side at 48% 76%, rgba(255,95,162,.09), transparent 74%);
-  filter:blur(38px);
-  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 38%,rgba(0,0,0,.45) 64%,transparent 86%);
-  mask-image:linear-gradient(180deg,#000 0%,#000 38%,rgba(0,0,0,.45) 64%,transparent 86%);
-}
-html[data-theme="aurora"] .card{
-  background:linear-gradient(180deg,rgba(255,255,255,.058),rgba(255,255,255,.014));
-  border-color:rgba(148,170,255,.13);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 22px 44px -36px rgba(0,0,0,.95);
-}
-html[data-theme="aurora"] .card:hover{
-  background:linear-gradient(180deg,rgba(139,124,255,.10),rgba(139,124,255,.03));
-  border-color:rgba(139,124,255,.46);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 26px 54px -32px rgba(124,92,255,.55);
-}
-html[data-theme="aurora"] .today{
-  background:
-    radial-gradient(360px 170px at 100% -24%, rgba(124,92,255,.2), transparent 72%),
-    linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));
-}
-
-html[data-theme="bento"] body{
-  background:
-    radial-gradient(840px 520px at 86% -14%, rgba(255,176,132,.50), transparent 62%),
-    radial-gradient(720px 460px at 2% 3%, rgba(214,231,190,.50), transparent 66%),
-    radial-gradient(900px 600px at 50% 116%, rgba(240,100,47,.10), transparent 70%),
-    linear-gradient(180deg,#faf6ee 0%,#f4efe5 52%,#efe9dd 100%);
-}
-html[data-theme="bento"]{ --panel:#fffdfa; }
-html[data-theme="bento"] .card,
-html[data-theme="bento"] .room-row,
-html[data-theme="bento"] .room-mini{
-  box-shadow:0 1px 2px rgba(93,74,48,.05),0 14px 30px -22px rgba(93,74,48,.42);
-}
-html[data-theme="bento"] .grain{opacity:.14}
-
-html[data-theme="aurora"] body::before{
-  left:-14%;top:-26vh;width:128%;height:88vh;
-  background:
-    radial-gradient(closest-side at 24% 46%, rgba(124,92,255,.40), transparent 72%),
-    radial-gradient(closest-side at 62% 36%, rgba(34,211,238,.24), transparent 74%),
-    radial-gradient(closest-side at 84% 64%, rgba(168,85,247,.20), transparent 76%),
-    radial-gradient(closest-side at 42% 80%, rgba(255,95,162,.10), transparent 78%);
-  filter:blur(46px);
-  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.55) 70%,transparent 92%);
-  mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.55) 70%,transparent 92%);
-}
-html[data-theme="aurora"] body{
-  background:
-    radial-gradient(940px 580px at 76% -12%, rgba(124,92,255,.20), transparent 62%),
-    radial-gradient(860px 540px at 2% -2%, rgba(34,211,238,.11), transparent 66%),
-    radial-gradient(1100px 720px at 50% 118%, rgba(255,95,162,.055), transparent 70%),
-    linear-gradient(180deg,#080a13 0%,#05060c 56%,#030409 100%);
-}
-
-/* 房间页吸顶条：v5.css 的 .top::before 写死了暖黑，按主题换 */
-html[data-theme="aurora"] .top::before{
-  background:linear-gradient(180deg,rgba(6,7,13,.93) 0%,rgba(6,7,13,.80) 72%,rgba(6,7,13,0) 100%);
-}
-html[data-theme="bento"] .top::before{
-  background:linear-gradient(180deg,rgba(250,246,238,.95) 0%,rgba(250,246,238,.83) 72%,rgba(250,246,238,0) 100%);
-}
-html[data-theme="aurora"]{ --panel:#0d1020; --panel-2:#12162b }
-html[data-theme="bento"] .back,
-html[data-theme="bento"] .ww-home{background:#fffdfa;border-color:rgba(27,24,19,.12);color:#5c5546}
-html[data-theme="bento"] .back:hover,
-html[data-theme="bento"] .ww-home:hover{background:#fff;color:#1b1813;border-color:rgba(27,24,19,.2)}
-
-/* 内嵌页（舞台 iframe / 影库套下载中心）：背景交还给外层，避免矩形色差断层 */
+/* ══════════ 嵌入态：房间页在舞台 iframe 里，底交给外壳 ══════════ */
 html[data-theme][data-embedded] body{background:transparent}
 html[data-theme][data-embedded] body::before{display:none}
 html[data-theme][data-embedded] .grain{display:none}
-
-/* 浅底上房色数字再压一档，保证 0 这种大字有对比 */
-html[data-theme="bento"] .fig b{color:var(--a);filter:saturate(1.15) brightness(.82)}
-
-/* 嵌入态里吸顶条那层 100vw 渐变是给独立页准备的，iframe 内只剩一条色带 */
 html[data-theme][data-embedded] .top::before{display:none}
-html[data-theme="bento"] .panes iframe{color-scheme:light}
+html[data-theme][data-embedded] .fx-amb{display:none}
 
-/* 题头卡（v5.css 的 .lede）：白色半透明在奶油底上会发灰，改成实白卡 */
-html[data-theme="bento"] .lede{
-  background:
-    radial-gradient(520px 180px at 92% -32%, rgba(240,100,47,.09), transparent 70%),
-    var(--panel);
-  border-color:rgba(27,24,19,.10);
-  box-shadow:var(--shadow-1);
-}
-html[data-theme="aurora"] .lede{
-  background:
-    radial-gradient(520px 180px at 92% -32%, rgba(139,124,255,.18), transparent 70%),
-    linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));
-  border-color:rgba(148,170,255,.13);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 24px 50px -40px rgba(0,0,0,.95);
-}
+/* ══════════ 主题切换的过渡：只给底色和文字，别让整个页面闪 ══════════ */
+html[data-theme] body,
+html[data-theme] .card,
+html[data-theme] .room-row,
+html[data-theme] .today,
+html[data-theme] .top::before{transition:background-color .28s var(--ease-out),border-color .28s var(--ease-out),color .28s var(--ease-out)}
 
-/* 分段控件：房间页里写的是 rgba(0,0,0,.16) 这块深色，浅底上会成灰疙瘩 */
-html[data-theme="bento"] body .seg{
-  background:#f2ece0;
-  border-color:rgba(27,24,19,.10);
+/* ══════════ 外接四房的主题桥接（磁力 / 音乐 / 视频 / 听书）══════════
+   这四间房是独立工程，页面里是它们自己的变量名。hub 反代时注入这段，
+   让它们跟着外壳换肤；变量名对不上的地方由各自的 --bg / --ink 兜住。 */
+html[data-theme="aurora"] body[data-ww-room]{
+  --bg:#0a0f1f;--panel:#111a31;--panel-2:#162040;--card:#111a31;
+  --ink:#eef0fa;--fg:#eef0fa;--text:#eef0fa;--muted:#aab3d0;--faint:#7c86a6;
+  --line:rgba(196,206,255,.15);--line2:rgba(196,206,255,.075);
+  --brass:#b7a2ff;--accent:#b7a2ff;--room:#b7a2ff;
 }
-html[data-theme="bento"] body .seg button{color:#5c5546}
-html[data-theme="bento"] body .seg button:hover{color:#1b1813}
-html[data-theme="bento"] body .seg button.on,
-html[data-theme="bento"] body .seg button[aria-selected="true"]{
-  background:#fff;color:#1b1813;
-  box-shadow:inset 0 0 0 1px rgba(27,24,19,.10),0 1px 2px rgba(27,24,19,.08);
-}
-html[data-theme="bento"]{ --panel-2:#fdfaf4 }
-
-/* 深底上把分段控件压暗一点，别跳出来 */
-html[data-theme="aurora"] body .seg{background:rgba(255,255,255,.045);border-color:rgba(148,170,255,.16)}
-html[data-theme="aurora"] body .seg button.on{background:rgba(139,124,255,.22);color:#dcd8ff;box-shadow:inset 0 0 0 1px rgba(139,124,255,.34)}
-
-/* 投屏页几个写死的近黑块与琥珀警示条 */
-html[data-theme="bento"] .acts-list,
-html[data-theme="bento"] .logs-box{background:#fdfaf4;border-color:rgba(27,24,19,.12)}
-html[data-theme="aurora"] .acts-list,
-html[data-theme="aurora"] .logs-box{background:rgba(255,255,255,.035);border-color:rgba(148,170,255,.14)}
-
-html[data-theme="bento"] .errbox{
-  border-color:rgba(200,120,20,.24);background:rgba(247,196,110,.18);color:#7a5a1c;
-}
-html[data-theme="bento"] .errbox details summary{color:#7a5a1c}
-html[data-theme="bento"] .errbox details summary b{color:#a8341a}
-html[data-theme="bento"] .errbox pre{
-  border-top-color:rgba(200,120,20,.18);color:#6b4f1a;background:rgba(255,255,255,.5);
-}
-html[data-theme="aurora"] .errbox{
-  border-color:rgba(255,107,138,.26);background:rgba(255,107,138,.065);color:#f2c3ce;
-}
-html[data-theme="aurora"] .errbox details summary{color:#f0b6c3}
-html[data-theme="aurora"] .errbox details summary b{color:#ffd9e2}
-html[data-theme="aurora"] .errbox pre{
-  border-top-color:rgba(255,107,138,.2);color:#e0b3bd;background:rgba(0,0,0,.2);
-}
-html[data-theme="bento"] .logbox{background:#fdfaf4;border-color:rgba(27,24,19,.12)}
-html[data-theme="bento"] .logbox pre,
-html[data-theme="bento"] .logbox .lh{border-color:rgba(27,24,19,.10);color:#4a4438}
-html[data-theme="aurora"] .logbox{background:rgba(255,255,255,.03);border-color:rgba(148,170,255,.14)}
-html[data-theme="aurora"] .logbox .lh button.on{background:rgba(139,124,255,.14);border-color:rgba(139,124,255,.36);color:#cfc9ff}
-
-/* 窄屏：两个浮标会让位，别压住卡片和标题 */
-@media (max-width:820px){
-  html[data-theme] .ww-tab{width:26px;padding:8px 0;font-size:10px;letter-spacing:.08em}
-  html[data-theme] #ww-notify-entry{padding:6px 9px;font-size:11px;border-radius:999px}
-}
-
-/* 夜的底：给页脚一点回来的光，别让下半屏死黑 */
-html[data-theme="aurora"] body{
-  background:
-    radial-gradient(940px 580px at 76% -12%, rgba(124,92,255,.20), transparent 62%),
-    radial-gradient(860px 540px at 2% -2%, rgba(34,211,238,.11), transparent 66%),
-    radial-gradient(1200px 700px at 50% 112%, rgba(255,95,162,.075), transparent 68%),
-    radial-gradient(900px 420px at 24% 104%, rgba(34,211,238,.06), transparent 70%),
-    linear-gradient(180deg,#080a13 0%,#05060c 52%,#04050b 100%);
-}
-@media (max-width:820px){
-  html[data-theme] .ww-tab{top:64%!important}
+html[data-theme="bento"] body[data-ww-room]{
+  --bg:#f4efe6;--panel:#fffdf8;--panel-2:#fffaf1;--card:#fffdf8;
+  --ink:#2a241b;--fg:#2a241b;--text:#2a241b;--muted:#6b6154;--faint:#988d7d;
+  --line:rgba(42,36,27,.14);--line2:rgba(42,36,27,.08);
+  --brass:#d9772b;--accent:#d9772b;--room:#d9772b;
 }

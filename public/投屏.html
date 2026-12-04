@@ -155,7 +155,7 @@
   }
   .shot:hover{border-color:var(--edge)}
   .shot img{width:100%;height:100%;object-fit:cover;display:block}
-  .shot.blank{background:linear-gradient(160deg,#1a1f1b,#0e110f)}
+  .shot.blank{background:var(--surf-sunken)}
   .shot.blank img{visibility:hidden}
   .shot.blank:before{
     content:"黑屏截图";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
@@ -188,7 +188,7 @@
   .ar .r.ok{color:var(--ok)}
   .ar .r.bad{color:var(--danger)}
 
-  .logbox{margin-top:10px;border:1px solid var(--line);border-radius:2px;overflow:hidden;background:#08090b}
+  .logbox{margin-top:10px;border:1px solid var(--line);border-radius:2px;overflow:hidden;background:var(--surf-sunken-2)}
   .logbox.folded pre{display:none}
   .logbox .lh{
     display:flex;align-items:center;justify-content:space-between;gap:10px;
@@ -237,7 +237,7 @@
   .toast{
     position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);
     padding:10px 18px;border-radius:2px;font-size:12.5px;letter-spacing:.02em;
-    background:rgba(18,20,23,.94);border:1px solid var(--line);color:var(--ink);
+    background:var(--surf-toast);border:1px solid var(--line);color:var(--ink);
     box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.22s;z-index:50;
     max-width:min(720px,90vw);white-space:pre-wrap;
   }
@@ -441,6 +441,9 @@
     <div id="doctorBox"></div>
   </section>
 </main>
+  <footer class="foot">
+    <span>画面只在这台 Mac 和手机之间走 · 不经过任何服务器</span>
+  </footer>
 </div>
 
 <div class="toast" id="toast"></div>

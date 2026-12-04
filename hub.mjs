@@ -104,8 +104,8 @@ const BOOK_FILE = path.join(ROOT, 'public', '书房.html');
 const PAGE_HTML = fs.readFileSync(PAGE_FILE, 'utf8');
 const BOOK_HTML = fs.readFileSync(BOOK_FILE, 'utf8')
   // 书房是启动快照，V5 皮肤在这里一次性注入，避免每请求重写
-  .replace('</head>', '  <link rel="stylesheet" href="/assets/v5.css?v=5.7">\n</head>')
-  .replace('</body>', '  <script src="/assets/room-nav.js?v=5.5"></script>\n</body>');
+  .replace('</head>', '  <link rel="stylesheet" href="/assets/v5.css?v=6">\n</head>')
+  .replace('</body>', '  <script src="/assets/room-nav.js?v=5.5"></script>\n  <script src="/assets/fx.js?v=6"></script>\n</body>');
 const SNAPSHOT_AT = Date.now();
 /* ★ 2026-11-22 加内容哈希：只比 mtime 会把「touch 一下没改内容」误报成 stale。
  *   实测：首页与书房被 touch 后 mtime 变了、内容一字未改，/api/ping 却报 stale=true，

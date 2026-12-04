@@ -1,0 +1,128 @@
+/* ─────────────────────────────────────────────────────────────
+   大肥猪 · 外接房主题桥接  room-theme-bridge.css
+   2026-12-04 · v6
+
+   磁力 / 音乐 / 视频 / 听书是四个独立工程，页面里是它们自己的变量名。
+   hub 反代时注入这份样式 + 一小段主题脚本，让它们跟着外壳换肤。
+
+   规则：
+   · 只覆盖「中性面」（底 / 字 / 线 / 阴影）和各房自己的强调色在浅底上的压暗值；
+   · 组件结构、布局、交互一个字不动；
+   · 写死的深色面在下面按房补齐（截图验收过才留）。
+   ───────────────────────────────────────────────────────────── */
+
+/* ══════════ 极光 aurora：把暖黑换成深蓝紫 ══════════ */
+html[data-theme="aurora"]{
+  --bg:#0a0f1f;--bg2:#0e1528;--bg-soft:#0e1528;
+  --panel:#111a31;--panel2:#162040;--panel-2:#162040;--panel-3:#1c2850;
+  --card:#162040;--card2:#1c2850;
+  --ink:#eef0fa;--text:#eef0fa;--fg:#eef0fa;--tx:#eef0fa;
+  --sub:#aab3d0;--muted:#aab3d0;--dim:#aab3d0;
+  --faint:#7c86a6;--dim2:#7c86a6;
+  --line:rgba(196,206,255,.15);--line2:rgba(196,206,255,.075);--line-2:rgba(196,206,255,.075);
+  --brass:#b7a2ff;--brass-soft:rgba(183,162,255,.14);--gold:#b7a2ff;--warn:#b7a2ff;
+  --shadow:0 24px 70px rgba(2,4,14,.6);
+  --shadow-sm:0 14px 34px -24px rgba(2,4,14,.9);
+  --sh:0 18px 50px rgba(2,4,14,.55);
+  /* 外壳顶栏 / 页脚 */
+  --ww-bg:#0a0f1f;--ww-ink:#eef0fa;--ww-muted:#aab3d0;--ww-faint:#7c86a6;
+  --ww-line:rgba(196,206,255,.15);--ww-line2:rgba(196,206,255,.075);
+}
+html[data-theme="aurora"] .ww-bar{background:rgba(10,15,31,.78)}
+html[data-theme="aurora"] body[data-room="magnet"].ww-shell .wrap > header{background:#0a0f1f}
+html[data-theme="aurora"] body[data-room="vod"].ww-shell #top{background:rgba(10,15,31,.94)!important}
+html[data-theme="aurora"] .appbar{background:rgba(10,15,31,.94)}
+html[data-theme="aurora"] .hero{background:linear-gradient(135deg,#162040 0%,#111a31 60%,#0e1528 100%)}
+
+/* ══════════ 奶油 bento：中性面换成奶油，强调色压暗一档 ══════════ */
+html[data-theme="bento"]{
+  --bg:#f4efe6;--bg2:#efe9de;--bg-soft:#f8f4ec;
+  --panel:#fffdf8;--panel2:#f7f1e6;--panel-2:#f7f1e6;--panel-3:#efe8db;
+  --card:#f7f1e6;--card2:#efe8db;
+  --ink:#2a241b;--text:#2a241b;--fg:#2a241b;--tx:#2a241b;
+  --sub:#6b6154;--muted:#6b6154;--dim:#6b6154;
+  --faint:#988d7d;--dim2:#988d7d;
+  --line:rgba(42,36,27,.14);--line2:rgba(42,36,27,.08);--line-2:rgba(42,36,27,.08);
+  --brass:#d9772b;--brass-soft:rgba(217,119,43,.12);--gold:#d9772b;--warn:#d9772b;
+  --shadow:0 24px 70px -40px rgba(72,54,28,.45);
+  --shadow-sm:0 14px 34px -26px rgba(72,54,28,.4);
+  --sh:0 18px 50px -34px rgba(72,54,28,.4);
+  --ww-bg:#f4efe6;--ww-ink:#2a241b;--ww-muted:#6b6154;--ww-faint:#988d7d;
+  --ww-line:rgba(42,36,27,.14);--ww-line2:rgba(42,36,27,.08);
+}
+/* 各房自己的强调色：浅底上要压暗，否则字看不清 */
+html[data-theme="bento"] body[data-room="magnet"]{
+  --accent:#c9584a;--accent2:#b04a3d;--room:#3f6fd8;
+  --magenta:#7b5fc0;--cyan:#2f8f88;--green:#4f8f4a;--yellow:#a17c12;--red:#c9453a;
+}
+html[data-theme="bento"] body[data-room="music"]{
+  --accent:#cf5b4b;--accent-hi:#e07a6a;--accent-deep:#a83f31;
+  --accent-soft:rgba(207,91,75,.12);--accent-edge:rgba(207,91,75,.36);
+  --gold:#d9772b;--blue:#3f6fd8;--green:#4f9d6d;
+}
+html[data-theme="bento"] body[data-room="vod"]{
+  --a:#7a60cf;--a-soft:rgba(122,96,207,.12);--a-edge:rgba(122,96,207,.34);
+  --acc:#7a60cf;--acc2:#d9772b;
+  --coral:#cf5b4b;--coral-soft:rgba(207,91,75,.12);
+  --ok:#2f9d6d;--err:#cf5b4b;
+}
+html[data-theme="bento"] body[data-room="listen"]{--room:#4d8a80}
+
+/* 写死的深色面：按房补齐 */
+html[data-theme="bento"] .ww-bar{background:rgba(244,239,230,.88);border-bottom-color:rgba(42,36,27,.1)}
+html[data-theme="bento"] .ww-bar .ww-home{border-color:rgba(42,36,27,.12);color:var(--ww-muted)}
+html[data-theme="bento"] .ww-bar .ww-home:hover{background:rgba(42,36,27,.06);border-color:rgba(42,36,27,.2);color:var(--ww-ink)}
+html[data-theme="bento"] .ww-bar .ww-acts .ww-pill:hover{border-color:rgba(42,36,27,.26)}
+html[data-theme="bento"] body.ww-shell *::-webkit-scrollbar-thumb{background:rgba(42,36,27,.18)}
+html[data-theme="bento"] body.ww-shell *::-webkit-scrollbar-thumb:hover{background:rgba(42,36,27,.3)}
+html[data-theme="bento"] body[data-room="magnet"].ww-shell .wrap > header{background:#f4efe6}
+html[data-theme="bento"] body[data-room="vod"].ww-shell #top{background:rgba(244,239,230,.94)!important}
+html[data-theme="bento"] .appbar{background:rgba(244,239,230,.94)}
+html[data-theme="bento"] .hero{background:linear-gradient(135deg,#fffdf9 0%,#fbf6ec 60%,#f4eee2 100%)}
+
+/* ── 搜磁力：顶栏 / 粘贴卡 / 工具条 / 输入框写死了暖黑 ── */
+html[data-theme="bento"] body[data-room="magnet"] .mx-top{background:rgba(244,239,230,.86)}
+html[data-theme="bento"] body[data-room="magnet"] .pastecard{background:rgba(255,253,248,.9)}
+html[data-theme="bento"] body[data-room="magnet"] .workbar{background:rgba(255,253,248,.84)}
+html[data-theme="bento"] body[data-room="magnet"] #magnetBox{background:#fffdf8}
+html[data-theme="bento"] body[data-room="magnet"] .magnet{background:#f7f1e6;color:#6b6154}
+html[data-theme="bento"] body[data-room="magnet"] .magnet:hover{color:var(--text)}
+html[data-theme="bento"] body[data-room="magnet"] #cbProbeN,
+html[data-theme="bento"] body[data-room="magnet"] #cbAliveStep{background:#fffdf8}
+
+/* ── 听音乐：播放条 / 全屏播放器 / 播放列表抽屉写死了暖黑 ── */
+html[data-theme="bento"] body[data-room="music"] .dock{
+  background:rgba(255,253,248,.95);box-shadow:0 20px 50px -28px rgba(72,54,28,.5);
+}
+html[data-theme="bento"] body[data-room="music"] #player{background:#f4efe6}
+html[data-theme="bento"] body[data-room="music"] .p-veil{
+  background:linear-gradient(180deg,rgba(244,239,230,.34) 0%,rgba(244,239,230,.62) 48%,rgba(244,239,230,.96) 100%);
+}
+html[data-theme="bento"] body[data-room="music"] .p-count{background:rgba(255,253,248,.72);border-color:rgba(42,36,27,.14)}
+html[data-theme="bento"] body[data-room="music"] .sheet{background:#fffdf8}
+html[data-theme="bento"] body[data-room="music"] .sheet-mask{background:rgba(42,36,27,.32)}
+
+/* ── 听书台：底部播放条 / 拖放层写死了暖黑 ── */
+html[data-theme="bento"] body[data-room="listen"] .player{background:rgba(244,239,230,.93)}
+html[data-theme="bento"] body[data-room="listen"] .drop{background:rgba(244,239,230,.86)}
+
+/* ══════════ 极光：同一批写死面换成深蓝黑 ══════════ */
+html[data-theme="aurora"] body[data-room="magnet"] .mx-top{background:rgba(10,15,31,.76)}
+html[data-theme="aurora"] body[data-room="magnet"] .pastecard{background:rgba(17,26,49,.76)}
+html[data-theme="aurora"] body[data-room="magnet"] .workbar{background:rgba(17,26,49,.72)}
+html[data-theme="aurora"] body[data-room="magnet"] #magnetBox,
+html[data-theme="aurora"] body[data-room="magnet"] .magnet,
+html[data-theme="aurora"] body[data-room="magnet"] #cbProbeN,
+html[data-theme="aurora"] body[data-room="magnet"] #cbAliveStep{background:#0e1528}
+html[data-theme="aurora"] body[data-room="magnet"] .magnet{color:#7c86a6}
+html[data-theme="aurora"] body[data-room="music"] .dock{background:rgba(17,26,49,.95)}
+html[data-theme="aurora"] body[data-room="music"] #player{background:#0a0f1f}
+html[data-theme="aurora"] body[data-room="music"] .p-veil{
+  background:linear-gradient(180deg,rgba(10,15,31,.34) 0%,rgba(10,15,31,.62) 48%,rgba(10,15,31,.96) 100%);
+}
+html[data-theme="aurora"] body[data-room="music"] .p-count{background:rgba(10,15,31,.6);border-color:rgba(196,206,255,.16)}
+html[data-theme="aurora"] body[data-room="music"] .sheet{background:#111a31}
+html[data-theme="aurora"] body[data-room="music"] .sheet-mask{background:rgba(2,4,14,.55)}
+html[data-theme="aurora"] body[data-room="listen"] .player{background:rgba(10,15,31,.93)}
+html[data-theme="aurora"] body[data-room="listen"] .drop{background:rgba(10,15,31,.86)}
+

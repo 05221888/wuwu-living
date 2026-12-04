@@ -122,10 +122,10 @@ const CASES=[
  {name:'相册-扫描没启动', url:'/photos/', sel:'#btnScan', api:'*/api/photos/scan*', resp:{ok:false,message:'扫描没启动（探针注入）'},
   trigger:`(()=>{const b=document.getElementById('btnScan'); if(!b) return 'no btn'; b.click(); return 'clicked';})()`,
   expect:'A'},
- {name:'下载中心-清空0条', url:'/download/', sel:'#btnClear', api:'*/api/download/clear-done*', resp:{ok:true,removed:0},
+ {name:'下载中心-清空0条', url:'/download/?inner=1', sel:'#btnClear', api:'*/api/download/clear-done*', resp:{ok:true,removed:0},
   trigger:`(()=>{const b=document.getElementById('btnClear'); if(!b) return 'no btn'; b.click(); return 'clicked';})()`,
   expect:'B-info'},
- {name:'下载中心-清空N条', url:'/download/', sel:'#btnClear', api:'*/api/download/clear-done*', resp:{ok:true,removed:3},
+ {name:'下载中心-清空N条', url:'/download/?inner=1', sel:'#btnClear', api:'*/api/download/clear-done*', resp:{ok:true,removed:3},
   trigger:`(()=>{const b=document.getElementById('btnClear'); if(!b) return 'no btn'; b.click(); return 'clicked';})()`,
   expect:'B-good'},
 ];
