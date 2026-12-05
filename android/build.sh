@@ -24,8 +24,8 @@ echo "› 链接清单"
   --manifest AndroidManifest.xml \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 230 \
-  --version-name 4.10 \
+  --version-code 231 \
+  --version-name 4.11 \
   --auto-add-overlay \
   build/compiled/res.zip
 

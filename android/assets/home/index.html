@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="bento">
 <head>
+<script>(function(){try{var k=localStorage.getItem("ww-theme")||"bento",r=document.documentElement;if(k==="classic")r.removeAttribute("data-theme");else r.setAttribute("data-theme",k);}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f3eee4">
@@ -54,6 +55,7 @@
   .petsize button.sel{background:linear-gradient(180deg,#ff7a45,#e9541f);border-color:transparent;color:#fff;font-weight:600}
   .petsize button:focus,.petsize button:active{outline:none}
 </style>
+<link rel="stylesheet" href="/assets/dfz-m.css?v=1">
 </head>
 <body>
 <div class="grain" aria-hidden="true"></div>
@@ -73,7 +75,7 @@
   </header>
 
   <main class="layout">
-    <section class="intro">
+    <section class="intro" style="--i:0">
       <h1><span>多个标签，</span><span>一套服务。</span></h1>
       <p class="intro-copy">听歌、看片、找片、看书，都在这一台手机里。不用电脑，打开就用。</p>
       <div class="intro-note"><i aria-hidden="true"></i><span>全部在手机上直接取源，数据不经过电脑</span></div>
@@ -81,9 +83,9 @@
 
     <section class="directory">
       <div class="group">
-        <div class="group-head"><span class="group-dot" aria-hidden="true"></span><h3>内容</h3></div>
+        <div class="group-head" style="--i:1"><span class="group-dot" aria-hidden="true"></span><h3>内容</h3></div>
 
-        <div class="room-row door" data-href="/music/index.html" role="button" tabindex="0">
+        <div class="room-row door" data-href="/music/index.html" data-room="music" style="--i:2" role="button" tabindex="0">
           <div class="room-main">
             <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.6 14.4v-2.2a7.4 7.4 0 0 1 14.8 0v2.2"/><path d="M4.6 14.4h2.1v4.4H4.6zM17.3 14.4h2.1v4.4h-2.1z"/></svg></span>
             <div class="room-copy"><h3>听音乐</h3><p class="line">一张唱片，一副耳机。</p><div class="chips"><span>千万曲库</span></div></div>
@@ -92,7 +94,7 @@
           <span class="go"><span>打开</span></span>
         </div>
 
-        <div class="room-row door" data-href="/vod/index.html" role="button" tabindex="0">
+        <div class="room-row door" data-href="/vod/index.html" data-room="vod" style="--i:3" role="button" tabindex="0">
           <div class="room-main">
             <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="2.6"/><path d="M10.2 9.4l4.8 2.6-4.8 2.6z" fill="currentColor" stroke="none"/></svg></span>
             <div class="room-copy"><h3>看视频</h3><p class="line">一部片子，不必等。</p><div class="chips"><span>m3u8 直连</span></div></div>
@@ -101,7 +103,7 @@
           <span class="go"><span>打开</span></span>
         </div>
 
-        <div class="room-row door" data-href="/magnet/index.html" role="button" tabindex="0">
+        <div class="room-row door" data-href="/magnet/index.html" data-room="magnet" style="--i:4" role="button" tabindex="0">
           <div class="room-main">
             <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 4v8.2a5 5 0 0 0 10 0V4"/><path d="M7 4h3.2M13.8 4H17"/><path d="M7 8.2h3.2M13.8 8.2H17" opacity=".45"/></svg></span>
             <div class="room-copy"><h3>搜磁力</h3><p class="line">找一个种子，直接看。</p><div class="chips"><span>多站聚合</span></div></div>
@@ -110,7 +112,7 @@
           <span class="go"><span>打开</span></span>
         </div>
 
-        <div class="room-row door" data-href="/book/index.html" role="button" tabindex="0">
+        <div class="room-row door" data-href="/book/index.html" data-room="book" style="--i:5" role="button" tabindex="0">
           <div class="room-main">
             <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 4.6h6.6a2.4 2.4 0 0 1 2.4 2.4v12.4a2 2 0 0 0-2-2H5z"/><path d="M19 4.6h-2.6a2.4 2.4 0 0 0-2.4 2.4v12.4a2 2 0 0 1 2-2H19z"/></svg></span>
             <div class="room-copy"><h3>书房</h3><p class="line">一章接一章，看到困。</p><div class="chips"><span>在线书源</span></div></div>
@@ -120,9 +122,9 @@
         </div>
       </div>
       <div class="group">
-        <div class="group-head"><span class="group-dot" aria-hidden="true"></span><h3>工具</h3></div>
+        <div class="group-head" style="--i:6"><span class="group-dot" aria-hidden="true"></span><h3>工具</h3></div>
 
-        <div class="room-row" id="petRow" role="button" tabindex="0">
+        <div class="room-row" id="petRow" data-room="pet" style="--i:7" role="button" tabindex="0">
           <div class="room-main">
             <img class="pet-thumb" src="/pet/stand.png" alt="">
             <div class="room-copy"><h3>桌宠</h3><p class="line">一只粉猪趴在屏幕上，会溜达、会打盹。</p><div class="chips"><span>悬浮全屏</span><span id="petState">未开启</span></div></div>
@@ -136,7 +138,7 @@
           <button data-s="108">大</button>
         </div>
 
-        <div class="room-row door" data-href="/agent/index.html" role="button" tabindex="0">
+        <div class="room-row door" data-href="/agent/index.html" data-room="agent" style="--i:8" role="button" tabindex="0">
           <div class="room-main">
             <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4.2" y="7.6" width="15.6" height="11.2" rx="3.4"/><path d="M12 4v3.6"/><circle cx="9" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><path d="M9.4 16h5.2"/></svg></span>
             <div class="room-copy"><h3>手机 Agent</h3><p class="line">说一句，它自己看着屏幕动手。</p><div class="chips"><span>无障碍操控</span><span>能读能点</span></div></div>
@@ -146,6 +148,12 @@
         </div>
       </div>
       <div class="foot-note">大肥猪 · 手机版</div>
+      <div class="skinbar" id="skinbar" role="group" aria-label="切换皮肤">
+        <span class="lb">皮肤</span>
+        <button type="button" data-skin="bento" aria-label="奶油"></button>
+        <button type="button" data-skin="classic" aria-label="原版"></button>
+        <button type="button" data-skin="aurora" aria-label="极光"></button>
+      </div>
     </section>
   </main>
 </div>
@@ -223,12 +231,51 @@
   window.addEventListener('focus', petInit);
   petInit();
 
+  /* 皮肤：与电脑版同一个 key（ww-theme），默认奶油 */
+  var SKIN = { bento: '#f4efe6', classic: '#0a0d0b', aurora: '#0a0f1f' };
+  var sb = document.getElementById('skinbar');
+  function curSkin() { try { return localStorage.getItem('ww-theme') || 'bento'; } catch (e) { return 'bento'; } }
+  function paintSkin(k) {
+    sb.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.skin === k); });
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', SKIN[k] || SKIN.bento);
+  }
+  sb.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-skin]'); if (!b) return;
+    var k = b.dataset.skin;
+    if (k === 'classic') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', k);
+    try { localStorage.setItem('ww-theme', k); } catch (e) {}
+    paintSkin(k);
+  });
+  paintSkin(curSkin());
+
+  /* 顶栏吸顶：滚动后加一条细底线 */
+  var topEl = document.querySelector('.top');
+  window.addEventListener('scroll', function () {
+    if (topEl) topEl.classList.toggle('is-stuck', window.scrollY > 4);
+  }, { passive: true });
+
   function tick() {
     var d = new Date();
     document.getElementById('clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
     document.getElementById('date').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + '日一二三四五六'[d.getDay()];
   }
   tick(); setInterval(tick, 20000);
+
+  /* 断网时说真话：所有卡片的状态点转灰、文案改「离线」 */
+  function netState() {
+    var on = navigator.onLine !== false;
+    document.querySelectorAll('.room-row .status i').forEach(function (i) {
+      i.style.background = on ? '' : 'var(--faint)';
+    });
+    document.querySelectorAll('.room-row .status em, .room-row .status span').forEach(function (e) {
+      if (!on && e.textContent.trim() === '直连中') e.textContent = '离线';
+    });
+  }
+  netState();
+  window.addEventListener('online', function () { location.reload(); });
+  window.addEventListener('offline', netState);
 </script>
 </body>
 </html>

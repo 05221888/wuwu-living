@@ -47,7 +47,10 @@ final class HgStream {
 
     private static ServerSocket server;
     private static int port = 0;
-    private static final ExecutorService pool = Executors.newFixedThreadPool(4);
+    // 以前固定 4 条线程：MediaPlayer 换集时会留下几条空闲连接，每条都要在读请求行上
+    // 干等到超时，4 条占满后新一集的请求排不上队 —— 表现就是「第二/三集卡住十几秒」。
+    // 改成按需扩容、空闲自动回收。
+    private static final ExecutorService pool = Executors.newCachedThreadPool();
 
     private HgStream() {}
 
@@ -157,10 +160,34 @@ final class HgStream {
 
     static File fileOf(String token) { return FILES.get(token); }
 
+    /* 播放器正在播 / 已经排队等着播的片子，钉住不让缓存淘汰删。
+       删掉的后果不是「重新取一下」而是本机服务 404，MediaPlayer 会卡在那儿
+       十几秒不动 —— 这就是「第二集容易卡住」的真因。 */
+    private static final java.util.Set<String> PIN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static void pin(java.util.Collection<String> urls) {
+        java.util.Set<String> keep = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        if (urls != null) {
+            for (String u : urls) {
+                if (u == null || u.isEmpty()) continue;
+                int k = u.lastIndexOf('/');
+                String tok = k >= 0 ? u.substring(k + 1) : u;
+                int q = tok.indexOf('?');
+                if (q >= 0) tok = tok.substring(0, q);
+                File f = FILES.get(tok);
+                if (f != null) keep.add(f.getAbsolutePath());
+            }
+        }
+        PIN.clear();
+        PIN.addAll(keep);
+    }
+
+    static boolean pinned(File f) { return f != null && PIN.contains(f.getAbsolutePath()); }
+
     /** 起本机监听（幂等）。只绑 127.0.0.1，外网碰不到。 */
     static synchronized int ensure(Context ctx) throws IOException {
         if (server != null && !server.isClosed()) return port;
-        ServerSocket ss = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
+        ServerSocket ss = new ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"));
         server = ss;
         port = ss.getLocalPort();
         Thread t = new Thread(() -> {
@@ -181,7 +208,7 @@ final class HgStream {
     /** 最小 HTTP 实现：只做 GET/HEAD + Range，够 VideoView 用。 */
     private static void serve(Socket s) {
         try {
-            s.setSoTimeout(15000);
+            s.setSoTimeout(4000);   // 真客户端立刻就把请求发过来，空闲连接别占着线程
             java.io.BufferedReader in = new java.io.BufferedReader(
                     new java.io.InputStreamReader(s.getInputStream(), "ISO-8859-1"));
             String line = in.readLine();
@@ -218,6 +245,8 @@ final class HgStream {
             int q = token.indexOf('?');
             if (q >= 0) token = token.substring(0, q);
             File f = FILES.get(token);
+            android.util.Log.d("DFZSTREAM", "req " + method + " " + token + " range=" + range
+                    + " found=" + (f != null && f.exists()) + " size=" + (f == null ? -1 : f.length()));
 
             OutputStream out = s.getOutputStream();
             if (f == null || !f.exists()) {
@@ -297,6 +326,7 @@ final class HgStream {
             }
             s.close();
         } catch (Exception e) {
+            android.util.Log.d("DFZSTREAM", "err " + e);
             try { s.close(); } catch (IOException ignored) { }
         }
     }

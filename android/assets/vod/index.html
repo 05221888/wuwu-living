@@ -83,15 +83,15 @@
   --ink:#1b1813;
   --sub:#4a443a;
   --muted:#6f685c;
-  --faint:#9a9284;
+  --faint:#7d7364;
   --line:rgba(27,24,19,.14);
   --line2:rgba(27,24,19,.08);
-  --a:#d9642f;
+  --a:#a8491a;
   --a-soft:rgba(217,100,47,.12);
   --a-edge:rgba(217,100,47,.30);
   --coral:#d0523c;
   --coral-soft:rgba(208,82,60,.12);
-  --brass:#b98a4e;
+  --brass:#8a5f1e;
   --brass-soft:rgba(185,138,78,.12);
   --shadow:0 24px 60px rgba(120,96,66,.16);
   --serif:"Songti SC","STSong","Noto Serif SC",serif;
@@ -750,12 +750,12 @@ body.searching #vr-board{display:none!important}
   display:flex;align-items:center;justify-content:center;
   width:100%;height:100%;
   padding:0;border:0;background:transparent;
-  color:var(--ink);
+  color:#f4efe6;            /* 播放器是深色岛：中央按钮必须固定浅字，不能吃页面 ink */
 }
 #vBigPlay span{
   display:flex;align-items:center;justify-content:center;
   width:62px;height:62px;
-  border:1px solid rgba(27,24,19,.35);
+  border:1px solid rgba(244,239,230,.38);
   border-radius:50%;
   background:rgba(8,11,9,.46);
   backdrop-filter:blur(8px);
@@ -1259,6 +1259,7 @@ body.is-fullscreen #video{height:100vh}
 #sfMine.on{visibility:visible;opacity:1;transform:none}
 #sfMine.dark{--m-bg:#121214;--m-card:#1d1d20;--m-ink:#f2f2f4;--m-sub:#8f8f96;--m-line:#2a2a2e;--m-soft:#252529;--m-orange:#ff7a3d;--m-orange-soft:#2a1d16;--m-chip:#252529}
 #sfMine,#sfMine *{box-sizing:border-box}
+#sfMine{color:var(--m-ink)}   /* 片单自带明暗主题，文字必须跟随 m-ink，不能继承页面 ink */
 #sfMine button{border:0;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #sfMine .mine-scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(86px + env(safe-area-inset-bottom,0px))}
 #sfMine.edit .mine-scroll{padding-bottom:calc(146px + env(safe-area-inset-bottom,0px))}
@@ -1597,7 +1598,7 @@ body::before{background:
   background:rgba(253,249,242,.98);border:1px solid rgba(27,24,19,.12);border-radius:16px;
   box-shadow:0 18px 40px rgba(120,96,66,.22);backdrop-filter:blur(12px)}
 .ratePanel button{all:unset;padding:9px 0;border-radius:10px;font-size:14px;text-align:center;color:#3b352c;min-width:0}
-.ratePanel button.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600}
+.ratePanel button.on{background:linear-gradient(180deg,#ee8f45,#d9772b);color:#fff;font-weight:600}
 
 body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;z-index:9000!important;margin:0!important;border-radius:0!important;background:#000!important}
 body.dfz-fs #top{display:none!important}
@@ -1630,7 +1631,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
 .rateHoldRow{grid-column:1/-1;display:flex;gap:6px;padding:0 2px 4px}
 .rateHoldRow button{all:unset;flex:1;text-align:center;padding:7px 8px;border-radius:9px;font-size:13px;
   color:#3b352c;background:rgba(27,24,19,.06)}
-.rateHoldRow button.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600}
+.rateHoldRow button.on{background:linear-gradient(180deg,#ee8f45,#d9772b);color:#fff;font-weight:600}
 
 /* 返回客厅：与听音乐房间一致的精修胶囊 */
 .hall-link{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;text-decoration:none;color:#6f685c;
@@ -1659,9 +1660,9 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
 #kw{height:38px;border:0;background:transparent;border-radius:11px;padding:0 12px;font-size:14.5px;letter-spacing:.01em}
 #kw:focus{border:0;background:transparent}
 #go{height:38px;border:0;border-radius:11px;padding:0 17px;margin-left:6px;font-size:13.5px;letter-spacing:.03em;
-  font-weight:600;background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;
-  box-shadow:0 6px 14px rgba(233,84,31,.22)}
-#go:hover{background:linear-gradient(180deg,#ff7a45,#e9541f)}
+  font-weight:600;background:linear-gradient(180deg,#ee8f45,#d9772b);color:#fff;
+  box-shadow:0 6px 14px rgba(217,119,43,.22)}
+#go:hover{background:linear-gradient(180deg,#ee8f45,#d9772b)}
 #go:active{transform:translateY(1px)}
 #backResults{height:34px;border-radius:11px;border:1px solid rgba(27,24,19,.09);background:#fffdfa;
   color:#6f685c;font-size:12.5px;padding:0 12px}
@@ -1697,7 +1698,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
 #pbar .p-spacer{margin-right:0}
 .p-chip{min-height:34px;padding:0 11px;border-radius:11px;border:1px solid rgba(27,24,19,.09);
   background:#fffdfa;gap:0;box-shadow:0 3px 10px rgba(120,96,66,.04)}
-.p-chip>span{margin-right:8px;font-size:10px;color:#a89f90;letter-spacing:.08em}
+.p-chip>span{margin-right:8px;font-size:10px;color:#6b6154;letter-spacing:.08em}
 #srcSelPlay,#epSelPlay{height:32px;max-width:150px;font-size:12.5px;color:#3b352c;
   -webkit-appearance:none;appearance:none;padding:0 17px 0 0;border:0;background:transparent
   url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23a89f90' stroke-width='1.6' stroke-linecap='round'/></svg>")
@@ -1705,8 +1706,8 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
 #reload,#nextEp{height:34px;padding:0 14px;border-radius:11px;border:1px solid rgba(27,24,19,.09);
   background:#fffdfa;color:#4a443a;font-size:12.5px;letter-spacing:.02em}
 #reload:active,#nextEp:active{background:rgba(201,120,70,.1);border-color:rgba(201,120,70,.24);color:#b8501f}
-#pstat{font-size:11px;color:#a89f90;letter-spacing:.02em}
-.v-hints{margin-top:9px;font-size:10.5px;color:#b3aa9b;letter-spacing:.02em;line-height:1.7}
+#pstat{font-size:11px;color:#6b6154;letter-spacing:.02em}
+.v-hints{margin-top:9px;font-size:10.5px;color:#6b6154;letter-spacing:.02em;line-height:1.7}
 
 /* ══ 精修：pbar 两列网格 / 追更按钮 / 选集块 ══ */
 #pbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;padding:12px 0 0;border-top:1px solid rgba(27,24,19,.08)}
@@ -1715,12 +1716,12 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
 #srcSelPlay,#epSelPlay{flex:1 1 auto;max-width:none;text-align:left}
 #reload,#nextEp{width:100%}
 .p-spacer{display:none}
-#pstat{grid-column:1/-1;margin-top:2px;font-size:11px;color:#a89f90}
+#pstat{grid-column:1/-1;margin-top:2px;font-size:11px;color:#6b6154}
 
 #dTrackRow{gap:0;margin-top:18px}
 #trackBtn{height:34px;padding:0 16px;border-radius:11px;border:1px solid rgba(27,24,19,.1);
   background:#fffdfa;color:#4a443a;font-size:12.5px;letter-spacing:.02em;box-shadow:0 3px 10px rgba(120,96,66,.05)}
-#trackState{margin-left:10px;font-size:11px;color:#a89f90}
+#trackState{margin-left:10px;font-size:11px;color:#6b6154}
 
 #eps{margin-top:24px;padding-top:18px;border-top:1px solid rgba(27,24,19,.08)}
 .epGroup h4{margin-bottom:10px;font-size:10px;letter-spacing:.12em}
@@ -1759,7 +1760,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
     <a id="homeLink" class="ww-home hall-link" href="/" title="返回五五客厅" aria-label="返回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg><span>客厅</span></a>
     <span class="brand-rule"></span>
     <span class="mark">放映室</span>
-    <span class="v">FIVE FIVE · SCREENING ROOM</span>
+    <span class="v">大肥猪 · SCREENING ROOM</span>
   </div>
   <div id="searchWrap">
     <input id="kw" type="text" inputmode="search" placeholder="全源搜索：片名 / 演员 / 关键词" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
@@ -1785,7 +1786,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
   <section id="viewPane">
     <div id="empty">
       <div class="empty-no" aria-hidden="true">07</div>
-      <div class="empty-eyebrow">FIVE FIVE · SCREENING ROOM</div>
+      <div class="empty-eyebrow">大肥猪 · SCREENING ROOM</div>
       <div class="big">今晚，挑一部。</div>
       <p class="h">搜片名、演员或关键词。线路自己挑，字幕和进度留在这里。</p>
       <div class="empty-meta"><span><i></i>线路自动挑</span><span class="sep">/</span><span>片库每日更新</span></div>

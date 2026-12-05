@@ -1,0 +1,187 @@
+/* ============================================================================
+   大肥猪 · 手机版皮肤层（v1，对齐电脑版 v6 设计语言）
+   ----------------------------------------------------------------------------
+   加载顺序：本文件必须是 <head> 里最后一个样式表，
+   排在 home-v5.css / themes.css / 页面 <style> 之后。
+   电脑版 dfz.css 的规矩是「只能出现一次且必须在页面样式之前」，
+   手机版相反 —— 它是有意的覆盖层，因为手机页面沿用了 v5 的布局类。
+   token 值取自 public/assets/dfz.css，尺寸按移动端重算。
+   ============================================================================ */
+
+/* ── 一、把奶油皮肤的品牌色对齐电脑版（旧值是偏亮的橙 + 偏浅的灰） ── */
+html[data-theme="bento"]{
+  --bg:#f4efe6;
+  --panel:#fffdf8;
+  --panel-2:#f7f1e6;
+  --ink:#2a241b;
+  --muted:#6b6154;
+  --faint:#7d7364;
+  --line:rgba(42,36,27,.14);
+  --line2:rgba(42,36,27,.08);
+  --brass:#d9772b;
+  --brass-2:#ee8f45;
+  --brass-soft:rgba(217,119,43,.12);
+  --on-brass:#fffaf2;
+  --ok:#2f9d6d;
+  --warn:#c58a1a;
+  --danger:#d24b3a;
+  --shadow-1:0 1px 2px rgba(72,54,28,.05),0 12px 28px -22px rgba(72,54,28,.45);
+}
+
+/* ── 二、房色：深色皮肤用亮值，浅色皮肤压暗一档（浅底上原色看不清） ── */
+.room-row[data-room="music"]{--a:#dc7f70;--soft:rgba(220,127,112,.14);--edge:rgba(220,127,112,.34)}
+.room-row[data-room="vod"]{--a:#ac9bdd;--soft:rgba(172,155,221,.14);--edge:rgba(172,155,221,.34)}
+.room-row[data-room="magnet"]{--a:#86a9de;--soft:rgba(134,169,222,.14);--edge:rgba(134,169,222,.34)}
+.room-row[data-room="book"]{--a:#d8a662;--soft:rgba(216,166,98,.14);--edge:rgba(216,166,98,.34)}
+.room-row[data-room="agent"]{--a:#c9a26b;--soft:rgba(201,162,107,.14);--edge:rgba(201,162,107,.34)}
+.room-row[data-room="pet"]{--a:#e08a9a;--soft:rgba(224,138,154,.14);--edge:rgba(224,138,154,.34)}
+
+html[data-theme="bento"] .room-row[data-room="music"]{--a:#c25343;--soft:rgba(194,83,67,.09);--edge:rgba(194,83,67,.26)}
+html[data-theme="bento"] .room-row[data-room="vod"]{--a:#6f55c2;--soft:rgba(111,85,194,.09);--edge:rgba(111,85,194,.26)}
+html[data-theme="bento"] .room-row[data-room="magnet"]{--a:#3a6fc4;--soft:rgba(58,111,196,.09);--edge:rgba(58,111,196,.26)}
+html[data-theme="bento"] .room-row[data-room="book"]{--a:#8f5a1c;--soft:rgba(143,90,28,.09);--edge:rgba(143,90,28,.26)}
+html[data-theme="bento"] .room-row[data-room="agent"]{--a:#8a4a12;--soft:rgba(138,74,18,.09);--edge:rgba(138,74,18,.26)}
+html[data-theme="bento"] .room-row[data-room="pet"]{--a:#b04a63;--soft:rgba(176,74,99,.09);--edge:rgba(176,74,99,.26)}
+
+/* ── 三、顶栏：吸顶毛玻璃（滚动时不跟内容打架） ── */
+.top{
+  position:sticky;top:0;z-index:30;
+  margin:0 -20px;padding:12px 20px 12px;
+  background:var(--bg);                                  /* 兜底：老 WebView 不认 color-mix */
+  background:color-mix(in srgb,var(--bg) 94%,transparent);
+  -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);
+  border-bottom:1px solid transparent;
+  transition:border-color .2s ease,box-shadow .2s ease;
+}
+.top.is-stuck{border-bottom-color:var(--line2);box-shadow:0 12px 24px -22px rgba(0,0,0,.5)}
+/* 窄屏顶栏补回时钟（home-v5.css 原本 display:none；手机屏幕也该知道几点） */
+@media (max-width:700px){
+  .top .clock{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.1;margin-left:10px}
+  .top .clock b{font-size:12.5px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .top .clock span{font-size:9px;color:var(--faint);letter-spacing:.04em;white-space:nowrap}
+  .top .net span{display:none}          /* 窄屏只留绿点，省出时钟位置 */
+  .top .net{padding:5px 6px}
+}
+.brand .seal{box-shadow:0 6px 16px -10px rgba(224,138,154,.7)}
+.brand-text b{letter-spacing:.01em}
+
+/* ── 四、标题区 ── */
+.intro h1{
+  font-weight:700;letter-spacing:-.025em;
+  background:linear-gradient(120deg,var(--ink) 0%,var(--ink) 58%,var(--brass-2) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.intro-copy{color:var(--muted)}
+.intro-note{align-items:center;gap:8px}
+.intro-note i{width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(47,157,109,.14)}
+
+/* ── 五、分组头：房色短线 + 计数 ── */
+.group-head{padding-left:2px}
+.group-head .group-dot{
+  width:14px;height:3px;border-radius:2px;
+  background:linear-gradient(90deg,var(--brass-2),var(--brass));
+  box-shadow:none;flex:none;
+}
+.group-head h3{letter-spacing:.1em;color:var(--muted);font-weight:600}
+
+/* ── 六、房间卡：房色信号条 + 房色图标 + 右侧数字/状态 ── */
+.room-row{
+  position:relative;overflow:hidden;
+  display:flex;flex-direction:row;align-items:center;gap:8px;min-height:0;
+  padding:14px 14px 14px 18px;
+  border-radius:20px;
+  border:1px solid var(--line2);
+  background:
+    radial-gradient(220px 120px at 100% 0%,var(--soft),transparent 70%),
+    var(--panel);
+  box-shadow:var(--shadow-1);
+  transition:transform .16s var(--ease, ease),border-color .16s ease,box-shadow .16s ease;
+}
+/* 左侧房色信号条 */
+.room-row::before{
+  content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;
+  background:var(--a);
+  background:linear-gradient(180deg,var(--a),color-mix(in srgb,var(--a) 35%,transparent));
+  opacity:.9;
+}
+.room-row:active{transform:scale(.985);border-color:var(--edge)}
+.room-row:hover{border-color:var(--edge);box-shadow:0 14px 30px -26px rgba(0,0,0,.5),var(--shadow-1)}
+
+.room-row .glyph{
+  width:44px;height:44px;border-radius:14px;
+  background:var(--soft);border:1px solid var(--edge);color:var(--a);
+}
+.room-row .glyph svg{width:21px;height:21px}
+.room-row:hover .glyph,.room-row:focus-visible .glyph{background:var(--soft);transform:none}
+
+.room-row .room-copy h3,.group + .group .room-row .room-copy h3{font-size:18px;font-weight:650;letter-spacing:.005em;color:var(--ink)}
+.room-row .room-copy .line{color:var(--muted);line-height:1.5;font-size:12.5px}
+
+/* 卡片内部：图标 + 文字在左，数字 + 状态在右（旧版把右侧整块藏了，首页等于没信息） */
+.room-row .room-main{flex:1 1 auto;min-width:0;gap:13px;align-items:center}
+
+/* chips：手机上一行最多两个，超出省略 */
+.room-row .chips{display:flex;gap:5px;margin-top:7px;flex-wrap:nowrap;overflow:hidden}
+.room-row .chips span{
+  flex:none;font-size:10.5px;line-height:1;padding:4px 8px;border-radius:999px;
+  color:var(--muted);background:var(--soft);
+  background:color-mix(in srgb,var(--a) 9%,transparent);
+  border:1px solid var(--edge);
+  border-color:color-mix(in srgb,var(--a) 22%,transparent);
+  max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* 右侧数字 + 状态：恢复显示（旧版 .fig-wrap 被隐藏了，首页等于没有信息量） */
+.room-row .fig-wrap{
+  display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;
+  width:auto;flex:none;margin:0 0 0 10px;padding:0;border-top:0;
+}
+.room-row .fig{align-items:baseline;gap:3px;text-align:right}
+.room-row .fig b,.group + .group .room-row .fig b{font-size:23px;font-weight:650;line-height:1;letter-spacing:-.02em;color:var(--a);font-variant-numeric:tabular-nums}
+.room-row .fig span{font-size:10px;color:var(--faint);letter-spacing:.02em;max-width:64px}
+.room-row .status{display:inline-flex;align-items:center;gap:4px;padding:0;background:none;font-size:10.5px;font-weight:400;color:var(--faint)}
+.room-row .status i{width:5px;height:5px;border-radius:50%;background:var(--ok);flex:none}
+.room-row .status em,.room-row .status span{font-style:normal;color:inherit}
+
+/* ── 七、桌宠：缩略图给一圈柔光，大小按钮用设计 token ── */
+.pet-thumb{filter:drop-shadow(0 6px 10px rgba(176,74,99,.22))}
+.petsize button{
+  background:var(--panel);border:1px solid var(--line2);color:var(--muted);
+  transition:background .16s,border-color .16s,color .16s;
+}
+.petsize button.sel{
+  background:linear-gradient(180deg,var(--brass-2),var(--brass));
+  border-color:transparent;color:var(--on-brass);
+  box-shadow:0 6px 14px -10px var(--brass);
+}
+
+/* ── 八、页脚 + 皮肤切换 ── */
+.foot-note{padding:20px 0 4px;letter-spacing:.04em}
+.skinbar{display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 0 26px}
+.skinbar .lb{font-size:10.5px;color:var(--faint);letter-spacing:.16em}
+.skinbar button{
+  width:20px;height:20px;padding:0;border-radius:50%;border:1px solid var(--line);
+  background:var(--panel);position:relative;
+}
+.skinbar button::after{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;border-radius:50%;background:var(--dot)}
+.skinbar button.on{border-color:var(--brass);box-shadow:0 0 0 3px var(--brass-soft)}
+.skinbar button[data-skin="bento"]{--dot:linear-gradient(135deg,#f4efe6,#d9772b)}
+.skinbar button[data-skin="classic"]{--dot:linear-gradient(135deg,#1b150d,#c9a26b)}
+.skinbar button[data-skin="aurora"]{--dot:linear-gradient(135deg,#0a0f1f,#8f7bff)}
+
+/* ── 九、入场：一次整体错峰，不逐卡悬停 ── */
+@keyframes m-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.room-row,.group-head,.intro{animation:m-rise .5s cubic-bezier(.22,.8,.3,1) backwards;animation-delay:calc(var(--i,0)*45ms)}
+@media (prefers-reduced-motion:reduce){
+  .room-row,.group-head,.intro{animation:none}
+  .room-row:active{transform:none}
+}
+
+/* ── 十、窄屏兜底：320 宽时右侧数字缩小，别把房名挤断 ── */
+@media (max-width:360px){
+  .room-row{padding:14px 12px 13px 16px}
+  .room-row .glyph{width:40px;height:40px;border-radius:12px}
+  .room-row h3{font-size:17.5px}
+  .room-row .fig b{font-size:20px}
+  .room-row .fig-wrap{margin-left:6px}
+}

@@ -186,6 +186,7 @@ public class VideoActivity extends Activity {
     private boolean sameDrama(String fid) {
         if (fid == null || fid.isEmpty()) return true;      // 老网页/没带 id：照旧收
         String cur = feedMode ? feedId : playFid;
+        if (cur == null || cur.isEmpty()) cur = feedId;   // 兜底，别无条件放行
         return cur == null || cur.isEmpty() || cur.equals(fid);
     }
 
@@ -876,13 +877,40 @@ public class VideoActivity extends Activity {
                 boolean ok = false;
                 try { ok = video.isPlaying() || video.getCurrentPosition() > 400; } catch (Throwable ignored) { }
                 if (ok) return;
-                plog("prepare watchdog 卡住 idx=" + index);
-                showHint("这集没接上，正在重新取…");
-                hideHintSoon();
-                if (hongguo) RoomWebActivity.js("window.__vodRetryCur&&window.__vodRetryCur(" + index + ")");
+                // 第一段：先白捡一次 start()（有时只是漏了起播），别急着重新下载
+                plog("prepare watchdog 轻推 idx=" + index);
+                try { video.start(); } catch (Throwable ignored) { }
+                ui.postDelayed(new Runnable() {
+                    public void run() {
+                        if (isFinishing() || index != forIndex) return;
+                        if (curUri == null || !forUrl.equals(curUri.toString())) return;
+                        boolean ok2 = false;
+                        try { ok2 = video.isPlaying() || video.getCurrentPosition() > 400; } catch (Throwable ignored) { }
+                        if (ok2) return;
+                        plog("prepare watchdog 卡住 idx=" + index);
+                        showHint("这集没接上，正在重新取…");
+                        hideHintSoon();
+                        if (hongguo) RoomWebActivity.js("window.__vodRetryCur&&window.__vodRetryCur(" + index + ")");
+                    }
+                }, 1200);
             }
         };
-        ui.postDelayed(prepareWatch, 12000);
+        // 正常换集 0.2~0.3 秒就 prepared，2.5 秒还没动就是真卡了；
+        // 以前等 12 秒，用户看到的就是「第二集半天不出来」
+        ui.postDelayed(prepareWatch, 2500);
+    }
+
+    /** 把当前集、上一集、下一集和已备好的后续集全部钉住，别让缓存清理把它们删了。 */
+    private void pinLive() {
+        java.util.ArrayList<String> us = new java.util.ArrayList<>();
+        if (curUri != null) us.add(curUri.toString());
+        if (nextUrl != null) us.add(nextUrl);
+        if (prevUrl != null) us.add(prevUrl);
+        us.addAll(epCache.values());
+        if (feedUrl != null) us.add(feedUrl);
+        if (feedNextUrl != null) us.add(feedNextUrl);
+        if (feedNext2Url != null) us.add(feedNext2Url);
+        HgStream.pin(us);
     }
 
     static void pushPrev(final String url, final int idx, final int all, final String sub, final String fid) {
@@ -907,6 +935,7 @@ public class VideoActivity extends Activity {
 
     /** 顶部按钮随时重建：原地跳到第 N 集后，「上一集」该出现就得出现。 */
     private void refreshBar() {
+        pinLive();
         if (barBox == null) return;
         plog("refreshBar");
         updateEpLabel();
@@ -1762,7 +1791,8 @@ public class VideoActivity extends Activity {
         if (feedMode) {
             // 刷剧页竖屏画面占得多，简介只留两行，不摆「展开」——
             // 原来放开到 9 行量高度，量完还没收回就被换剧打断，会压到下面的「观看完整短剧」
-            pBlurb.setMaxLines(2);
+            // 只留一行：整块信息再往下挪一行的高度，给烧录字幕让位
+            pBlurb.setMaxLines(1);
             pBlurb.setEllipsize(android.text.TextUtils.TruncateAt.END);
             fbExpand.setVisibility(View.GONE);
             return;
@@ -2380,7 +2410,7 @@ public class VideoActivity extends Activity {
         feedNextUrl = feedNext2Url; feedNextTitle = feedNext2Title; feedNextBlurb = feedNext2Blurb;
         feedNextId = feedNext2Id; feedNextTotal = feedNext2Total;
         feedNext2Url = null; feedNext2Title = ""; feedNext2Blurb = ""; feedNext2Id = ""; feedNext2Total = 0;
-        feedUrl = u; feedId = id;
+        feedUrl = u; feedId = id; playFid = id;
         clearSeries();
         clearEpCache();
         if (dmView != null) dmView.clearAll();   // 换剧了，上一部的弹幕不能飘到这一部
@@ -2414,7 +2444,7 @@ public class VideoActivity extends Activity {
     private void goPrevFeed() {
         if (feedHist.isEmpty()) { bounceBack(); return; }
         String[] h = feedHist.remove(feedHist.size() - 1);
-        feedUrl = h[0]; feedId = h[4];
+        feedUrl = h[0]; feedId = h[4]; playFid = feedId;
         clearSeries();
         clearEpCache();
         pTitle.setText(h[1]);
@@ -2608,6 +2638,8 @@ public class VideoActivity extends Activity {
         if (fbBottom != null) fbBottom.setVisibility(v);
         if (fbFoot != null) fbFoot.setVisibility(v);
         if (bottomNavBox != null) bottomNavBox.setVisibility(v);
+        // 遮罩也要跟着走：全屏时它把画面底部压成灰黑，正好盖住烧录字幕
+        if (fbScrim != null) fbScrim.setVisibility(v);
     }
 
     /** 从竖屏壳子切到横屏全屏（之后按横屏那套布局走，不再回来） */
@@ -2620,6 +2652,9 @@ public class VideoActivity extends Activity {
         if (fbRail != null) fbRail.setVisibility(View.GONE);
         if (fbBottom != null) fbBottom.setVisibility(View.GONE);
         if (fbFoot != null) fbFoot.setVisibility(View.GONE);
+        if (fbScrim != null) fbScrim.setVisibility(View.GONE);
+        if (bottomNavBox != null) bottomNavBox.setVisibility(View.GONE);
+        if (bottomNav != null) bottomNav.setVisibility(View.GONE);
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         refreshBar();
         if (headBox != null) headBox.setVisibility(View.VISIBLE);
@@ -3293,6 +3328,9 @@ public class VideoActivity extends Activity {
         if (!feedMode) return;
         feedMode = false;
         epMode = true;
+        // 从刷剧原地切进来时 playFid 可能是空的（冷启动没带 fid），
+        // 空 id 会让 sameDrama 放行任何剧的集地址 —— 上滑就串到别的剧去了。
+        if (playFid == null || playFid.isEmpty()) playFid = feedId;
         // 进完整剧情：底部三栏收起，顶部「我的」回来
         if (bottomNav != null) bottomNav.setVisibility(View.GONE);
         if (fbBottom != null) fbBottom.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
@@ -3400,7 +3438,10 @@ public class VideoActivity extends Activity {
         } else {
             lp.gravity = Gravity.BOTTOM;
             lp.topMargin = 0;
-            lp.bottomMargin = Ui.dp(this, 16) + (scr[1] - scr[0] > 0 ? 0 : 0);
+            // 抬高一条：烧录字幕就在画面最底下那 40~50dp，控制条别压上去
+            lp.bottomMargin = Ui.dp(this, 58);
+            lp.leftMargin = Ui.dp(this, 20);
+            lp.rightMargin = Ui.dp(this, 20);
         }
         ctl.setLayoutParams(lp);
     }
@@ -3670,6 +3711,8 @@ public class VideoActivity extends Activity {
         if (fbRail != null) fbRail.setVisibility(View.VISIBLE);
         if (fbBottom != null) fbBottom.setVisibility(View.VISIBLE);
         if (fbFoot != null) fbFoot.setVisibility(View.VISIBLE);
+        if (fbScrim != null) fbScrim.setVisibility(View.VISIBLE);
+        if (bottomNavBox != null) bottomNavBox.setVisibility(feedMode ? View.VISIBLE : View.GONE);
         // 竖屏壳子里不要横屏那两排按钮/控件
         if (headBox != null) headBox.setVisibility(View.GONE);
         if (barBox != null) barBox.setVisibility(View.GONE);

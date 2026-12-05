@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f3eee4">
+<meta name="theme-color" content="#f4efe6">
 <title>书房 · 大肥猪</title>
 <style>
   *:focus{outline:none !important}
   button:focus,button:focus-visible,.btn:focus{outline:none}
   :root{
-    --cream:#f3eee4; --card:#fffdf8; --line:#e6ddcd; --ink:#2b2622; --sub:#7a6f60;
-    --faint:#a39784; --accent:#c96f4a; --accent-soft:#f0d9cd; --r:18px;
+    --cream:#f4efe6; --card:#fffdf8; --line:rgba(42,36,27,.12); --ink:#2a241b; --sub:#6b6154;
+    --faint:#7d7364; --accent:#a8491a; --accent-soft:#f2dccb; --r:18px;
+    --brass:#d9772b; --brass-2:#ee8f45; --on-brass:#fffaf2;
   }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
@@ -46,7 +47,7 @@
   .searchbar input::placeholder{color:var(--faint)}
   .searchbar button{
     height:44px;padding:0 18px;border:none;border-radius:0 14px 14px 0;
-    background:var(--accent);color:#fff;font-size:14px;letter-spacing:.04em;
+    background:var(--brass);color:var(--on-brass);font-size:14px;letter-spacing:.04em;
   }
 
   /* ── 分段 ── */
@@ -55,7 +56,7 @@
     flex:1;text-align:center;font-weight:500;font-size:13.5px;color:var(--sub);
     padding:9px 0;border-radius:10px;transition:.18s;
   }
-  .seg b.on{background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;font-weight:600;box-shadow:0 6px 16px rgba(233,84,31,.28)}
+  .seg b.on{background:linear-gradient(180deg,var(--brass-2),var(--brass));color:var(--on-brass);font-weight:600;box-shadow:0 6px 16px rgba(217,119,43,.24)}
 
   /* ── 列表 ── */
   .card{
@@ -102,7 +103,7 @@
   .dt .row{margin-top:10px;display:flex}
   .btn{
     border:none;border-radius:12px;padding:10px 16px;font-size:13.5px;letter-spacing:.03em;
-    background:linear-gradient(180deg,#ff7a45,#e9541f);color:#fff;
+    background:linear-gradient(180deg,var(--brass-2),var(--brass));color:#fff;
     box-shadow:0 8px 18px rgba(233,84,31,.24);
   }
   .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--sub);margin-left:8px}
@@ -197,7 +198,7 @@
   .searchbar input{height:38px;border:0;background:transparent;border-radius:11px;padding:0 12px;font-size:14.5px}
   .searchbar input:focus{border:0}
   .searchbar button{height:38px;border-radius:11px;margin-left:6px;padding:0 17px;font-size:13.5px;font-weight:600;
-    background:linear-gradient(180deg,#ff7a45,#e9541f);box-shadow:0 6px 14px rgba(233,84,31,.22)}
+    background:linear-gradient(180deg,var(--brass-2),var(--brass));box-shadow:0 6px 14px rgba(233,84,31,.22)}
   .seg{border-radius:16px;padding:4px}
   .seg b.on{box-shadow:none}
 

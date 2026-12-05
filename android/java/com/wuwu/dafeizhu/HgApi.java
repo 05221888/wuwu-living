@@ -57,7 +57,7 @@ final class HgApi {
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
 
     /** 最多留几集：手机存储紧，一集 6~12MB，75 集能吃掉 750MB。 */
-    private static final int KEEP_EPISODES = 6;
+    private static final int KEEP_EPISODES = 10;
     /** 正在做的那一集：并发点播挂同一个任务，避免重复下载解密。 */
     private static final Map<String, Boolean> RUNNING = new ConcurrentHashMap<>();
 
@@ -415,6 +415,8 @@ final class HgApi {
         java.util.Arrays.sort(fs, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
         int drop = fs.length - KEEP_EPISODES;
         for (int i = 0; i < drop; i++) {
+            // 正在播/已排队的集不能删：删了本机服务就 404，换集会卡死
+            if (HgStream.pinned(fs[i])) continue;
             String path = fs[i].getAbsolutePath();
             fs[i].delete();
             indexRemove(path);
