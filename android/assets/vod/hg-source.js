@@ -263,9 +263,20 @@
   /** 同一集正在解时，预载和起播共用同一个任务，别让手机同时下两份 6MB。 */
   const preparing = new Map();
 
-  async function prepare(vid) {
+  async function prepare(vid, force) {
     const key = String(vid || '');
     if (!key) throw new Error('缺少分集编号');
+    // force：原生说这一集卡住/放不了，缓存和磁盘成品都别信，重新取直链重解
+    if (force) {
+      ready.delete(key);
+      try {
+        const ck = ckRead();
+        if (ck[key]) { delete ck[key]; localStorage.setItem(CK_K, JSON.stringify(ck)); }
+      } catch (e) {}
+      const task0 = prepareNow(key);
+      preparing.set(key, task0);
+      try { return await task0; } finally { if (preparing.get(key) === task0) preparing.delete(key); }
+    }
     const hit = ready.get(key);
     if (hit) {
       // 缓存的播放地址背后文件可能已被磁盘清理，复用前问原生一句，不在就重解（否则黑屏 404）

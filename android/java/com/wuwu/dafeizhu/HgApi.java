@@ -220,19 +220,19 @@ final class HgApi {
      */
     @JavascriptInterface
     public void hgPlay(final String url, final String title, final String ep,
-                       final String sub, final int index, final int total) {
-        open(url, title, ep, sub, index, total, false);
+                       final String sub, final int index, final int total, final String fid) {
+        open(url, title, ep, sub, index, total, false, fid);
     }
 
     /** 刷剧（红果式竖滑推荐）点进剧：竖屏壳子播，下面带「横屏观看」。 */
     @JavascriptInterface
     public void hgPlayV(final String url, final String title, final String ep,
-                        final String sub, final int index, final int total) {
-        open(url, title, ep, sub, index, total, true);
+                        final String sub, final int index, final int total, final String fid) {
+        open(url, title, ep, sub, index, total, true, fid);
     }
 
     private void open(String url, String title, String ep, String sub,
-                      int index, int total, boolean portrait) {
+                      int index, int total, boolean portrait, String fid) {
         if (url == null || url.isEmpty()) return;
         try {
             android.content.Intent it = new android.content.Intent(ctx, VideoActivity.class);
@@ -247,6 +247,7 @@ final class HgApi {
             it.putExtra("total", total);
             it.putExtra("hongguo", true);
             it.putExtra("portrait", portrait);
+            it.putExtra("fid", fid == null ? "" : fid);
             ctx.startActivity(it);
             android.util.Log.i("dafeizhu", "hgPlay open portrait=" + portrait
                     + " index=" + index + "/" + total + " " + url);
@@ -316,14 +317,22 @@ final class HgApi {
 
     /** 网页预取到下一集后，把地址交给正在播的落地播放器（它播完自己接上）。 */
     @JavascriptInterface
-    public void hgSetNext(final String url, final int index, final int total, final String sub) {
-        VideoActivity.pushNext(url, index, total, sub);
+    public void hgSetNext(final String url, final int index, final int total, final String sub,
+                          final String fid) {
+        VideoActivity.pushNext(url, index, total, sub, fid == null ? "" : fid);
+    }
+
+    /** 当前这一集重解好的地址：原生卡住/解码失败时用它原地换，不重开播放器。 */
+    @JavascriptInterface
+    public void hgSetCur(final String url, final int index, final String fid) {
+        VideoActivity.pushCur(url, index, fid == null ? "" : fid);
     }
 
     /** 上一集的地址：用户点「上一集」时网页现取，取到原地换，不重开播放器。 */
     @JavascriptInterface
-    public void hgSetPrev(final String url, final int index, final int total, final String sub) {
-        VideoActivity.pushPrev(url, index, total, sub);
+    public void hgSetPrev(final String url, final int index, final int total, final String sub,
+                          final String fid) {
+        VideoActivity.pushPrev(url, index, total, sub, fid == null ? "" : fid);
     }
 
     @JavascriptInterface

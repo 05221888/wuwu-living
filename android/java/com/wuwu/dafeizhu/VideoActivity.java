@@ -64,9 +64,11 @@ public class VideoActivity extends Activity {
     private LinearLayout bottomNavBox = null;
     private int fitW, fitH;               // 上次排版用的画面尺寸；和真实尺寸不一致就重排
     private Runnable aspectWatch = null;
+    private Runnable prepareWatch = null;
     private boolean rotated = false;      // 用户手动转过屏，之后不再按画面方向自动转
     private int index = 0, total = 0;
     private boolean hongguo = false;
+    private String playFid = "";          // 当前这部剧的 id：别的剧推来的集一律不收
 
     /** 倍速 / 手势 */
     private MediaPlayer mp = null;
@@ -170,15 +172,26 @@ public class VideoActivity extends Activity {
     /** 当前这一个播放器实例：网页要把「下一集地址」塞进来，只能找到它。 */
     private static java.lang.ref.WeakReference<VideoActivity> CUR = null;
 
-    static void pushNext(final String url, final int idx, final int all, final String sub) {
+    static void pushNext(final String url, final int idx, final int all, final String sub, final String fid) {
         final VideoActivity a = CUR == null ? null : CUR.get();
         if (a == null || url == null || url.isEmpty()) return;
         a.runOnUiThread(new Runnable() {
-            public void run() { a.setNext(url, idx, all, sub); }
+            public void run() { a.setNext(url, idx, all, sub, fid); }
         });
     }
 
-    private void setNext(String url, int idx, int all, String sub) {
+    /** 这条推送是不是当前这部剧的？网页同时在给刷剧备下一部，串进来会把第 2 集换成别的剧的文件。 */
+    private boolean sameDrama(String fid) {
+        if (fid == null || fid.isEmpty()) return true;      // 老网页/没带 id：照旧收
+        String cur = feedMode ? feedId : playFid;
+        return cur == null || cur.isEmpty() || cur.equals(fid);
+    }
+
+    private void setNext(String url, int idx, int all, String sub, String fid) {
+        if (!sameDrama(fid)) {
+            plog("setNext drop idx=" + idx + " fid=" + fid + " cur=" + (feedMode ? feedId : playFid));
+            return;
+        }
         plog("setNext idx=" + idx + " all=" + all + " sub=" + sub);
         if (all > 0) this.total = all;
         // 网页一次会推后面两三集，全都存着：用户连点「下一集」时不用再等解密
@@ -276,7 +289,8 @@ public class VideoActivity extends Activity {
         hongguo = getIntent().getBooleanExtra("hongguo", false);
         portrait = getIntent().getBooleanExtra("portrait", false);
         feedMode = getIntent().getBooleanExtra("feed", false);
-        if (feedMode) { portrait = true; feedUrl = remote == null ? "" : remote; feedId = getIntent().getStringExtra("fid") == null ? "" : getIntent().getStringExtra("fid"); }
+        playFid = getIntent().getStringExtra("fid") == null ? "" : getIntent().getStringExtra("fid");
+        if (feedMode) { portrait = true; feedUrl = remote == null ? "" : remote; feedId = playFid; }
         if (portrait) {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
             rotated = true;   // 别让 onPrepared 按画面比例又转回横屏
@@ -534,6 +548,7 @@ public class VideoActivity extends Activity {
             }
             fit();
             watchAspect();
+            if (prepareWatch != null) ui.removeCallbacks(prepareWatch);
             // 竖屏全屏里翻到横屏片：自动切成横屏全屏，别横着塞满一屏裁掉一半
             if (bareFull && vw > 0 && vh > 0 && vw >= vh) {
                 exitFullBare();
@@ -583,8 +598,14 @@ public class VideoActivity extends Activity {
             // 系统解码器偶发自己挂掉（logcat 里是 media.extractor died / error 100,1），
             // 同一个文件重开一次基本就好。红果集更不该丢给系统播放器：用户要的是
             // 直接接着看，不是「用哪个播放器」的对话框。
-            if (errCount < 2 && curUri != null) {
+            if (errCount < 3 && curUri != null) {
                 errCount++;
+                showHint(errCount == 1 ? "这集卡了一下，正在重连…" : "换一条线路重试…");
+                hideHintSoon();
+                // 第 2 次起不再死磕同一个文件：让网页重新解一份（片源过期/串剧都会走到这）
+                if (errCount >= 2 && hongguo) {
+                    RoomWebActivity.js("window.__vodRetryCur&&window.__vodRetryCur(" + index + ")");
+                }
                 ui.postDelayed(new Runnable() {
                     public void run() {
                         try {
@@ -592,9 +613,10 @@ public class VideoActivity extends Activity {
                             video.setAlpha(1f);
                             video.setVideoURI(curUri);
                             video.start();
+                            watchPrepare();
                         } catch (Throwable ignored) { }
                     }
-                }, 900);
+                }, errCount == 1 ? 900 : 1600);
                 return true;
             }
             if (hongguo) {
@@ -662,6 +684,7 @@ public class VideoActivity extends Activity {
             video.start();
             fit();
             watchAspect();
+            watchPrepare();
         } catch (Throwable e) {
             RoomWebActivity.js("window.__vodNext&&window.__vodNext()");
             finish();
@@ -776,15 +799,64 @@ public class VideoActivity extends Activity {
         hideHintSoon();
     }
 
-    static void pushPrev(final String url, final int idx, final int all, final String sub) {
+    /** 网页把「当前这一集」重新解好的地址送来（卡住/出错时用），原地换上去接着放。 */
+    static void pushCur(final String url, final int idx, final String fid) {
         final VideoActivity a = CUR == null ? null : CUR.get();
         if (a == null || url == null || url.isEmpty()) return;
         a.runOnUiThread(new Runnable() {
-            public void run() { a.setPrev(url, idx, all, sub); }
+            public void run() {
+                if (!a.sameDrama(fid) || idx != a.index) return;
+                a.plog("setCur idx=" + idx + " 换新地址");
+                try {
+                    int pos = 0;
+                    try { pos = a.video.getCurrentPosition(); } catch (Throwable ignored) { }
+                    a.curUri = Uri.parse(url);
+                    a.errCount = 0;
+                    a.video.setVideoURI(a.curUri);
+                    a.video.start();
+                    final int seek = pos;
+                    a.ui.postDelayed(new Runnable() {
+                        public void run() {
+                            try { if (seek > 1500) a.video.seekTo(seek); } catch (Throwable ignored) { }
+                        }
+                    }, 700);
+                    a.watchPrepare();
+                } catch (Throwable ignored) { }
+            }
         });
     }
 
-    private void setPrev(String url, int idx, int all, String sub) {
+    /** 起播/换集后盯着：十几秒还没放出画面就催网页重解一份，别一直卡着黑屏。 */
+    private void watchPrepare() {
+        if (prepareWatch != null) ui.removeCallbacks(prepareWatch);
+        final int forIndex = index;
+        final String forUrl = curUri == null ? "" : curUri.toString();
+        prepareWatch = new Runnable() {
+            public void run() {
+                if (isFinishing() || index != forIndex) return;
+                if (curUri == null || !forUrl.equals(curUri.toString())) return;
+                boolean ok = false;
+                try { ok = video.isPlaying() || video.getCurrentPosition() > 400; } catch (Throwable ignored) { }
+                if (ok) return;
+                plog("prepare watchdog 卡住 idx=" + index);
+                showHint("这集没接上，正在重新取…");
+                hideHintSoon();
+                if (hongguo) RoomWebActivity.js("window.__vodRetryCur&&window.__vodRetryCur(" + index + ")");
+            }
+        };
+        ui.postDelayed(prepareWatch, 12000);
+    }
+
+    static void pushPrev(final String url, final int idx, final int all, final String sub, final String fid) {
+        final VideoActivity a = CUR == null ? null : CUR.get();
+        if (a == null || url == null || url.isEmpty()) return;
+        a.runOnUiThread(new Runnable() {
+            public void run() { a.setPrev(url, idx, all, sub, fid); }
+        });
+    }
+
+    private void setPrev(String url, int idx, int all, String sub, String fid) {
+        if (!sameDrama(fid)) { plog("setPrev drop fid=" + fid); return; }
         plog("setPrev idx=" + idx + " sub=" + sub);
         if (this.index - 1 != idx) return;
         this.prevUrl = url;
@@ -1088,7 +1160,9 @@ public class VideoActivity extends Activity {
         // ── 底部：全屏观看 / 标题 / 标签 / 简介 / 整剧入口 / 细进度条
         fbBottom = new LinearLayout(this);
         fbBottom.setOrientation(LinearLayout.VERTICAL);
-        fbBottom.setPadding(side, 0, side, feedMode ? Ui.dp(this, 58) : 0);
+        // 下面那 58dp 是旧版「给三栏让位」留下的，现在贴底靠 placeBottomStack 算，
+        // 再叠一层就把标题/简介顶得太高，离底部入口老远
+        fbBottom.setPadding(side, 0, side, 0);
 
         TextView full = new TextView(this);
         full.setText("▭  全屏观看");
@@ -1101,7 +1175,6 @@ public class VideoActivity extends Activity {
         fbg.setStroke(Ui.dp(this, 1), 0x26FFFFFF);
         full.setBackground(fbg);
         full.setOnClickListener(v -> toFullscreen());
-        full.setVisibility(View.GONE);   // 画面已经铺满整屏，这个按钮没意义了
         fbFull = full;
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1674,8 +1747,17 @@ public class VideoActivity extends Activity {
         }, 60);
     }
 
+    /** 「全屏观看」只对横屏片有意义：竖屏片本来就满屏，不再摆这个按钮。 */
+    private void syncFullBtn() {
+        if (fbFull == null) return;
+        int w = vw > 0 ? vw : fitW, h = vh > 0 ? vh : fitH;
+        boolean land = w > 0 && h > 0 && w > h;
+        fbFull.setVisibility(land && portrait ? View.VISIBLE : View.GONE);
+    }
+
     private void refreshFeedMeta() {
         if (fbBottom == null) return;
+        syncFullBtn();
         if (fbEpChip != null) fbEpChip.setText("第 " + (index + 1) + " 集");
         if (fbSumChip != null) fbSumChip.setText(total > 0 ? "全 " + total + " 集" : "短剧");
         if (pBlurb != null) {
@@ -2278,6 +2360,7 @@ public class VideoActivity extends Activity {
             video.start();
             fit();
             watchAspect();
+            watchPrepare();
         } catch (Throwable e) {
             RoomWebActivity.js("window.__vodFeedNeedNext&&window.__vodFeedNeedNext('" + feedId + "')");
             return;
@@ -3127,6 +3210,7 @@ public class VideoActivity extends Activity {
             placeFeedInfo();
             placeCtl();
             placeBottomStack();
+            syncFullBtn();
             return;
         }
         if (vw <= 0 || vh <= 0) return;

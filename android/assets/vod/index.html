@@ -2860,18 +2860,55 @@ const PREF = new Map();          // 'si:ei' -> Promise<{label,m3u8,kind,codec}|n
 function epKeyOf(si, ei) { return si + ':' + ei; }
 
 /** 备好一集就把地址塞给正在播的原生播放器（只对「下一集」有效，别的它会自己忽略）。 */
+/** 当前这部剧的 id：原生按它挡掉别的剧串进来的集（串了就会「第2集卡住」）。 */
+function curFid() {
+  try { return String((S.cur && S.cur.id) || S.fullId || ''); } catch (e) { return ''; }
+}
 function pushNextToNative(ei, s, v) {
   try {
     if (!v || v.kind !== 'local' || !window.HG || !window.HG.hgSetNext) return;
-    window.HG.hgSetNext(v.m3u8, ei, s.episodes.length, '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集');
+    window.HG.hgSetNext(v.m3u8, ei, s.episodes.length,
+      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', curFid());
   } catch (e) {}
 }
 function pushPrevToNative(ei, s, v) {
   try {
     if (!v || v.kind !== 'local' || !window.HG || !window.HG.hgSetPrev) return;
-    window.HG.hgSetPrev(v.m3u8, ei, s.episodes.length, '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集');
+    window.HG.hgSetPrev(v.m3u8, ei, s.episodes.length,
+      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', curFid());
   } catch (e) {}
 }
+
+/** 原生这一集卡住/解码失败：丢掉缓存重解一份，解好原地换上去（不重开播放器）。 */
+window.__vodRetryCur = function (ei) {
+  const n = Number(ei);
+  if (!isFinite(n)) return false;
+  const doIt = function () {
+    const s2 = S.detail && S.detail.sources && S.detail.sources[S.srcIdx];
+    if (!s2 || !s2.episodes || !s2.episodes[n]) return;
+    try { PREF.delete(epKeyOf(S.srcIdx, n)); } catch (e) {}
+    const ep = s2.episodes[n];
+    const hg = window.__hgSource;
+    let p;
+    if (hg && hg.owns(ep.url)) {
+      p = hg.prepare(hg.vidOf(ep.url), true).then(function (r) { return r && r.playUrl; });
+    } else {
+      p = api('/api/resolve', { u: b64u(ep.url) }, { timeout: 60000, what: '重取本集' })
+        .then(function (j) { return j && j.m3u8; });
+    }
+    p.then(function (u) {
+      if (!u || !window.HG || !window.HG.hgSetCur) return;
+      try { window.HG.hgSetCur(u, n, curFid()); } catch (e) {}
+    }).catch(function () {});
+  };
+  if (!vodFullReady()) {
+    const t = vodEnsureFull();
+    if (t) Promise.resolve(t).then(function (ok) { if (ok) doIt(); });
+    return true;
+  }
+  doIt();
+  return true;
+};
 
 function prefetchOne(si0, ei0) {
   const s = S.detail && S.detail.sources[si0];
@@ -3187,7 +3224,7 @@ async function playEpisode(si, ei, btn) {
       const hgCall = (S.portrait && typeof window.HG.hgPlayV === 'function')
         ? window.HG.hgPlayV : window.HG.hgPlay;
       hgCall.call(window.HG, result.m3u8, (S.cur && S.cur.name) || '', ep.name || '',
-        '第 ' + (ei + 1) + ' / ' + eps.length + ' 集', ei, eps.length);
+        '第 ' + (ei + 1) + ' / ' + eps.length + ' 集', ei, eps.length, curFid());
       // 原生播放器是独立全屏页，网页这边别留一个死黑框：
       // 收掉播放器、把推荐板藏起来、停在选集页 —— 用户看完回来正好接着选集。
       const board = $('#vr-board');
