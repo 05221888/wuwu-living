@@ -1467,7 +1467,7 @@ public class VideoActivity extends Activity {
         LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         trlp.topMargin = Ui.dp(this, 8);
-        trlp.rightMargin = Ui.dp(this, 56);   // 右边给动作栏让出一列，别让字压到图标底下
+        trlp.rightMargin = Ui.dp(this, 74);   // 右边给动作栏让出一列，别让字压到图标底下
         fbBottom.addView(tRow, trlp);
 
         fbTags = new LinearLayout(this);
@@ -1481,7 +1481,7 @@ public class VideoActivity extends Activity {
         LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tagLp.topMargin = Ui.dp(this, 6);
-        tagLp.rightMargin = Ui.dp(this, 56);
+        tagLp.rightMargin = Ui.dp(this, 74);
         fbBottom.addView(fbTags, tagLp);
 
         pBlurb = new TextView(this);
@@ -1495,7 +1495,7 @@ public class VideoActivity extends Activity {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.topMargin = Ui.dp(this, 6);
-        blp.rightMargin = Ui.dp(this, 78);
+        blp.rightMargin = Ui.dp(this, 92);
         fbBottom.addView(pBlurb, blp);
 
         fbExpand = new TextView(this);
