@@ -65,6 +65,8 @@ public class VideoActivity extends Activity {
     private int fitW, fitH;               // 上次排版用的画面尺寸；和真实尺寸不一致就重排
     private Runnable aspectWatch = null;
     private Runnable prepareWatch = null;
+    private long lastNextAsk = 0;         // 上次催下一集的时间，别把网页喊爆
+    private long lastFeedWarm = 0;
     private boolean rotated = false;      // 用户手动转过屏，之后不再按画面方向自动转
     private int index = 0, total = 0;
     private boolean hongguo = false;
@@ -213,24 +215,47 @@ public class VideoActivity extends Activity {
         }
     }
 
+    /** 推荐页：把「当前这部剧」的详情和第 2 集先在后台备好（播完第 1 集直接接着看本剧）。 */
+    private void warmFeedEp() {
+        if (feedId == null || feedId.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastFeedWarm < 2500) return;
+        lastFeedWarm = now;
+        RoomWebActivity.js("window.__vodFeedWarm&&window.__vodFeedWarm('" + feedId + "')");
+    }
+
     /** 播到剩 30 秒就让网页去备下一集；整集不到 30 秒就一开始就备。 */
     private final Runnable tick = new Runnable() {
         public void run() {
             try {
-                if (!feedMode && video != null && video.isPlaying()) {
+                if (hongguo && video != null && video.isPlaying()) {
                     int d = video.getDuration();
                     int p = video.getCurrentPosition();
                     // 一开播就让它把后面两集解出来（同一集只喊一次）。
                     // 之前要等「剩 2 分钟」才预取，一集 2 分半的话中途点「下一集」就得干等十来秒。
                     if (d > 0 && !prefetchFired) {
-                        int dur = d / 1000, pos = video.getCurrentPosition() / 1000;
+                        int dur = d / 1000, pos = p / 1000;
                         int trigger, ahead;
                         if (dur < 600) { trigger = 0; ahead = 2; }                 // 短剧：一开播就把后两集备好
                         else if (dur <= 1200) { trigger = 480; ahead = 1; }        // 10~20 分钟：第 8 分钟备下一集
                         else { trigger = Math.max(0, dur - 600); ahead = 1; }      // 20 分钟以上：最后 10 分钟备
                         if (pos >= trigger) {
                             prefetchFired = true;
-                            RoomWebActivity.js("window.__vodPrefetch&&window.__vodPrefetch(" + ahead + ")");
+                            if (feedMode) warmFeedEp();       // 推荐页也要先把本剧第 2 集备好
+                            else RoomWebActivity.js("window.__vodPrefetch&&window.__vodPrefetch(" + ahead + ")");
+                        }
+                    }
+                    // 保底：下一集地址一直没到就隔几秒再催一次（网页那边可能详情还没拉好，
+                    // 第一次喊空了以前就不管了，播完只能现取，等十几秒）
+                    boolean wantNext = feedMode || (total <= 0 || index + 1 < total);
+                    if (wantNext && nextUrl == null) {
+                        long now = System.currentTimeMillis();
+                        int left = d > 0 ? (d - p) / 1000 : 999;
+                        long gap = left <= 30 ? 2500 : 6000;   // 快播完了催得更勤
+                        if (now - lastNextAsk > gap) {
+                            lastNextAsk = now;
+                            if (feedMode) warmFeedEp();
+                            else RoomWebActivity.js("window.__vodNeedNext&&window.__vodNeedNext(" + (index + 1) + ")");
                         }
                     }
                 }
@@ -530,6 +555,7 @@ public class VideoActivity extends Activity {
         if (portrait && feedMode) buildBottomNav(root);
 
         video.setOnPreparedListener(player -> {
+            plog("prepared");
             mp = player;
             player.setLooping(false);
             vw = player.getVideoWidth();
@@ -575,7 +601,19 @@ public class VideoActivity extends Activity {
         });
         video.setOnCompletionListener(player -> {
             plog("completion");
-            if (feedMode) { goNextFeed(); return; }
+            if (feedMode) {
+                // 第 1 集看完 = 想看这部剧：转完整剧情接着放第 2 集，不再滑去下一部
+                plog("completion feed -> 继续本剧");
+                // 先把第 2 集接上（播放器/surface 都不动，最省事最快），
+                // 再切成完整剧情的界面。反过来先切界面会重排布局，
+                // 新播放器容易卡在 prepare 上十几秒不动。
+                if (nextUrl != null) advanceInline();
+                else goNext();
+                ui.postDelayed(new Runnable() {
+                    public void run() { if (!isFinishing() && feedMode) enterFullPlay(); }
+                }, 420);
+                return;
+            }
             if (hongguo && nextUrl != null) {
                 advanceInline();
                 return;
@@ -3263,6 +3301,8 @@ public class VideoActivity extends Activity {
         // 让网页把这部剧的选集拉下来（不切页面），随取随备第 2 集
         if (!feedId.isEmpty()) {
             RoomWebActivity.js("window.__vodEnterFull&&window.__vodEnterFull('" + feedId + "')");
+            lastNextAsk = 0;
+            RoomWebActivity.js("window.__vodNeedNext&&window.__vodNeedNext(" + (index + 1) + ")");
         }
         ui.postDelayed(this::fit, 60);
         ui.postDelayed(new Runnable() { public void run() { placeFeedInfo(); alignRail(); } }, 140);
@@ -3332,17 +3372,17 @@ public class VideoActivity extends Activity {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) ctl.getLayoutParams();
         FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) video.getLayoutParams();
         int[] scr = screenPx();
-        if (portrait && fbBottom != null) {
-            int[] bl = new int[2];
-            fbBottom.getLocationInWindow(bl);
-            int ctlH = ctl.getHeight() > 0 ? ctl.getHeight() : Ui.dp(this, 46);
-            // 摆在信息块上面，别压住「系列剧 · 已上线N季」那条
-            int top = bl[1] > 0 ? bl[1] - ctlH - Ui.dp(this, 8) : (scr[1] - Ui.dp(this, 220));
-            lp.gravity = Gravity.TOP;
-            lp.bottomMargin = 0;
+        if (portrait && fbFoot != null) {
+            // 控制条挪到最下面（入口条上方）：中间那条高度正好是烧录字幕的位置，
+            // 摆那儿会把字幕盖掉。底部这块本来就没有字幕。
+            int navH = bottomNavBox != null && bottomNavBox.getVisibility() == View.VISIBLE
+                    ? bottomNavBox.getHeight() : 0;
+            int footH = fbFoot.getHeight();
+            lp.gravity = Gravity.BOTTOM;
+            lp.topMargin = 0;
+            lp.bottomMargin = navH + footH + Ui.dp(this, 6);
             lp.leftMargin = Ui.dp(this, 12);
-            lp.rightMargin = Ui.dp(this, 74);   // 右边让开动作栏，别把收藏/倍速压住
-            lp.topMargin = Math.max(Ui.dp(this, 60) + statusBarH(), top);
+            lp.rightMargin = Ui.dp(this, 12);
             ctl.setLayoutParams(lp);
             return;
         }

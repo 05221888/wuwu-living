@@ -2868,14 +2868,14 @@ function pushNextToNative(ei, s, v) {
   try {
     if (!v || v.kind !== 'local' || !window.HG || !window.HG.hgSetNext) return;
     window.HG.hgSetNext(v.m3u8, ei, s.episodes.length,
-      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', curFid());
+      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', String((s && s.__fid) || curFid()));
   } catch (e) {}
 }
 function pushPrevToNative(ei, s, v) {
   try {
     if (!v || v.kind !== 'local' || !window.HG || !window.HG.hgSetPrev) return;
     window.HG.hgSetPrev(v.m3u8, ei, s.episodes.length,
-      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', curFid());
+      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', String((s && s.__fid) || curFid()));
   } catch (e) {}
 }
 
@@ -5307,10 +5307,10 @@ async function sfStartItem(it) {
     // 靠 setTimeout 松锁会让「退回来再点刷剧」被旧的 busy 挡住。
     feedBusy = false;
     window.HG.hgFeedStart(r.url, it.name, cleanBlurb(it.blurb), r.total, it.id);
-    // 刷剧上滑换的是「下一部」：先把下一部第 1 集备上（用户最可能马上要的），
-    // 再备本剧第 2 集（点「观看完整短剧」时用）。以前反着来，换部排在换集后面干等。
-    try { window.__vodFeedNeedNext(); } catch (e) { }
-    try { prefetchAhead(1); } catch (e) { }
+    // 播完第 1 集是接着看「本剧第 2 集」，所以本剧优先：先暖本剧详情+第2集，
+    // 下一部往后排（同时下两三部会把带宽分光，第 2 集反而等最久）。
+    try { window.__vodFeedWarm(it.id); } catch (e) { }
+    setTimeout(function () { try { window.__vodFeedNeedNext(); } catch (e) { } }, 9000);
     return true;
   } catch (e) {
     feedBusy = false;
@@ -5346,15 +5346,13 @@ async function sfPlayFeed() {
 /* 原生刷剧播放器的回调 */
 window.__vodFeedNeedNext = async function () {
   if (SF.i < 0) return;
-  const a = SF.list[SF.i + 1], b = SF.list[SF.i + 2];
-  const jobs = [];
-  if (a) jobs.push(feedUrlOf(a).then(function (r) {
+  const a = SF.list[SF.i + 1];
+  if (!a) return;
+  // 一次只备一部：带宽先留给「本剧下一集」，上滑真换部了再备再下一部
+  try {
+    const r = await feedUrlOf(a);
     window.HG.hgFeedSetNext(r.url, a.name, cleanBlurb(a.blurb), r.total, a.id);
-  }).catch(function (e) { console.warn('刷剧预取失败', e && e.message); }));
-  if (b) jobs.push(feedUrlOf(b).then(function (r) {
-    if (window.HG.hgFeedSetNext2) window.HG.hgFeedSetNext2(r.url, b.name, cleanBlurb(b.blurb), r.total, b.id);
-  }).catch(function (e) { console.warn('刷剧预取(2)失败', e && e.message); }));
-  if (jobs.length) await Promise.all(jobs);
+  } catch (e) { console.warn('刷剧预取失败', e && e.message); }
 };
 window.__vodFeedFinished = function (id) {
   const k = String(id || (S.detail && S.detail.item && S.detail.item.id) || (S.cur && S.cur.id) || '');
@@ -5412,9 +5410,27 @@ let FULL_TASK = null;
 window.__vodEnterFull = function (id) {
   const sid = String(id || '');
   if (!sid) return Promise.resolve(false);
+  // 推荐页已经后台备过这一部：直接用，别再拉一次详情（播完接第 2 集要的就是这一秒）
+  if (String(S.fullId || '') === sid && vodFullReady()) {
+    try { prefetchAhead(2); } catch (e) {}
+    return Promise.resolve(true);
+  }
   S.fullId = sid;
   FULL_TASK = vodEnterFullRun(sid);
   return FULL_TASK;
+};
+
+/** 推荐页后台暖机：把当前这部剧的详情 + 第 2 集先备着，播完第 1 集立刻接着看本剧。 */
+window.__vodFeedWarm = function (id) {
+  const sid = String(id || '');
+  if (!sid) return false;
+  if (String(S.fullId || '') === sid && vodFullReady()) {
+    try { prefetchAhead(2); } catch (e) {}
+    return true;
+  }
+  const t = window.__vodEnterFull(sid);
+  if (t && t.then) t.then(function () { try { prefetchAhead(2); } catch (e) {} });
+  return true;
 };
 
 async function vodEnterFullRun(sid) {
@@ -5429,6 +5445,8 @@ async function vodEnterFullRun(sid) {
     if (!it) it = j.item || { id: sid, name: S.cur && String(S.cur.id) === sid ? S.cur.name : '' };
     S.cur = it;
     S.detail = j;
+    // 给这份详情打上剧 id：预取回推时按它认剧，S.cur 被下一部覆盖了也不会串
+    try { j.__fid = sid; (j.sources || []).forEach(function (x) { x.__fid = sid; }); } catch (e) {}
     S.usedSource = { id: sid, source: 'hg', sourceName: '红果短剧' };
     S.srcIdx = 0;
     S.epIdx = 0;
