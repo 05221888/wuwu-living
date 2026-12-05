@@ -58,6 +58,10 @@ public class VideoActivity extends Activity {
     private VideoView video;
     private TextView tip, titleView, epView;
     private int vw, vh;
+    private boolean bareFull = false;     // 竖屏源就地铺满（不转横屏）
+    private View fbScrim = null;          // 底部渐变遮罩
+    private View fbFullExit = null;
+    private LinearLayout bottomNavBox = null;
     private int fitW, fitH;               // 上次排版用的画面尺寸；和真实尺寸不一致就重排
     private Runnable aspectWatch = null;
     private boolean rotated = false;      // 用户手动转过屏，之后不再按画面方向自动转
@@ -530,6 +534,11 @@ public class VideoActivity extends Activity {
             }
             fit();
             watchAspect();
+            // 竖屏全屏里翻到横屏片：自动切成横屏全屏，别横着塞满一屏裁掉一半
+            if (bareFull && vw > 0 && vh > 0 && vw >= vh) {
+                exitFullBare();
+                toLandscape();
+            }
             errCount = 0;
             video.start();
             // 换集淡入：新画面真出来了再淡回来（以前盲等 220ms，prepare 慢了就黑一下）
@@ -821,6 +830,7 @@ public class VideoActivity extends Activity {
     private void buildBottomNav(FrameLayout root) {
         LinearLayout wrap = new LinearLayout(this);
         bottomNav = wrap;
+        bottomNavBox = wrap;
         wrap.setOrientation(LinearLayout.VERTICAL);
         // Android 10 的强制深色会把浅色底自动压暗，这里必须是真正的奶油白
         if (Build.VERSION.SDK_INT >= 29) wrap.setForceDarkAllowed(false);
@@ -1090,7 +1100,8 @@ public class VideoActivity extends Activity {
         fbg.setCornerRadius(Ui.dp(this, 20));
         fbg.setStroke(Ui.dp(this, 1), 0x26FFFFFF);
         full.setBackground(fbg);
-        full.setOnClickListener(v -> toLandscape());
+        full.setOnClickListener(v -> toFullscreen());
+        full.setVisibility(View.GONE);   // 画面已经铺满整屏，这个按钮没意义了
         fbFull = full;
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1287,8 +1298,18 @@ public class VideoActivity extends Activity {
         // 信息块紧贴视频下沿（位置在 fit() 里按画面尺寸算），最下面那条入口和进度条钉在屏幕底
         FrameLayout.LayoutParams blpp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        blpp.gravity = Gravity.TOP;
-        blpp.topMargin = Ui.dp(this, 420);
+        blpp.gravity = Gravity.BOTTOM;
+        blpp.bottomMargin = Ui.dp(this, feedMode ? 112 : 64);
+        // 底部整叠（信息块+入口+三栏）压一层渐变，画面满屏时字才看得清
+        fbScrim = new View(this);
+        android.graphics.drawable.GradientDrawable scrim = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0xF2000000, 0xC8000000, 0x00000000});
+        fbScrim.setBackground(scrim);
+        FrameLayout.LayoutParams sclp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0);
+        sclp.gravity = Gravity.BOTTOM;
+        root.addView(fbScrim, sclp);
         root.addView(fbBottom, blpp);
 
         // 系列条自己偶尔收不到点击（被同层某个透明 View 挡住），
@@ -1304,10 +1325,20 @@ public class VideoActivity extends Activity {
         FrameLayout.LayoutParams ftlp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ftlp.gravity = Gravity.BOTTOM;
-        ftlp.bottomMargin = Ui.dp(this, 34);
+        ftlp.bottomMargin = Ui.dp(this, feedMode ? 60 : 12);
         root.addView(fbFoot, ftlp);
 
         refreshFeedMeta();
+
+        // 竖屏全屏时右上角留一个「退出全屏」，不然只能靠返回键
+        fbFullExit = pill("✕ 退出全屏", v -> exitFullBare());
+        fbFullExit.setVisibility(View.GONE);
+        FrameLayout.LayoutParams felp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        felp.gravity = Gravity.TOP | Gravity.END;
+        felp.topMargin = statusBarH() + Ui.dp(this, 10);
+        felp.rightMargin = Ui.dp(this, 14);
+        root.addView(fbFullExit, felp);
 
         // 动作栏贴着信息块的下沿，等信息块量完再对位（换机型/字号也不会压住文字）
         fbBottom.post(() -> alignRail());
@@ -1315,30 +1346,65 @@ public class VideoActivity extends Activity {
 
     /** 把信息块摆到画面下沿；画面比例变了（换剧）也要重摆。 */
     private void placeFeedInfo() {
-        if (fbBottom == null || video == null) return;
-        ViewGroup.LayoutParams vp = video.getLayoutParams();
-        if (!(vp instanceof FrameLayout.LayoutParams)) return;
-        FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) vp;
-        FrameLayout.LayoutParams blp = (FrameLayout.LayoutParams) fbBottom.getLayoutParams();
-        int want = vlp.topMargin + vlp.height + Ui.dp(this, 6);
-        // 别顶到底部那条「观看完整短剧」上：按它的真实位置算，不再用 150dp 估
-        int footTop = screenPx()[1];
-        if (fbFoot != null) {
-            int[] fl = new int[2];
-            fbFoot.getLocationInWindow(fl);
-            if (fl[1] > 0) footTop = fl[1];
+        if (fbBottom == null) return;
+        placeBottomStack();
+    }
+
+    /** 竖屏满屏后，底部是「画面上一叠」：信息块贴着入口条往上摆，遮罩跟着一起量。 */
+    private void placeBottomStack() {
+        if (fbBottom == null) return;
+        ViewGroup.LayoutParams p = fbBottom.getLayoutParams();
+        if (p instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams blp = (FrameLayout.LayoutParams) p;
+            int navH = bottomNavBox != null && bottomNavBox.getVisibility() == View.VISIBLE
+                    ? bottomNavBox.getHeight() : 0;
+            int footH = fbFoot == null ? 0 : fbFoot.getHeight();
+            int want = navH + footH + Ui.dp(this, feedMode ? 6 : 4);
+            if (blp.gravity != Gravity.BOTTOM || blp.bottomMargin != want) {
+                blp.gravity = Gravity.BOTTOM;
+                blp.topMargin = 0;
+                blp.bottomMargin = want;
+                fbBottom.setLayoutParams(blp);
+            }
+            if (fbFoot != null) {
+                ViewGroup.LayoutParams fp = fbFoot.getLayoutParams();
+                if (fp instanceof FrameLayout.LayoutParams) {
+                    FrameLayout.LayoutParams flp2 = (FrameLayout.LayoutParams) fp;
+                    int fwant = navH + Ui.dp(this, feedMode ? 2 : 2);
+                    if (flp2.bottomMargin != fwant) {
+                        flp2.bottomMargin = fwant;
+                        fbFoot.setLayoutParams(flp2);
+                    }
+                }
+            }
         }
-        int boxH = fbBottom.getHeight() > 0 ? fbBottom.getHeight() : Ui.dp(this, 116);
-        int max = footTop - Ui.dp(this, 8) - boxH;
-        if (max > 0 && want > max) want = Math.max(0, max);
-        if (blp.topMargin == want) { alignRail(); return; }
-        blp.topMargin = want;
-        fbBottom.setLayoutParams(blp);
-        fbBottom.post(() -> {
-            clampInfoAboveFoot();
-            alignRail();
-            placeSeriesHit();
-        });
+        if (fbScrim != null) {
+            int[] bl = new int[2];
+            fbBottom.getLocationInWindow(bl);
+            int top = bl[1] > 0 ? bl[1] - Ui.dp(this, 40) : 0;
+            ViewGroup.LayoutParams sp = fbScrim.getLayoutParams();
+            if (sp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) sp;
+                int navH2 = bottomNavBox != null && bottomNavBox.getVisibility() == View.VISIBLE
+                        ? bottomNavBox.getHeight() : 0;
+                int h = Math.max(0, screenPx()[1] - navH2 - top);
+                if (slp.height != h || slp.bottomMargin != navH2) {
+                    slp.height = h;
+                    slp.bottomMargin = navH2;
+                    fbScrim.setLayoutParams(slp);
+                }
+            }
+            fbScrim.bringToFront();
+            if (fbBottom != null) fbBottom.bringToFront();
+            if (fbFoot != null) fbFoot.bringToFront();
+            if (fbRail != null) fbRail.bringToFront();
+            if (fbTop != null) fbTop.bringToFront();
+            if (bottomNavBox != null) bottomNavBox.bringToFront();
+            if (fbFullExit != null && fbFullExit.getVisibility() == View.VISIBLE) fbFullExit.bringToFront();
+            if (ctl != null) ctl.bringToFront();
+        }
+        alignRail();
+        placeSeriesHit();
     }
 
     /** 信息块比预期还高（简介长、字号大）时再往上收，保证不压住底部入口。 */
@@ -1364,27 +1430,11 @@ public class VideoActivity extends Activity {
         if (!(p instanceof FrameLayout.LayoutParams)) return;
         FrameLayout.LayoutParams rl = (FrameLayout.LayoutParams) p;
         int[] scr = screenPx();
-        int[] loc = new int[2];
-        fbBottom.getLocationInWindow(loc);
-        int infoBottom = loc[1] + fbBottom.getHeight();
-
-        // 动作栏别压到画面上：至少让它的顶从画面下沿开始，然后尽量贴着信息块下沿
-        int videoBottom = 0;
-        ViewGroup.LayoutParams vp = video.getLayoutParams();
-        if (vp instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) vp;
-            videoBottom = vlp.topMargin + vlp.height;
-        }
-        int railH = fbRail.getHeight();
-        int bottom = Math.max(infoBottom, videoBottom + railH);
-        int footTop = scr[1];
-        if (fbFoot != null) {
-            int[] fl = new int[2];
-            fbFoot.getLocationInWindow(fl);
-            if (fl[1] > 0) footTop = fl[1];
-        }
-        bottom = Math.min(bottom + Ui.dp(this, 2), Math.max(0, footTop - Ui.dp(this, 6)));
-        int want = Math.max(0, scr[1] - bottom);
+        int[] bl = new int[2];
+        fbBottom.getLocationInWindow(bl);
+        int infoTop = bl[1] > 0 ? bl[1] : scr[1] - Ui.dp(this, 200);
+        // 竖屏满屏后动作栏直接压在画面上，贴着信息块上沿摆
+        int want = Math.max(Ui.dp(this, 80), scr[1] - infoTop + Ui.dp(this, 2));
         if (rl.bottomMargin == want) return;
         rl.bottomMargin = want;
         fbRail.setLayoutParams(rl);
@@ -2387,6 +2437,58 @@ public class VideoActivity extends Activity {
         });
     }
 
+    /** 全屏：横屏源转横屏；竖屏源就地铺满竖屏，别塞进横屏里一堆黑边 */
+    private void toFullscreen() {
+        boolean vertical = vw > 0 && vh > 0 && vw < vh;
+        if (!vertical) { toLandscape(); return; }
+        bareFull = true;
+        portrait = true;
+        rotated = true;
+        if (pPanel != null) pPanel.setVisibility(View.GONE);
+        if (ratePanel != null) ratePanel.setVisibility(View.GONE);
+        if (headBox != null) headBox.setVisibility(View.GONE);
+        if (barBox != null) barBox.setVisibility(View.GONE);
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        hideFeedChrome(true);
+        if (fbFullExit != null) {
+            fbFullExit.setVisibility(View.VISIBLE);
+            fbFullExit.bringToFront();
+        }
+        fit();
+        ui.postDelayed(this::fit, 240);
+        ui.postDelayed(this::fit, 520);
+        if (ctl != null) ui.postDelayed(new Runnable() { public void run() { ctl.show(); } }, 320);
+        RoomWebActivity.js("window.__vodLandUser&&window.__vodLandUser()");
+    }
+
+    /** 竖屏全屏退出：把刷剧那套 UI 原样摆回来，画面接着放。 */
+    private void exitFullBare() {
+        if (!bareFull) return;
+        bareFull = false;
+        if (fbFullExit != null) fbFullExit.setVisibility(View.GONE);
+        hideFeedChrome(false);
+        if (ctl != null) ctl.hideNow();
+        fit();
+        ui.postDelayed(this::fit, 220);
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                fit();
+                placeFeedInfo();
+                alignRail();
+            }
+        }, 420);
+    }
+
+    /** 竖屏壳子那几块（顶栏/动作栏/信息块/底部入口/三栏）一起收放。 */
+    private void hideFeedChrome(boolean hide) {
+        int v = hide ? View.GONE : View.VISIBLE;
+        if (fbTop != null) fbTop.setVisibility(v);
+        if (fbRail != null) fbRail.setVisibility(v);
+        if (fbBottom != null) fbBottom.setVisibility(v);
+        if (fbFoot != null) fbFoot.setVisibility(v);
+        if (bottomNavBox != null) bottomNavBox.setVisibility(v);
+    }
+
     /** 从竖屏壳子切到横屏全屏（之后按横屏那套布局走，不再回来） */
     private void toLandscape() {
         portrait = false;
@@ -2900,13 +3002,6 @@ public class VideoActivity extends Activity {
         // 刷剧页底部那条细进度条一直显着，单击就按抖音的手感暂停/继续。
         // 但一进全屏（横屏）就不许再这么办：那儿单击是「把控制条叫出来」，
         // 暂停留给双击，否则点一下画面黑着停住、进度条还不出来，等于没法用。
-        if (feedMode && portrait) {
-            try {
-                if (video.isPlaying()) { video.pause(); flashGlyph("❚❚"); }
-                else { video.start(); flashGlyph("▶"); }
-            } catch (Throwable ignored) { }
-            return;
-        }
         if (ctl.shown) ctl.hide(); else ctl.show();
         final boolean show = ctl.shown;
         if (portrait) return;   // 竖屏壳子里不需要那两条
@@ -2988,54 +3083,50 @@ public class VideoActivity extends Activity {
     private void fit() {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) video.getLayoutParams();
-        if (portrait) {
+        if (bareFull) {
+            // 竖屏全屏：铺满（左右略裁，像短视频那样），不留黑边
             int W = dm.widthPixels, H = dm.heightPixels;
-            // 画面高度上限：既不超过半屏，也得给下面的简介/入口留够地方，
-            // 不然竖屏源（9:16）画面拉太长，标题和「观看完整短剧」只能压到画面上
-            int capH = (int) (H * 0.52f);
-            int footTop = screenPx()[1];
-            int footH = 0;
-            if (fbFoot != null) {
-                int[] fl = new int[2];
-                fbFoot.getLocationInWindow(fl);
-                if (fl[1] > 0) footTop = fl[1];
-                footH = fbFoot.getHeight();
-            }
-            if (footH > 0 && fbFoot.getParent() instanceof View) {
-                footTop = Math.min(footTop, screenPx()[1] - Ui.dp(this, 34) - footH);
-            }
-            int infoH = fbBottom != null && fbBottom.getHeight() > 0 ? fbBottom.getHeight() : Ui.dp(this, 118);
-            int topMin = Ui.dp(this, 52) + statusBarH();
-            int room = footTop - Ui.dp(this, 8) - infoH - Ui.dp(this, 6) - topMin;
-            if (room > 0 && room < capH) capH = room;
-            if (capH < H * 0.26f) capH = (int) (H * 0.26f);   // 兜底，别缩成一条
-            // 竖屏只有一套版式（刷剧 / 完整剧情同一套），画面统一定位，
-            // 不再出现「刷剧屏居中、点进完整剧情反而顶到上面」这种跳一下的问题
             if (vw > 0 && vh > 0) {
-                float s = Math.min((float) W / vw, (float) capH / vh);
+                float s = Math.max((float) W / vw, (float) H / vh);
                 lp.width = Math.round(vw * s);
                 lp.height = Math.round(vh * s);
-            } else if (fitW > 0 && fitH > 0) {
-                // 尺寸还没出来：先沿用上一次排好的框，别退回 16:9 把竖屏当横屏摆
-                float s2 = Math.min((float) W / fitW, (float) capH / fitH);
-                lp.width = Math.round(fitW * s2);
-                lp.height = Math.round(fitH * s2);
             } else {
                 lp.width = W;
-                lp.height = Math.round(W * 9f / 16f);
+                lp.height = H;
             }
-            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-            // 竖屏画面往下压一点：之前贴得太靠上，看着头重脚轻
-            int top = (int) (H * 0.475f) - lp.height / 2;
-            top = Math.max(topMin, top);
-            int lowest = footTop - Ui.dp(this, 8) - infoH - Ui.dp(this, 6) - lp.height;
-            if (lowest > topMin) top = Math.min(top, lowest);   // 画面别压到简介
-            lp.topMargin = top;
+            lp.gravity = Gravity.CENTER;
+            lp.topMargin = 0;
+            video.setLayoutParams(lp);
+            fitW = vw; fitH = vh;
+            placeDanmaku();
+            placeCtl();
+            return;
+        }
+        if (portrait) {
+            int W = dm.widthPixels, H = dm.heightPixels;
+            // 竖屏就是红果那种满屏：画面按中心裁切铺满整块屏，信息叠在画面上，
+            // 不再缩成一个小框、上下留一堆黑
+            int sw = vw > 0 ? vw : fitW, sh = vh > 0 ? vh : fitH;
+            if (sw > 0 && sh > 0) {
+                // 竖屏源才铺满（左右略裁）；横屏源必须整幅塞进去，不然只剩中间一条
+                boolean srcPortrait = sh >= sw;
+                float sc = srcPortrait
+                        ? Math.max((float) W / sw, (float) H / sh)
+                        : Math.min((float) W / sw, (float) H / sh);
+                lp.width = Math.round(sw * sc);
+                lp.height = Math.round(sh * sc);
+            } else {
+                lp.width = W;
+                lp.height = H;
+            }
+            lp.gravity = Gravity.CENTER;
+            lp.topMargin = 0;
             video.setLayoutParams(lp);
             fitW = vw; fitH = vh;
             placeDanmaku();
             placeFeedInfo();
             placeCtl();
+            placeBottomStack();
             return;
         }
         if (vw <= 0 || vh <= 0) return;
@@ -3157,6 +3248,27 @@ public class VideoActivity extends Activity {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) ctl.getLayoutParams();
         FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) video.getLayoutParams();
         int[] scr = screenPx();
+        if (portrait && fbBottom != null) {
+            int[] bl = new int[2];
+            fbBottom.getLocationInWindow(bl);
+            int ctlH = ctl.getHeight() > 0 ? ctl.getHeight() : Ui.dp(this, 46);
+            // 摆在信息块上面，别压住「系列剧 · 已上线N季」那条
+            int top = bl[1] > 0 ? bl[1] - ctlH - Ui.dp(this, 8) : (scr[1] - Ui.dp(this, 220));
+            lp.gravity = Gravity.TOP;
+            lp.bottomMargin = 0;
+            lp.leftMargin = Ui.dp(this, 12);
+            lp.rightMargin = Ui.dp(this, 74);   // 右边让开动作栏，别把收藏/倍速压住
+            lp.topMargin = Math.max(Ui.dp(this, 60) + statusBarH(), top);
+            ctl.setLayoutParams(lp);
+            return;
+        }
+        if (bareFull) {
+            lp.gravity = Gravity.BOTTOM;
+            lp.topMargin = 0;
+            lp.bottomMargin = Ui.dp(this, 28);
+            ctl.setLayoutParams(lp);
+            return;
+        }
         if (portrait) {
             lp.gravity = Gravity.TOP;
             int bottom = vlp.topMargin + vlp.height;
@@ -3419,6 +3531,7 @@ public class VideoActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (seriesSheet != null) { closeSeriesSheet(); return; }
+        if (bareFull) { exitFullBare(); return; }
         if (!portrait) { toPortrait(); return; }
         finish();
     }
