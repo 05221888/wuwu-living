@@ -1233,7 +1233,7 @@ public class VideoActivity extends Activity {
 
         LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sblp.topMargin = Ui.dp(this, 9);
+        sblp.topMargin = Ui.dp(this, 7);
         fbBottom.addView(fbSeriesBar, sblp);
 
         LinearLayout tRow = new LinearLayout(this);
@@ -1242,7 +1242,7 @@ public class VideoActivity extends Activity {
         pTitle = new TextView(this);
         pTitle.setText(title == null ? "" : title);
         pTitle.setTextColor(0xFFFCF8F0);
-        pTitle.setTextSize(17f);
+        pTitle.setTextSize(15.5f);
         pTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         pTitle.setSingleLine(true);
         pTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1260,7 +1260,7 @@ public class VideoActivity extends Activity {
         fbTitleRow = tRow;
         LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        trlp.topMargin = Ui.dp(this, 14);
+        trlp.topMargin = Ui.dp(this, 8);
         trlp.rightMargin = Ui.dp(this, 56);   // 右边给动作栏让出一列，别让字压到图标底下
         fbBottom.addView(tRow, trlp);
 
@@ -1274,21 +1274,21 @@ public class VideoActivity extends Activity {
         fbTags.addView(fbDirChip);
         LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tagLp.topMargin = Ui.dp(this, 9);
+        tagLp.topMargin = Ui.dp(this, 6);
         tagLp.rightMargin = Ui.dp(this, 56);
         fbBottom.addView(fbTags, tagLp);
 
         pBlurb = new TextView(this);
         pBlurb.setTextColor(0xB3F2ECE2);
-        pBlurb.setTextSize(12.5f);
-        pBlurb.setLineSpacing(Ui.dp(this, 2), 1f);
+        pBlurb.setTextSize(11.5f);
+        pBlurb.setLineSpacing(Ui.dp(this, 1), 1f);
         pBlurb.setText(blurbIn == null ? "" : blurbIn);
         if (blurbIn == null || blurbIn.trim().isEmpty()) pBlurb.setVisibility(View.GONE);
         pBlurb.setMaxLines(2);
         pBlurb.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        blp.topMargin = Ui.dp(this, 9);
+        blp.topMargin = Ui.dp(this, 6);
         blp.rightMargin = Ui.dp(this, 78);
         fbBottom.addView(pBlurb, blp);
 
@@ -1432,7 +1432,7 @@ public class VideoActivity extends Activity {
             int navH = bottomNavBox != null && bottomNavBox.getVisibility() == View.VISIBLE
                     ? bottomNavBox.getHeight() : 0;
             int footH = fbFoot == null ? 0 : fbFoot.getHeight();
-            int want = navH + footH + Ui.dp(this, feedMode ? 6 : 4);
+            int want = navH + footH + Ui.dp(this, feedMode ? 4 : 4);
             if (blp.gravity != Gravity.BOTTOM || blp.bottomMargin != want) {
                 blp.gravity = Gravity.BOTTOM;
                 blp.topMargin = 0;
