@@ -4,7 +4,13 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
+import android.media.MediaPlayer;
 import android.net.Uri;
+import android.view.Gravity;
+import android.view.Surface;
+import android.view.TextureView;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,7 +31,7 @@ import java.net.URLDecoder;
 public class RoomWebActivity extends Activity {
     private static final String TAPFIX = "(function(){\nif(window.__tapFix)return;window.__tapFix=1;\nvar sel='.item,.room-row,.song,.track,.ep,.ep-item,.card,.list-row,.result,[data-href]';\nvar sx=0,sy=0,st=0,el=null;\ndocument.addEventListener('touchstart',function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();el=e.target;console.log('TS '+(el.className||el.tagName));},true);\ndocument.addEventListener('click',function(){window.__lastClick=Date.now();},true);\ndocument.addEventListener('touchend',function(e){\nvar t=e.changedTouches[0];\nif(!el)return;\nconsole.log('TE dx='+Math.abs(t.clientX-sx)+' dy='+Math.abs(t.clientY-sy)+' t='+(Date.now()-st));\nif(Math.abs(t.clientX-sx)>12||Math.abs(t.clientY-sy)>12||Date.now()-st>900)return;\nvar hit=el,target=null;\nwhile(hit&&hit!==document.body){\nvar tag=hit.tagName;\nif(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='A'||tag==='VIDEO'||tag==='AUDIO')return;\nif(hit.classList&&hit.classList.length&&hit.matches(sel)){target=hit;break;}\nhit=hit.parentElement;\n}\nif(!target)return;\nsetTimeout(function(){\nif(window.__lastClick&&Date.now()-window.__lastClick<600)return;\nconsole.log('CLK '+(target.className||''));\ntry{target.click();}catch(x){}\n},280);\n},true);\n})();";
 
-    private static final String VOD_FS = "(function(){\nif(window.__vodFsCss)return;window.__vodFsCss=1;\nvar c='body.dfz-fs{overflow:hidden!important;background:#000!important}'\n+'body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;margin:0!important;z-index:2147482000!important;background:#000!important;border-radius:0!important;max-width:none!important}'\n+'body.dfz-fs #videoWrap{width:100vw!important;height:100vh!important;border-radius:0!important}'\n+'body.dfz-fs #video{width:100vw!important;height:100vh!important;object-fit:cover!important}'\n+'body.dfz-fs .v-head{opacity:0!important;pointer-events:none!important}'\n+'body.dfz-fs .v-ctrl{bottom:0!important}';\nvar st=document.createElement('style');st.textContent=c;document.head.appendChild(st);\n})();";
+    private static final String VOD_FS = "(function(){\nif(window.__vodFsCss)return;window.__vodFsCss=1;\nvar c='body.dfz-fs{overflow:hidden!important;background:#000!important}'\n+'body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;margin:0!important;z-index:2147482000!important;background:#000!important;border-radius:0!important;max-width:none!important}'\n+'body.dfz-fs #videoWrap{width:100vw!important;height:100vh!important;border-radius:0!important}'\n+'body.dfz-fs #video{width:100vw!important;height:100vh!important;object-fit:cover!important}'\n+'body.dfz-fs.is-video-vertical #video{object-fit:contain!important;background:#000!important}'\n+'body.dfz-fs .v-head{opacity:0!important;pointer-events:none!important}'\n+'body.dfz-fs .v-ctrl{bottom:0!important}';\nvar st=document.createElement('style');st.textContent=c;document.head.appendChild(st);\n})();";
 
     private int topInset = 0;
     private int navInset = 0;
@@ -44,7 +50,45 @@ public class RoomWebActivity extends Activity {
     private static final String SWIPE = "(function(){\nif(window.__swipeFix)return;window.__swipeFix=1;\nvar sx=0,sy=0,st=0,n=0;\ndocument.addEventListener('touchstart',function(e){\nif(e.touches.length!==1){n=0;return;}\nn=1;var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();\n},true);\ndocument.addEventListener('touchend',function(e){\nif(!n)return;n=0;\ntry{\nvar t=e.changedTouches[0];\nvar dx=t.clientX-sx,dy=t.clientY-sy;\nif(Math.abs(dx)<70)return;\nif(Math.abs(dx)<Math.abs(dy)*1.5)return;\nif(Date.now()-st>1200)return;\nvar stg=document.getElementById('pStage');\nif(!stg)return;\nvar rr=stg.getBoundingClientRect();\nif(rr.height<120)return;\nvar pane=dx<0?'lyrics':'disc';\nvar tab=document.querySelector('.p-tab[data-pane=\"'+pane+'\"]');\nif(tab){tab.click();console.log('SWIPE '+pane);}\n}catch(x){console.log('SWERR '+x);}\n},true);\n})();";
 
     private WebView web;
+    /** 首页内嵌预览：WebView 的 <video> 解不了 HEVC，用原生 TextureView 压在首屏视频区上。 */
+    private TextureView homeVideo;
+    private MediaPlayer homeVideoMp;
+    private Surface homeVideoSurface;
+    private int homeVideoW = 0;
+    private int homeVideoH = 0;
+    private volatile boolean homeVideoVisible = false;
+    private volatile boolean homeVideoMuted = true;
+    private volatile String homeVideoUrl = "";
+    /** 原生播放器（HEVC 全屏）换集时要回到网页调 playEpisode，所以留一个静态引用。 */
+    private static java.lang.ref.WeakReference<WebView> WEB = null;
+
+    /** 原生播放器压在上面时，把网页那边的定时器/网络解冻，刷剧才备得动下一集 */
+    public static void thaw() {
+        try {
+            WebView w = WEB == null ? null : WEB.get();
+            if (w == null) return;
+            w.resumeTimers();
+            w.onResume();
+        } catch (Throwable ignored) { }
+    }
+
+    /** 原生层跑一段页面 JS（换集、回传状态都靠它）。 */
+    public static void js(final String code) {
+        final WebView w = WEB == null ? null : WEB.get();
+        if (w == null) return;
+        w.post(new Runnable() {
+            public void run() {
+                try { w.evaluateJavascript(code, null); } catch (Throwable ignored) { }
+            }
+        });
+    }
+
     private String room = "home";
+    /** 视频房：当前是否处于全屏（横屏或竖屏都算），返回键要用 */
+    private boolean vodFs = false;
+    /** 视频房：网页识别出来的画面方向 v/h/sq */
+    private String vodOrient = "";
+    private android.widget.TextView vodFsBtn;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -53,11 +97,17 @@ public class RoomWebActivity extends Activity {
         System.setProperty("java.net.preferIPv4Stack", "true");
         if (getIntent() != null && getIntent().getStringExtra("room") != null) {
             room = getIntent().getStringExtra("room");
+        } else {
+            // 桌面图标冷启动：直接进「看视频」刷剧流起播，不再先摆一层客厅首页。
+            // 客厅仍可达：vod 顶栏「客厅」入口 / 返回键退到底。
+            room = "vod";
         }
         int bg = Color.parseColor("#F7F3EC");
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(bg);
+        WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
+        WEB = new java.lang.ref.WeakReference<WebView>(web);
         web.setBackgroundColor(bg);
         topInset = sysRes("status_bar_height");
         navInset = sysRes("navigation_bar_height");
@@ -82,7 +132,9 @@ public class RoomWebActivity extends Activity {
         s.setTextZoom(100);
         s.setLoadWithOverviewMode(false);
         s.setUseWideViewPort(true);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // 页面都在 assets 里，界面上改完要立刻生效，别吃 WebView 的旧缓存
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        web.clearCache(true);
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> true);
         try {
@@ -93,6 +145,19 @@ public class RoomWebActivity extends Activity {
             }
         } catch (Throwable ignored) {}
         web.addJavascriptInterface(new WebBridge(web), "DFZ");
+        // 红果播放：下载 + 解密 + 本机供给都走原生（网页做不了随机写文件与 AES 批量解密）
+        web.addJavascriptInterface(new HgApi(web), "HG");
+        // 上次开着桌宠就接着开
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("dfz", 0);
+            if (sp.getBoolean("pet_on", false)
+                    && (android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this))
+                    && !PetService.running()) {
+                Intent pet = new Intent(this, PetService.class);
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(pet);
+                else startService(pet);
+            }
+        } catch (Exception ignored) { }
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
             public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
@@ -103,6 +168,16 @@ public class RoomWebActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
+                // 房间以实际 URL 为准：首页卡片走 location.href 跳转，room 字段不会跟着变，
+                // 不校正的话从客厅进音乐房拿不到 LEGACY_CSS、进视频房拿不到 VOD_FS。
+                if (url != null && url.startsWith("https://app.local")) {
+                    String p = Uri.parse(url).getPath();
+                    if (p == null || p.isEmpty() || p.equals("/") || p.equals("/index.html")) room = "home";
+                    else if (p.startsWith("/vod/")) room = "vod";
+                    else if (p.startsWith("/music/")) room = "music";
+                    else if (p.startsWith("/magnet/")) room = "magnet";
+                    else if (p.startsWith("/book/")) room = "book";
+                }
                 // TAPFIX 已停用：div 点击本身正常，转发会造成双触发
                 v.evaluateJavascript(SWIPE, null);
                 v.evaluateJavascript(KBFIX, null);
@@ -114,8 +189,18 @@ public class RoomWebActivity extends Activity {
                     v.evaluateJavascript(LEGACY_CSS, null);
                     v.evaluateJavascript("(function(){if(window.__openFix)return;window.__openFix=1;document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act=\"play-row\"],[data-act=\"play-list-all\"],[data-act=\"hero-play\"]'):null;if(!el)return;setTimeout(function(){try{var p=document.getElementById('player');if(p&&!p.classList.contains('open')&&typeof openPlayer==='function')openPlayer();}catch(x){}},900);},true);})()", null);
                 }
-                v.evaluateJavascript("(function(){return typeof window.__musicApi + '|' + typeof window.__vodApi + '|' + typeof window.__magnetApi + '|' + typeof window.DFZ + '|http:' + (window.DFZ && typeof window.DFZ.http)})()", value -> android.util.Log.i("dafeizhu", "probe " + value));
+                v.evaluateJavascript("(function(){return typeof window.__musicApi + '|' + typeof window.__vodApi + '|' + typeof window.__magnetApi + '|' + typeof window.DFZ + '|http:' + (window.DFZ && typeof window.DFZ.http) + '|hgApp:' + typeof window.HongguoApp + '|hgSrc:' + typeof window.__hgSource + '|HG:' + typeof window.HG})()", value -> android.util.Log.i("dafeizhu", "probe " + value));
 
+                // 调试/初始化用：am start 带 --es cfg '<json>' 时把配置塞进网页
+                String cfg = getIntent() == null ? null : getIntent().getStringExtra("cfg");
+                if (getIntent() != null && getIntent().getStringExtra("cfgb64") != null) {
+                    try {
+                        cfg = new String(android.util.Base64.decode(getIntent().getStringExtra("cfgb64"), android.util.Base64.DEFAULT), "UTF-8");
+                    } catch (Exception ignored) { }
+                }
+                if (cfg != null && cfg.length() > 2) {
+                    v.evaluateJavascript("(function(){try{window.__dfzCfg=" + cfg + ";}catch(e){}})()", null);
+                }
             }
 
             @Override
@@ -143,13 +228,63 @@ public class RoomWebActivity extends Activity {
             return insets;
         });
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        try {
+            homeVideo = new TextureView(this);
+            homeVideo.setOpaque(false);
+            homeVideo.setAlpha(0f);
+            homeVideo.setVisibility(View.VISIBLE);
+            homeVideo.setFocusable(false);
+            homeVideo.setClickable(false);
+            homeVideo.setOnTouchListener((v, e) -> false);
+            homeVideo.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+                    try {
+                        if (homeVideoSurface != null) homeVideoSurface.release();
+                        homeVideoSurface = new Surface(st);
+                        android.util.Log.i("dafeizhu", "homeVideo surface " + w + "x" + h);
+                        if (homeVideoMp != null) {
+                            try { homeVideoMp.setSurface(homeVideoSurface); } catch (Throwable ignored) { }
+                        }
+                    } catch (Throwable ignored) { }
+                }
+                public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {
+                    applyHomeVideoMatrix();
+                }
+                public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+                    try {
+                        if (homeVideoSurface != null) { homeVideoSurface.release(); homeVideoSurface = null; }
+                    } catch (Throwable ignored) { }
+                    return true;
+                }
+                public void onSurfaceTextureUpdated(SurfaceTexture st) { }
+            });
+            FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            vlp.gravity = Gravity.TOP;
+            root.addView(homeVideo, vlp);
+            android.util.Log.i("dafeizhu", "homeVideo texture created");
+        } catch (Throwable ignored) { }
         setContentView(root);
+        IslandService.ensure(this);
+        askOverlayOnce();
         Ui.fitSystemBars(root, 0, 0, 0, 0, false);
         Ui.lightBars(this);
         String extraQ = getIntent() != null ? getIntent().getStringExtra("q") : null;
         String startUrl = "home".equals(room) ? "https://app.local/" : "https://app.local/" + room + "/index.html";
         if (extraQ != null) startUrl += "?q=" + Uri.encode(extraQ);
         web.loadUrl(startUrl);
+    }
+
+    /** singleTask：App 已开着时再被拉起（桌宠双击回客厅 / 通知点进来），
+     *  必须按新意图切房间，否则只是把旧页面顶到前台，点了像没点。 */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String r = intent == null ? null : intent.getStringExtra("room");
+        if (r == null || r.isEmpty()) return;
+        room = r;
+        String url = "home".equals(r) ? "https://app.local/" : "https://app.local/" + r + "/index.html";
+        if (web != null && !url.equals(web.getUrl())) web.loadUrl(url);
     }
 
     private WebResourceResponse intercept(Uri u) {
@@ -207,7 +342,14 @@ public class RoomWebActivity extends Activity {
                 c.setConnectTimeout(10000);
                 c.setReadTimeout(18000);
                 c.setInstanceFollowRedirects(false);
-                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36");
+                // 番茄小说官网对移动 UA 直接回 404（内容还在，但只给桌面版全量数据），
+                // 所以这里按站点切 UA，别一个 UA 打天下。
+                String ua = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+                if (target.contains("fanqienovel.com")) {
+                    ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+                }
+                c.setRequestProperty("User-Agent", ua);
+                c.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9");
                 c.setRequestProperty("Accept", "application/json,text/html,*/*");
                 if (target.contains("kuwo.cn")) {
                     c.setRequestProperty("Referer", "http://www.kuwo.cn/");
@@ -316,6 +458,7 @@ public class RoomWebActivity extends Activity {
             for (int i = 0; i < pad; i++) t += "=";
             return new String(android.util.Base64.decode(t, android.util.Base64.DEFAULT), "UTF-8");
         } catch (Exception e) {
+            android.util.Log.i("dafeizhu", "imgerr " + e);
             return null;
         }
     }
@@ -330,6 +473,7 @@ public class RoomWebActivity extends Activity {
             c.setInstanceFollowRedirects(true);
             c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
             c.setRequestProperty("Accept", "*/*");
+            c.setRequestProperty("Accept-Encoding", "identity");
             if (referer != null) c.setRequestProperty("Referer", referer);
             int code = c.getResponseCode();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
@@ -350,19 +494,57 @@ public class RoomWebActivity extends Activity {
                 String dir = target.substring(0, target.lastIndexOf('/') + 1);
                 for (String line : text.split("\n")) {
                     String t = line.trim();
-                    if (t.length() == 0 || t.startsWith("#")) { sb.append(line).append("\n"); continue; }
+                    if (t.length() == 0) { sb.append(line).append("\n"); continue; }
+                    String dir1 = target.substring(0, target.lastIndexOf('/') + 1);
+                    if (t.startsWith("#")) {
+                        // ★ 加密流的密钥地址藏在标签里：#EXT-X-KEY:METHOD=AES-128,URI="enc.key"
+                        //   以前只改行首地址、跳过 # 开头的行，密钥就会按 /proxy?u=... 的
+                        //   相对路径解析成 /enc.key（404），AES 解密失败 → 播放器一直转圈。
+                        //   EXT-X-MAP / EXT-X-MEDIA 的 URI 同理。
+                        if (t.indexOf("URI=\"") >= 0) {
+                            StringBuilder out = new StringBuilder();
+                            int p = 0;
+                            while (true) {
+                                int k = t.indexOf("URI=\"", p);
+                                if (k < 0) { out.append(t.substring(p)); break; }
+                                int e = t.indexOf('"', k + 5);
+                                if (e < 0) { out.append(t.substring(p)); break; }
+                                String uri = t.substring(k + 5, e);
+                                out.append(t, p, k + 5);
+                                if (uri.startsWith("http")) {
+                                    out.append(uri);
+                                } else {
+                                    String abs2 = uri.startsWith("/") ? origin + uri : dir1 + uri;
+                                    out.append("/proxy?u=").append(b64uEncode(abs2));
+                                }
+                                out.append('"');
+                                p = e + 1;
+                            }
+                            sb.append(out.toString()).append("\n");
+                        } else {
+                            sb.append(line).append("\n");
+                        }
+                        continue;
+                    }
                     String abs = t.startsWith("http") ? t : (t.startsWith("/") ? origin + t : dir + t);
                     sb.append("/proxy?u=").append(b64uEncode(abs)).append("\n");
                 }
                 return new WebResourceResponse("application/vnd.apple.mpegurl", "utf-8",
                         new ByteArrayInputStream(sb.toString().getBytes("UTF-8")));
             }
-            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[32768];
-            int n;
-            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-            in.close();
-            return new WebResourceResponse(ct, null, new ByteArrayInputStream(bo.toByteArray()));
+            // 分片/媒体：边下边喂播放器，不再整段缓冲进内存才回第一字节。
+            // 旧做法一个 2MB 分片要等全部下完才出数据，起播和seek都慢一截；
+            // 流式转发后首字节延迟≈上游首字节延迟。注意不能 disconnect，
+            // WebView 会在自己的线程上继续读这个流。
+            long clen = c.getContentLengthLong();
+            WebResourceResponse r = new WebResourceResponse(ct, null, in);
+            java.util.HashMap<String, String> hd = new java.util.HashMap<>();
+            hd.put("Access-Control-Allow-Origin", "*");
+            hd.put("Cache-Control", "no-store");
+            if (clen > 0) hd.put("Content-Length", String.valueOf(clen));
+            r.setResponseHeaders(hd);
+            if (code >= 400) r.setStatusCodeAndReasonPhrase(code, "Error");
+            return r;
         } catch (Exception e) {
             android.util.Log.e("dafeizhu", "proxy fail " + target, e);
             return null;
@@ -378,6 +560,61 @@ public class RoomWebActivity extends Activity {
         }
     }
 
+
+    private static boolean isHeif(byte[] b) {
+        if (b == null || b.length < 12) return false;
+        return b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p';
+    }
+
+    /** HEIC → JPEG。失败返回 null，调用方原样返回。 */
+    private static byte[] heifToJpeg(byte[] raw) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 28) return null;
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
+            o.inSampleSize = 1;
+            int max = Math.max(o.outWidth, o.outHeight);
+            while (max / o.inSampleSize > 900) o.inSampleSize *= 2;
+            o.inJustDecodeBounds = false;
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
+            if (bmp == null) return null;
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, bo);
+            bmp.recycle();
+            return bo.toByteArray();
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+private byte[][] fetchImage(String full, String h) {
+        String[] tries = new String[]{full, full.replace("+", "%2B")};
+        for (int i = 0; i < tries.length; i++) {
+            if (i == 1 && tries[1].equals(full)) break;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(tries[i]).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(12000);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10; MIX 2S) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/83.0.4103.101 Mobile Safari/537.36");
+                c.setRequestProperty("Referer", "https://" + h + "/");
+                c.setInstanceFollowRedirects(true);
+                int code = c.getResponseCode();
+                if (code >= 400) continue;
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                InputStream in = c.getInputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                String type = c.getContentType();
+                if (type == null || !type.startsWith("image/")) type = "image/jpeg";
+                return new byte[][]{bo.toByteArray(), type.getBytes("UTF-8")};
+            } catch (Exception e) { }
+        }
+        return null;
+    }
+
     private WebResourceResponse proxyImage(String src) {
         try {
             if (src == null) return null;
@@ -385,24 +622,27 @@ public class RoomWebActivity extends Activity {
             Uri u = Uri.parse(full);
             String h = u.getHost() == null ? "" : u.getHost();
             if (h.isEmpty()) return null;
-            HttpURLConnection c = (HttpURLConnection) new URL(full).openConnection();
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(12000);
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");
-            c.setRequestProperty("Referer", "https://" + h + "/");
-            c.setInstanceFollowRedirects(true);
-            int code = c.getResponseCode();
-            if (code >= 400) return null;
-            byte[] data = new byte[0];
-            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-            InputStream in = c.getInputStream();
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-            in.close();
-            data = bo.toByteArray();
-            String type = c.getContentType();
-            if (type == null || !type.startsWith("image/")) type = "image/jpeg";
+            // 番茄/红果图床的签名是裸 base64，+/= 不转义会被 CDN 按空格解码 → 403。
+            int si = full.indexOf("x-signature=");
+            if (si > 0) {
+                String head = full.substring(0, si + 12);
+                String sig = full.substring(si + 12);
+                if (sig.indexOf('%') < 0) {
+                    sig = sig.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D");
+                    full = head + sig;
+                }
+            }
+            byte[][] got = fetchImage(full, h);
+            if (got == null) {
+                android.util.Log.i("dafeizhu", "imgerr " + full);
+                return null;
+            }
+            byte[] data = got[0];
+            String type = new String(got[1], "UTF-8");
+            if (type.contains("heic") || type.contains("heif") || isHeif(data)) {
+                byte[] jpg = heifToJpeg(data);
+                if (jpg != null) return new WebResourceResponse("image/jpeg", null, new ByteArrayInputStream(jpg));
+            }
             return new WebResourceResponse(type, null, new ByteArrayInputStream(data));
         } catch (Exception e) {
             return null;
@@ -419,7 +659,8 @@ public class RoomWebActivity extends Activity {
         rateBtn.setPadding(dp(12), dp(7), dp(12), dp(7));
         rateBtn.setBackground(pill(0xD9141810));
 
-        android.widget.TextView fsBtn = new android.widget.TextView(this);
+        final android.widget.TextView fsBtn = new android.widget.TextView(this);
+        vodFsBtn = fsBtn;
         fsBtn.setText("全屏");
         fsBtn.setTextSize(14);
         fsBtn.setTextColor(0xFFEFE9DD);
@@ -460,20 +701,69 @@ public class RoomWebActivity extends Activity {
         });
 
         fsBtn.setOnClickListener(v -> {
-            if (getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
-                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-                web.evaluateJavascript("document.body.classList.remove('dfz-fs');document.body.classList.remove('is-fullscreen');if(window.__dfzSyncFs)window.__dfzSyncFs(false);", null);
-                getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
-            } else {
-                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-                web.evaluateJavascript("document.body.classList.add('dfz-fs')", null);
-                getWindow().getDecorView().setSystemUiVisibility(
-                        android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-                                | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-            }
+            if (vodFs) { vodExitFs(); return; }
+            web.evaluateJavascript("(function(){try{return String(window.__dfzOrient||'');}catch(e){return '';}})()",
+                    val -> {
+                        String o = val == null ? "" : val.replace("\"", "").replace("'", "").trim();
+                        vodEnterFs("v".equals(o));
+                    });
         });
+    }
+
+    /** 网页识别到画面是竖的/横的，把全屏按钮文案换掉。 */
+    public void onVodOrient(String o) {
+        vodOrient = o == null ? "" : o;
+        if (vodFsBtn != null && !vodFs) vodFsBtn.setText("v".equals(vodOrient) ? "竖屏全屏" : "全屏");
+    }
+
+    /** 网页里那个全屏键也走同一条路。 */
+    public void onVodFull(boolean on) {
+        if (web == null) return;
+        if (!on) { vodExitFs(); return; }
+        if (vodFs) return;
+        web.evaluateJavascript("(function(){try{return String(window.__dfzOrient||'');}catch(e){return '';}})()",
+                val -> {
+                    String o = val == null ? "" : val.replace("\"", "").replace("'", "").trim();
+                    vodEnterFs("v".equals(o));
+                });
+    }
+
+    /**
+     * 进全屏。竖屏短剧不转屏（转过去反而成两条黑边），保持竖屏 + 沉浸式，
+     * 画面 contain 留边，烧在片子里的字幕不会被裁。横屏剧照旧转横屏。
+     */
+    private void vodEnterFs(boolean vertical) {
+        vodFs = true;
+        if (!vertical) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        } else {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
+        web.evaluateJavascript("(function(){var b=document.body;"
+                + "b.classList.add('dfz-fs');b.classList.add('is-fullscreen');"
+                + "b.classList.toggle('is-video-vertical'," + vertical + ");"
+                + "if(window.__dfzSyncFs)window.__dfzSyncFs(true);"
+                + "if(window.__dfzApplyOrient)window.__dfzApplyOrient();})()", null);
+        getWindow().getDecorView().setSystemUiVisibility(
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        if (vodFsBtn != null) vodFsBtn.setText(vertical ? "退出竖屏" : "退出全屏");
+        PetService.setHidden(true);
+    }
+
+    private void vodExitFs() {
+        vodFs = false;
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if (web != null) {
+            web.evaluateJavascript("(function(){var b=document.body;b.classList.remove('dfz-fs');b.classList.remove('is-fullscreen');"
+                    + "if(window.__dfzSyncFs)window.__dfzSyncFs(false);"
+                    + "if(window.__dfzApplyOrient)window.__dfzApplyOrient();})()", null);
+        }
+        getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
+        if (vodFsBtn != null) vodFsBtn.setText("v".equals(vodOrient) ? "竖屏全屏" : "全屏");
+        PetService.setHidden(false);
     }
 
     private int dp(int v) {
@@ -488,13 +778,172 @@ public class RoomWebActivity extends Activity {
         return g;
     }
 
+    // ===== 首页内嵌原生预览 =====
+    public void homeVideoShow(final String url, final float topCss, final float heightCss, final boolean muted) {
+        if (url == null || url.length() == 0) return;
+        homeVideoVisible = true;
+        homeVideoMuted = muted;
+        android.util.Log.i("dafeizhu", "homeVideoShow " + url + " top=" + topCss + " h=" + heightCss + " muted=" + muted);
+        final float d = getResources().getDisplayMetrics().density;
+        final int top = Math.max(0, Math.round(topCss * d));
+        final int h = Math.max(1, Math.round(heightCss * d));
+        runOnUiThread(() -> {
+            try {
+                if (homeVideo == null) { android.util.Log.e("dafeizhu", "homeVideoShow ui null"); return; }
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h);
+                lp.gravity = Gravity.TOP;
+                lp.topMargin = top;
+                homeVideo.setLayoutParams(lp);
+                if (!url.equals(homeVideoUrl)) {
+                    homeVideoUrl = url;
+                    homeVideo.setAlpha(0f);
+                    final String u = url;
+                    homeVideo.post(() -> startHomeVideo(u));
+                } else if (homeVideoMp != null) {
+                    homeVideo.setAlpha(1f);
+                    try { homeVideoMp.start(); } catch (Throwable ignored) { }
+                }
+                applyHomeVideoMute();
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    private void startHomeVideo(final String url) {
+        runOnUiThread(() -> {
+            try {
+                releaseHomeVideoMp();
+                MediaPlayer mp = new MediaPlayer();
+                homeVideoMp = mp;
+                mp.setLooping(true);
+                applyHomeVideoMute();
+                mp.setOnPreparedListener(m -> {
+                    homeVideoW = m.getVideoWidth();
+                    homeVideoH = m.getVideoHeight();
+                    android.util.Log.i("dafeizhu", "homeVideo prepared " + homeVideoW + "x" + homeVideoH + " dur=" + m.getDuration());
+                    applyHomeVideoMatrix();
+                    try { if (homeVideoSurface != null) m.setSurface(homeVideoSurface); } catch (Throwable ignored) { }
+                    if (homeVideo != null) homeVideo.setAlpha(1f);
+                    if (homeVideoVisible) {
+                        try { m.start(); } catch (Throwable ignored) { }
+                    }
+                });
+                mp.setOnVideoSizeChangedListener((m, w, h) -> {
+                    homeVideoW = w; homeVideoH = h;
+                    applyHomeVideoMatrix();
+                });
+                mp.setOnErrorListener((m, what, extra) -> {
+                    android.util.Log.e("dafeizhu", "homeVideo error " + what + "/" + extra);
+                    if (homeVideo != null) homeVideo.setAlpha(0f);
+                    return true;
+                });
+                try { if (homeVideoSurface != null) mp.setSurface(homeVideoSurface); } catch (Throwable ignored) { }
+                mp.setDataSource(getApplicationContext(), Uri.parse(url));
+                mp.prepareAsync();
+            } catch (Throwable e) {
+                android.util.Log.e("dafeizhu", "homeVideo start fail " + e);
+            }
+        });
+    }
+
+    private void releaseHomeVideoMp() {
+        try {
+            if (homeVideoMp != null) {
+                try { homeVideoMp.stop(); } catch (Throwable ignored) { }
+                homeVideoMp.reset();
+                homeVideoMp.release();
+            }
+        } catch (Throwable ignored) { }
+        homeVideoMp = null;
+    }
+
+    private void setHomeVideoVolume() {
+        try {
+            if (homeVideoMp != null) {
+                float v = homeVideoMuted ? 0f : 1f;
+                homeVideoMp.setVolume(v, v);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    private void applyHomeVideoMatrix() {
+        try {
+            if (homeVideo == null || homeVideoW <= 0 || homeVideoH <= 0) return;
+            int vw = homeVideo.getWidth();
+            int vh = homeVideo.getHeight();
+            if (vw <= 0 || vh <= 0) return;
+            float va = vw / (float) vh;
+            float ma = homeVideoW / (float) homeVideoH;
+            float sx = 1f, sy = 1f;
+            if (ma > va) sx = ma / va;
+            else sy = va / ma;
+            Matrix m = new Matrix();
+            m.setScale(sx, sy, vw / 2f, vh / 2f);
+            homeVideo.setTransform(m);
+        } catch (Throwable ignored) { }
+    }
+
+    public void homeVideoHide() {
+        homeVideoVisible = false;
+        runOnUiThread(() -> {
+            try {
+                if (homeVideoMp != null && homeVideoMp.isPlaying()) homeVideoMp.pause();
+                if (homeVideo != null) homeVideo.setAlpha(0f);
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    public void homeVideoPause() {
+        homeVideoVisible = true;
+        runOnUiThread(() -> {
+            try {
+                if (homeVideoMp != null && homeVideoMp.isPlaying()) homeVideoMp.pause();
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    public void homeVideoResume() {
+        homeVideoVisible = true;
+        runOnUiThread(() -> {
+            try {
+                if (homeVideoMp != null) {
+                    if (homeVideo != null) homeVideo.setAlpha(1f);
+                    homeVideoMp.start();
+                } else if (homeVideoUrl.length() > 0) {
+                    if (homeVideo != null) homeVideo.setAlpha(0f);
+                    startHomeVideo(homeVideoUrl);
+                }
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    public void homeVideoToggle() {
+        homeVideoVisible = true;
+        runOnUiThread(() -> {
+            try {
+                if (homeVideoMp == null) return;
+                if (homeVideoMp.isPlaying()) homeVideoMp.pause();
+                else {
+                    if (homeVideo != null) homeVideo.setAlpha(1f);
+                    homeVideoMp.start();
+                }
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    public void homeVideoMute(final boolean muted) {
+        homeVideoMuted = muted;
+        runOnUiThread(this::setHomeVideoVolume);
+    }
+
+    private void applyHomeVideoMute() {
+        setHomeVideoVolume();
+    }
+
     @Override
     public void onBackPressed() {
-        if (getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        if (vodFs || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
-            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-            if (web != null) web.evaluateJavascript("document.body.classList.remove('dfz-fs');document.body.classList.remove('is-fullscreen');if(window.__dfzSyncFs)window.__dfzSyncFs(false);", null);
-            getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
+            vodExitFs();
             return;
         }
         if (web != null) {
@@ -504,6 +953,47 @@ public class RoomWebActivity extends Activity {
             return;
         }
         closeRoom();
+    }
+
+    /** 灵动岛是系统悬浮窗，第一次要用户给「显示在其他应用上层」权限。 */
+    @Override protected void onResume() {
+        super.onResume();
+        // 从原生刷剧播放器回来时，它把状态栏染黑了；回到浅色房间要恢复
+        if (!vodFs) {
+            try {
+                int bg = Color.parseColor("#F7F3EC");
+                getWindow().setStatusBarColor(bg);
+                getWindow().setNavigationBarColor(bg);
+                int vis = View.SYSTEM_UI_FLAG_VISIBLE | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (android.os.Build.VERSION.SDK_INT >= 26) vis |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(vis);
+            } catch (Throwable ignored) { }
+        }
+        NowPlaying.fg = true;
+        IslandService.ensure(this);
+        if (vodFs) PetService.setHidden(true);
+    }
+
+    @Override protected void onPause() {
+        NowPlaying.fg = false;
+        // 全屏/抽屉里切去别的 App（比如进游戏），别让桌宠一直藏着
+        PetService.setHidden(false);
+        try { if (homeVideoMp != null && homeVideoMp.isPlaying()) homeVideoMp.pause(); } catch (Throwable ignored) { }
+        super.onPause();
+    }
+
+    private void askOverlayOnce() {
+        if (android.os.Build.VERSION.SDK_INT < 23) return;
+        try {
+            if (android.provider.Settings.canDrawOverlays(this)) return;
+            android.content.SharedPreferences sp = getSharedPreferences("dfz", 0);
+            if (sp.getBoolean("overlay_asked", false)) return;
+            sp.edit().putBoolean("overlay_asked", true).apply();
+            android.widget.Toast.makeText(this, "开启「显示在其他应用上层」，灵动岛才能在后台显示", android.widget.Toast.LENGTH_LONG).show();
+            startActivity(new android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Throwable ignored) {}
     }
 
     private void closeRoom() {
@@ -555,6 +1045,13 @@ public class RoomWebActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        PetService.setHidden(false);
+        try {
+            releaseHomeVideoMp();
+            if (homeVideo != null) {
+                homeVideo = null;
+            }
+        } catch (Throwable ignored) { }
         if (web != null) {
             web.loadUrl("about:blank");
             web.destroy();
