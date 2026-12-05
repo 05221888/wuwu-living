@@ -3427,7 +3427,9 @@ public class VideoActivity extends Activity {
         if (bareFull) {
             lp.gravity = Gravity.BOTTOM;
             lp.topMargin = 0;
-            lp.bottomMargin = Ui.dp(this, 28);
+            lp.bottomMargin = Ui.dp(this, 14);
+            lp.leftMargin = Ui.dp(this, 14);
+            lp.rightMargin = Ui.dp(this, 14);
             ctl.setLayoutParams(lp);
             return;
         }
@@ -3438,10 +3440,10 @@ public class VideoActivity extends Activity {
         } else {
             lp.gravity = Gravity.BOTTOM;
             lp.topMargin = 0;
-            // 抬高一条：烧录字幕就在画面最底下那 40~50dp，控制条别压上去
-            lp.bottomMargin = Ui.dp(this, 58);
-            lp.leftMargin = Ui.dp(this, 20);
-            lp.rightMargin = Ui.dp(this, 20);
+            // 贴底，只留一点呼吸位（抬太高像悬在半空，很不像播放器）
+            lp.bottomMargin = Ui.dp(this, 12);
+            lp.leftMargin = Ui.dp(this, 16);
+            lp.rightMargin = Ui.dp(this, 16);
         }
         ctl.setLayoutParams(lp);
     }
@@ -3457,8 +3459,10 @@ public class VideoActivity extends Activity {
         Ctl(android.content.Context c) {
             super(c);
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0x7A000000);
-            bg.setCornerRadius(Ui.dp(VideoActivity.this, 18));
+            // 更通透的底：横屏全屏贴在画面最底部，会盖到烧录字幕，
+            // 半透明之后字还能透出来（以前 0x7A 太实，糊成一片）
+            bg.setColor(0x66000000);
+            bg.setCornerRadius(Ui.dp(VideoActivity.this, 14));
             bg.setStroke(Ui.dp(VideoActivity.this, 1), 0x1CFFFFFF);
             setBackground(bg);
             setPadding(Ui.dp(VideoActivity.this, 12), 0, Ui.dp(VideoActivity.this, 12), 0);
@@ -3484,11 +3488,11 @@ public class VideoActivity extends Activity {
                 bump();
             });
             rowBox.addView(play, new LinearLayout.LayoutParams(
-                    Ui.dp(VideoActivity.this, 24), Ui.dp(VideoActivity.this, 40)));
+                    Ui.dp(VideoActivity.this, 22), Ui.dp(VideoActivity.this, 32)));
 
             row = new SeekRow(c);
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0,
-                    Ui.dp(VideoActivity.this, 40), 1f);
+                    Ui.dp(VideoActivity.this, 32), 1f);
             rlp.leftMargin = Ui.dp(VideoActivity.this, 4);
             rlp.rightMargin = Ui.dp(VideoActivity.this, 8);
             rowBox.addView(row, rlp);
@@ -3499,7 +3503,7 @@ public class VideoActivity extends Activity {
             time.setTextColor(0xCCFFFFFF);
             time.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
             rowBox.addView(time, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(VideoActivity.this, 40)));
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(VideoActivity.this, 32)));
         }
 
         void show() {
