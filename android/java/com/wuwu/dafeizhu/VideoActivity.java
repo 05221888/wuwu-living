@@ -71,6 +71,7 @@ public class VideoActivity extends Activity {
     private int index = 0, total = 0;
     private boolean hongguo = false;
     private String playFid = "";          // 当前这部剧的 id：别的剧推来的集一律不收
+    private String origin = "board";      // 从哪一层点进来的：board/detail/search/mine/feed/home
 
     /** 倍速 / 手势 */
     private MediaPlayer mp = null;
@@ -158,6 +159,23 @@ public class VideoActivity extends Activity {
     // 再往后一部：播放当下就把「下面两部」都备着，滑起来不用等
     private String feedNext2Url = null, feedNext2Title = "", feedNext2Blurb = "", feedNext2Id = "";
     private int feedNext2Total = 0;
+    /* 刷剧卡片队列：网页按「推荐列表下标」把下一部/下下部的元数据和解好的地址推过来。
+       滑一下立刻翻页（没地址就先铺封面占位），不再「下一部马上来…」把手指弹回去。 */
+    static final class FeedCard {
+        String id = "", title = "", blurb = "", cover = "", url = "";
+        int total = 0;
+        FeedCard copy() {
+            FeedCard c = new FeedCard();
+            c.id = id; c.title = title; c.blurb = blurb; c.cover = cover; c.url = url; c.total = total;
+            return c;
+        }
+    }
+    private final java.util.HashMap<Integer, FeedCard> feedCards = new java.util.HashMap<>();
+    private int feedIndex = 0;          // 当前在网页推荐列表里的位置
+    private int awaitingFeed = -1;      // 占位页正在等哪一格的地址
+    private FrameLayout phBox = null;   // 换剧占位层（封面 + 剧名 + 正在接入）
+    private ImageView phCover = null;
+    private TextView phTitle = null, phTip = null;
     private final java.util.ArrayList<String[]> feedHist = new java.util.ArrayList<>();
     private static float LAST_RATE = 1f;      // 换播放器实例（上一集/下一集全新开）也要记住倍速
     private String nextSub = "";
@@ -168,7 +186,35 @@ public class VideoActivity extends Activity {
     private TextView cmDmBtn = null;
     private FrameLayout cmPanel = null;
     private Uri curUri = null;        // 当前这条流，出错重试用
-    private int errCount = 0;         // 本集连续出错次数，重试两次还不行就认
+    private int errCount = 0;
+    private long lastSetUriAt = 0;   // 忽略「上一次源被顶掉」抛上来的假错误
+    private int epWait = -1;         // 正在等第几集的地址（连滑时只在等最后一格）
+    private int epWaitTries = 0;
+    private final Runnable epWaitTimeout = new Runnable() {
+        public void run() {
+            if (epWait < 0) return;
+            final int ep = epWait;
+            if (epWaitTries == 0) {
+                // 第一次：换一条线路重新要（上一份可能解失败/过期了）
+                epWaitTries = 1;
+                phTip.setText("这条线路慢，换一条…");
+                RoomWebActivity.js("window.__vodRetryCur&&window.__vodRetryCur(" + ep + ")");
+                ui.postDelayed(this, 5000);
+                return;
+            }
+            // 还是不来：别让人干等，直接翻到下一集（占位页继续铺，地址到了再起播）
+            epWaitTries = 0;
+            plog("ep timeout skip " + ep);
+            if (ep + 1 < total) {
+                epSkipTo(ep + 1);
+            } else {
+                epWait = -1;
+                hideFeedPlaceholder();
+                showHint("这一集暂时放不了");
+                hideHintSoon();
+            }
+        }
+    };         // 本集连续出错次数，重试两次还不行就认
     private final android.os.Handler ticker = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** 当前这一个播放器实例：网页要把「下一集地址」塞进来，只能找到它。 */
@@ -201,11 +247,19 @@ public class VideoActivity extends Activity {
         if (idx > this.index) {
             epCache.put(idx, url);
             epCacheSub.put(idx, sub == null ? "" : sub);
-            if (epCache.size() > 6) {
+            if (epCache.size() > 9) {
                 for (Integer k : new java.util.ArrayList<>(epCache.keySet())) {
                     if (k <= this.index) epCache.remove(k);
                 }
             }
+        }
+        // 连滑时用户已经翻到这一格，正在等它：直接开播
+        if (idx == epWait) {
+            startEp(idx, url, sub);
+            return;
+        }
+        if (idx < this.index) {          // 已经翻过去的集，不用再算「下一集」
+            return;
         }
         if (this.index + 1 != idx) return;
         this.nextUrl = url;
@@ -315,6 +369,9 @@ public class VideoActivity extends Activity {
         hongguo = getIntent().getBooleanExtra("hongguo", false);
         portrait = getIntent().getBooleanExtra("portrait", false);
         feedMode = getIntent().getBooleanExtra("feed", false);
+        feedIndex = getIntent().getIntExtra("feedIndex", 0);
+        origin = getIntent().getStringExtra("origin") == null ? (feedMode ? "board" : "detail")
+                : getIntent().getStringExtra("origin");
         playFid = getIntent().getStringExtra("fid") == null ? "" : getIntent().getStringExtra("fid");
         if (feedMode) { portrait = true; feedUrl = remote == null ? "" : remote; feedId = playFid; }
         if (portrait) {
@@ -338,7 +395,7 @@ public class VideoActivity extends Activity {
         ui.postDelayed(new Runnable() {
             public void run() {
                 if (feedMode && feedId != null && !feedId.isEmpty()) {
-                    RoomWebActivity.js("window.__vodFeedShown&&window.__vodFeedShown('" + feedId + "')");
+                    notifyFeedShown();
                 }
             }
         }, 500);
@@ -352,6 +409,9 @@ public class VideoActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         vLp.gravity = Gravity.CENTER;
         root.addView(video, vLp);
+
+        // 换剧占位层：地址还没解好时先把封面铺上，滑动手感不被打断
+        buildFeedPlaceholder(root);
 
         // 弹幕层盖在画面上（UI 都在它上面）
         dmView = new DanmakuView(this);
@@ -589,6 +649,8 @@ public class VideoActivity extends Activity {
                 video.animate().alpha(1f).setDuration(220).start();
             }
             if (rate != 1f) setRate(rate);   // 换集后倍速要跟过来
+            // 真画面出来了，占位封面才收（先淡出，别让中间闪黑）
+            hideFeedPlaceholder();
             // 进度条默认静默：起播/换集都不主动弹，只有用户单击才叫出来
             ui.postDelayed(() -> { if (ctl != null) ctl.hideNow(); }, 700);
             // 顺手把这一集的红果弹幕拉下来（网页那边按 30 秒窗口翻页拉全，缓存按集）
@@ -637,6 +699,26 @@ public class VideoActivity extends Activity {
             // 系统解码器偶发自己挂掉（logcat 里是 media.extractor died / error 100,1），
             // 同一个文件重开一次基本就好。红果集更不该丢给系统播放器：用户要的是
             // 直接接着看，不是「用哪个播放器」的对话框。
+            // 连滑时上一条源会被下一条顶掉，MediaPlayer 会补一个 error 上来；
+            // 1.2 秒内刚换过源就当成噪音，不要把正在播的这条也关掉。
+            if (System.currentTimeMillis() - lastSetUriAt < 1200 && errCount == 0) return true;
+            if (feedMode && errCount >= 1) {
+                // 刷剧这一部放不了（文件被清理/片源过期）：退回占位页，让网页重解这一格，
+                // 不要在同一个坏地址上反复重连。
+                errCount = 0;
+                FeedCard c = feedCards.get(feedIndex);
+                if (c == null) {
+                    c = new FeedCard();
+                    c.id = feedId;
+                    c.title = pTitle == null ? "" : pTitle.getText().toString();
+                    feedCards.put(feedIndex, c);
+                }
+                c.url = "";
+                awaitingFeed = feedIndex;
+                showFeedPlaceholder(c);
+                RoomWebActivity.js("window.__vodFeedRetry&&window.__vodFeedRetry(" + feedIndex + ")");
+                return true;
+            }
             if (errCount < 3 && curUri != null) {
                 errCount++;
                 showHint(errCount == 1 ? "这集卡了一下，正在重连…" : "换一条线路重试…");
@@ -770,21 +852,8 @@ public class VideoActivity extends Activity {
                 epCache.remove(index + 1);
             }
         }
-        if (nextUrl != null) { advanceInline(); return; }
-        if (pendingNext) return;
-        pendingNext = true;
-        showHint("正在准备下一集…");
-        RoomWebActivity.js("window.__vodNeedNext&&window.__vodNeedNext(" + (index + 1) + ")");
-        // 网页进「完整剧情」时详情是异步取的，刚进来就点下一集经常要等十几秒；
-        // 放宽到 30 秒，让详情和下一集地址都有时间到，别再 10 秒就把播放器关掉。
-        ui.postDelayed(new Runnable() {
-            public void run() {
-                if (!pendingNext) return;
-                pendingNext = false;
-                RoomWebActivity.js("window.__vodNext&&window.__vodNext()");
-                finish();
-            }
-        }, 30000);
+        // 没备好也照样翻页：占位一下，地址到了自动接上（连滑好几集也不卡）
+        epSkipTo(index + 1);
     }
 
     /** 上一集：同样原地换，不闪回网页。 */
@@ -794,18 +863,88 @@ public class VideoActivity extends Activity {
         plog("goPrev");
         if (!hongguo) { finish(); return; }
         if (prevUrl != null) { inlinePrev(); return; }
-        if (pendingPrev) return;
-        pendingPrev = true;
-        showHint("正在准备上一集…");
-        RoomWebActivity.js("window.__vodNeedPrev&&window.__vodNeedPrev(" + (index - 1) + ")");
-        ui.postDelayed(new Runnable() {
-            public void run() {
-                if (!pendingPrev) return;
-                pendingPrev = false;
-                RoomWebActivity.js("window.__vodPrev&&window.__vodPrev()");
-                finish();
-            }
-        }, 30000);
+        epSkipTo(index - 1);
+    }
+
+    /** 换集占位：页码立刻翻过去，画面等地址到了再起——手感优先，绝不弹回原集。 */
+    private void epSkipTo(final int target) {
+        if (target < 0) { bounceBack(); return; }
+        if (total > 0 && target >= total) { openList(); return; }
+        String cached = epCache.get(target);
+        String cachedSub = epCacheSub.get(target);
+        epCache.remove(target);
+        index = target;
+        nextUrl = null; nextSub = "";
+        prevUrl = null; prevSub = "";
+        prefetchFired = false;
+        if (dmView != null) dmView.clearAll();
+        updateEpLabel();
+        refreshBar();
+        refreshFeedMeta();
+        final boolean wasShowing = ctl != null && ctl.shown;
+        RoomWebActivity.js("window.__vodNativeAdvance&&window.__vodNativeAdvance(" + index + ")");
+        if (cached != null) {
+            startEp(target, cached, cachedSub);
+            RoomWebActivity.js("window.__vodPrefetch&&window.__vodPrefetch()");
+        } else {
+            epWait = target;
+            video.pause();
+            video.animate().cancel();
+            video.setAlpha(0f);
+            video.setTranslationY(0);
+            showEpPlaceholder(target);
+            RoomWebActivity.js("window.__vodNeedNext&&window.__vodNeedNext(" + target + ")");
+            RoomWebActivity.js("window.__vodPrefetch&&window.__vodPrefetch()");
+            ui.removeCallbacks(epWaitTimeout);
+            ui.postDelayed(epWaitTimeout, 9000);
+        }
+        quietController(wasShowing);
+        hideHintSoon();
+    }
+
+    private void showEpPlaceholder(int ep) {
+        if (phBox == null) return;
+        phTitle.setText("第 " + (ep + 1) + " 集");
+        phTip.setText("正在接入…");
+        if (phCover != null) { phCover.setImageDrawable(null); phCover.setAlpha(0.20f); }
+        if (rootBox != null && phBox.getParent() == rootBox) {
+            rootBox.removeView(phBox);
+            rootBox.addView(phBox, Math.min(1, rootBox.getChildCount()), new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        phBox.setAlpha(0f);
+        phBox.setVisibility(View.VISIBLE);
+        phBox.animate().alpha(1f).setDuration(90).start();
+    }
+
+    /** 直接开播某一集（地址刚到手）。 */
+    private void startEp(final int ep, final String u, final String sub) {
+        epWait = -1;
+        ui.removeCallbacks(epWaitTimeout);
+        index = ep;
+        lastSetUriAt = System.currentTimeMillis();
+        errCount = 0;
+        try {
+            curUri = Uri.parse(u);
+            video.animate().cancel();
+            video.setAlpha(0f);
+            fadeInPending = true;
+            vw = 0; vh = 0;
+            video.setVideoURI(curUri);
+            video.start();
+            fit();
+            watchAspect();
+            watchPrepare();
+        } catch (Throwable e) {
+            showHint("这一集打不开，稍后再试");
+            hideHintSoon();
+            return;
+        }
+        updateEpLabel();
+        refreshBar();
+        refreshFeedMeta();
+        RoomWebActivity.js("window.__vodNativeAdvance&&window.__vodNativeAdvance(" + index + ")");
+        RoomWebActivity.js("window.__vodPrefetch&&window.__vodPrefetch()");
     }
 
     private void inlinePrev() {
@@ -1451,6 +1590,19 @@ public class VideoActivity extends Activity {
         sclp.gravity = Gravity.BOTTOM;
         root.addView(fbScrim, sclp);
         root.addView(fbBottom, blpp);
+
+        // 顶栏压一层浅渐变：剧名/客厅/我的在亮画面上也能看清（之前白字压白墙直接糊掉）
+        View topScrim = new View(this);
+        android.graphics.drawable.GradientDrawable tsg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xB3000000, 0x4D000000, 0x00000000});
+        topScrim.setBackground(tsg);
+        topScrim.setClickable(false);
+        topScrim.setFocusable(false);
+        FrameLayout.LayoutParams tscp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, statusBarH() + Ui.dp(this, 92));
+        tscp.gravity = Gravity.TOP;
+        root.addView(topScrim, tscp);
 
         // 系列条自己偶尔收不到点击（被同层某个透明 View 挡住），
         // 在 root 最上面盖一个同位置的透明热区，命中一定走它。
@@ -2386,56 +2538,181 @@ public class VideoActivity extends Activity {
         }
     }
 
+    /* ───────── 刷剧占位层 ───────── */
+
+    /** 换剧占位：整块黑板 + 淡封面 + 剧名 + 「正在接入」。视频准备好了就淡出。 */
+    private void buildFeedPlaceholder(FrameLayout root) {
+        phBox = new FrameLayout(this);
+        phBox.setBackgroundColor(0xFF0A0A0A);
+        phBox.setVisibility(View.GONE);
+
+        phCover = new ImageView(this);
+        phCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        phCover.setAlpha(0.45f);
+        phBox.addView(phCover, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        View veil = new View(this);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0xD9000000, 0x66000000, 0x33000000});
+        veil.setBackground(g);
+        phBox.addView(veil, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        phTitle = new TextView(this);
+        phTitle.setTextColor(0xFFF7F2E8);
+        phTitle.setTextSize(17f);
+        phTitle.setGravity(Gravity.CENTER);
+        phTitle.setMaxLines(2);
+        phTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        phTitle.setPadding(Ui.dp(this, 30), 0, Ui.dp(this, 30), 0);
+        phTitle.setShadowLayer(10, 0, 2, 0xCC000000);
+        col.addView(phTitle);
+
+        phTip = new TextView(this);
+        phTip.setText("正在接入…");
+        phTip.setTextColor(0xCCEFE9DF);
+        phTip.setTextSize(12f);
+        phTip.setGravity(Gravity.CENTER);
+        phTip.setPadding(0, Ui.dp(this, 10), 0, 0);
+        col.addView(phTip);
+
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.gravity = Gravity.CENTER;
+        phBox.addView(col, clp);
+
+        root.addView(phBox, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private int feedWaitTries = 0;
+    private final Runnable feedWaitTimeout = new Runnable() {
+        public void run() {
+            if (phBox == null || phBox.getVisibility() != View.VISIBLE) return;
+            final int idx = awaitingFeed;
+            if (idx < 0 || idx != feedIndex) return;
+            if (feedWaitTries == 0) {
+                feedWaitTries = 1;
+                if (phTip != null) phTip.setText("这条线路慢，换一条…");
+                RoomWebActivity.js("window.__vodFeedRetry&&window.__vodFeedRetry(" + idx + ")");
+                ui.postDelayed(this, 5000);
+                return;
+            }
+            // 两部都不来：直接跳过这一部，继续往下翻（绝不把用户卡在占位页）
+            feedWaitTries = 0;
+            plog("feed timeout skip " + idx);
+            RoomWebActivity.js("window.__vodFeedNope&&window.__vodFeedNope('" + (feedId == null ? "" : feedId) + "')");
+            goNextFeed();
+        }
+    };
+
+    /** 立刻铺一张占位页：封面先给，地址到了再换成真画面。 */
+    private void showFeedPlaceholder(FeedCard c) {
+        if (phBox == null) return;
+        phTitle.setText(c == null || c.title == null || c.title.isEmpty() ? "下一部" : c.title);
+        phTip.setText("正在接入…");
+        if (phCover != null) {
+            phCover.setImageDrawable(null);
+            phCover.setAlpha(0.45f);
+            if (c != null && c.cover != null && !c.cover.isEmpty()) loadCover(phCover, c.cover);
+        }
+        // ★ 只把占位层放回「视频上面、所有 UI 下面」的第 1 层。
+        //   千万不能对 fbMenu/fbClose 这些子 View 调 bringToFront：LinearLayout 里
+        //   bringToFront 会改变子 View 顺序，顶栏会变成「推荐 | 客厅 ✕」。
+        if (rootBox != null && phBox.getParent() == rootBox) {
+            rootBox.removeView(phBox);
+            rootBox.addView(phBox, Math.min(1, rootBox.getChildCount()), new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        phBox.setAlpha(0f);
+        phBox.setVisibility(View.VISIBLE);
+        phBox.animate().alpha(1f).setDuration(110).start();
+        feedWaitTries = 0;
+        ui.removeCallbacks(feedWaitTimeout);
+        ui.postDelayed(feedWaitTimeout, 4200);
+    }
+
+    private void hideFeedPlaceholder() {
+        ui.removeCallbacks(feedWaitTimeout);
+        feedWaitTries = 0;
+        if (phBox == null || phBox.getVisibility() != View.VISIBLE) return;
+        awaitingFeed = -1;
+        phBox.animate().alpha(0f).setDuration(160).withEndAction(new Runnable() {
+            public void run() {
+                if (phBox != null) phBox.setVisibility(View.GONE);
+            }
+        }).start();
+    }
+
     /* ───────── 刷剧 ───────── */
 
-    /** 切到「下一部剧」：用网页备好的第 1 集（真在放视频，不是封面） */
+    /** 告诉网页：原生现在停在第几格。网页据此备后面 4 部、列表不够就扩池。 */
+    private void notifyFeedShown() {
+        if (feedId == null || feedId.isEmpty()) return;
+        RoomWebActivity.js("window.__vodFeedShown&&window.__vodFeedShown('" + feedId + "'," + feedIndex + ")");
+        RoomWebActivity.js("window.__vodFeedFill&&window.__vodFeedFill()");
+    }
+
+    /** 切到「下一部剧」：有地址就直接换源，没地址就先铺封面占位——
+     *  手感和抖音一样，滑一下就翻页，绝不再弹回原位等「下一部马上来」。 */
     private void goNextFeed() {
-        if (feedNextUrl == null) {
-            // 下一部还没解好：挂起等它，备好自动翻过去。
-            // 播完一集也会走到这里——以前不挂起，下一部备好了也不动，卡在最后一帧。
-            pendingFeedNext = true;
-            showHint("下一部马上来…");
-            hideHintSoon();
-            bounceBack();
-            RoomWebActivity.js("window.__vodFeedNeedNext&&window.__vodFeedNeedNext('" + feedId + "')");
-            return;
-        }
-        feedHist.add(new String[]{feedUrl, pTitle.getText().toString(),
+        final int target = feedIndex + 1;
+        FeedCard c = feedCards.get(target);
+        if (c == null) { c = new FeedCard(); feedCards.put(target, c); }
+
+        // 记下这一页，下滑/返回时能原样回来（带列表下标）
+        feedHist.add(new String[]{feedUrl == null ? "" : feedUrl,
+                pTitle == null ? "" : pTitle.getText().toString(),
                 pBlurb == null ? "" : pBlurb.getText().toString(),
-                String.valueOf(total), feedId});
-        String u = feedNextUrl, t = feedNextTitle, b = feedNextBlurb, id = feedNextId;
-        int tot = feedNextTotal;
-        feedNextUrl = null; feedNextTitle = ""; feedNextBlurb = ""; feedNextId = ""; feedNextTotal = 0;
-        // 第二格顶上来，继续当「下一部」；空出来的那格等网页补
-        feedNextUrl = feedNext2Url; feedNextTitle = feedNext2Title; feedNextBlurb = feedNext2Blurb;
-        feedNextId = feedNext2Id; feedNextTotal = feedNext2Total;
-        feedNext2Url = null; feedNext2Title = ""; feedNext2Blurb = ""; feedNext2Id = ""; feedNext2Total = 0;
-        feedUrl = u; feedId = id; playFid = id;
+                String.valueOf(total), feedId == null ? "" : feedId,
+                String.valueOf(feedIndex)});
+        if (feedHist.size() > 40) feedHist.remove(0);
+
+        feedIndex = target;
+        feedUrl = c.url == null ? "" : c.url;
+        feedId = c.id == null ? "" : c.id;
+        playFid = feedId;
         clearSeries();
         clearEpCache();
-        if (dmView != null) dmView.clearAll();   // 换剧了，上一部的弹幕不能飘到这一部
-        pTitle.setText(t == null ? "" : t);
-        if (pBlurb != null) pBlurb.setText(b == null ? "" : b);
-        total = tot; index = 0;
-        refreshBar();
-        updateEpLabel();
-        refreshFeedMeta();
-        try {
-            curUri = Uri.parse(u);
-            errCount = 0;
-            vw = 0; vh = 0;          // 换剧：横竖屏类型会变，别沿用上一部
-            video.setVideoURI(curUri);
-            video.start();
-            fit();
-            watchAspect();
-            watchPrepare();
-        } catch (Throwable e) {
-            RoomWebActivity.js("window.__vodFeedNeedNext&&window.__vodFeedNeedNext('" + feedId + "')");
-            return;
-        }
+        if (dmView != null) dmView.clearAll();
+        pTitle.setText(c.title == null ? "" : c.title);
+        if (pBlurb != null) pBlurb.setText(c.blurb == null ? "" : c.blurb);
+        total = c.total; index = 0;
+        refreshBar(); updateEpLabel(); refreshFeedMeta();
         setFeedFav(false);
         syncTitles();
-        RoomWebActivity.js("window.__vodFeedShown&&window.__vodFeedShown('" + feedId + "')");
+
+        if (feedUrl.isEmpty()) {
+            // 地址还没解好：立刻翻页 + 铺封面，等 hgFeedCard 把地址送到
+            awaitingFeed = target;
+            showFeedPlaceholder(c);
+        } else {
+            awaitingFeed = -1;
+            hideFeedPlaceholder();
+            try {
+                curUri = Uri.parse(feedUrl);
+                errCount = 0;
+                vw = 0; vh = 0;
+                video.setTranslationY(0);
+                lastSetUriAt = System.currentTimeMillis();
+                video.setVideoURI(curUri);
+                video.start();
+                fit();
+                watchAspect();
+                watchPrepare();
+            } catch (Throwable e) {
+                awaitingFeed = target;
+                showFeedPlaceholder(c);
+            }
+        }
+        // 告诉网页「现在停在第几部」，让它把后面几部一起备起来 & 列表不够时扩池
+        notifyFeedShown();
+        RoomWebActivity.js("window.__vodFeedFill&&window.__vodFeedFill()");
         quietController(false);
         hideHintSoon();
     }
@@ -2444,26 +2721,112 @@ public class VideoActivity extends Activity {
     private void goPrevFeed() {
         if (feedHist.isEmpty()) { bounceBack(); return; }
         String[] h = feedHist.remove(feedHist.size() - 1);
-        feedUrl = h[0]; feedId = h[4]; playFid = feedId;
+        feedUrl = h[0] == null ? "" : h[0];
+        feedId = h[4] == null ? "" : h[4];
+        playFid = feedId;
+        int idx = -1;
+        try { idx = Integer.parseInt(h.length > 5 ? h[5] : "-1"); } catch (Throwable ignored) { }
+        if (idx >= 0) feedIndex = idx;
         clearSeries();
         clearEpCache();
-        pTitle.setText(h[1]);
-        if (pBlurb != null) pBlurb.setText(h[2]);
-        total = Integer.parseInt(h[3]); index = 0;
-        refreshBar();
-        updateEpLabel();
-        refreshFeedMeta();
-        try {
-            curUri = Uri.parse(feedUrl);
-            errCount = 0;
-            video.setVideoURI(curUri);
-            video.start();
-        } catch (Throwable e) { return; }
+        if (dmView != null) dmView.clearAll();
+        pTitle.setText(h[1] == null ? "" : h[1]);
+        if (pBlurb != null) pBlurb.setText(h[2] == null ? "" : h[2]);
+        try { total = Integer.parseInt(h[3]); } catch (Throwable ignored) { total = 0; }
+        index = 0;
+        refreshBar(); updateEpLabel(); refreshFeedMeta();
         setFeedFav(false);
         syncTitles();
-        RoomWebActivity.js("window.__vodFeedShown&&window.__vodFeedShown('" + feedId + "')");
+        if (feedUrl.isEmpty()) {
+            FeedCard c = feedCards.get(feedIndex);
+            awaitingFeed = feedIndex;
+            showFeedPlaceholder(c);
+        } else {
+            awaitingFeed = -1;
+            hideFeedPlaceholder();
+            try {
+                curUri = Uri.parse(feedUrl);
+                errCount = 0;
+                video.setTranslationY(0);
+                video.setVideoURI(curUri);
+                video.start();
+                fit();
+                watchAspect();
+                watchPrepare();
+            } catch (Throwable e) { return; }
+        }
+        notifyFeedShown();
+        RoomWebActivity.js("window.__vodFeedFill&&window.__vodFeedFill()");
         quietController(false);
         hideHintSoon();
+    }
+
+    /** 网页推进来的一格：先元数据后地址，随时可以覆盖更新。 */
+    void onFeedCard(int idx, String json) {
+        if (idx < 0) return;
+        FeedCard c = feedCards.get(idx);
+        if (c == null) { c = new FeedCard(); feedCards.put(idx, c); }
+        boolean gotUrl = false;
+        try {
+            JSONObject o = new JSONObject(json == null ? "{}" : json);
+            String id = o.optString("id", "");
+            if (!id.isEmpty()) c.id = id;
+            String t = o.optString("title", "");
+            if (!t.isEmpty()) c.title = t;
+            if (o.has("blurb")) c.blurb = o.optString("blurb", "");
+            String cv = o.optString("cover", "");
+            if (!cv.isEmpty()) c.cover = cv;
+            int n = o.optInt("total", 0);
+            if (n > 0) c.total = n;
+            String u = o.optString("url", "");
+            if (!u.isEmpty()) { c.url = u; gotUrl = true; }
+        } catch (Exception ignored) { }
+        // 已经翻过去的格子不能反过来改当前页
+        if (idx < feedIndex) return;
+        if (idx == feedIndex && !gotUrl) {
+            // 当前正停在这一格（占位中/或已在播）：只更新文案，不动播放
+            if (!c.title.isEmpty()) pTitle.setText(c.title);
+            if (pBlurb != null && !c.blurb.isEmpty()) pBlurb.setText(c.blurb);
+            if (c.total > 0) { total = c.total; refreshBar(); updateEpLabel(); refreshFeedMeta(); }
+        }
+        if (idx == awaitingFeed && !c.url.isEmpty()) {
+            awaitingFeed = -1;
+            feedUrl = c.url;
+            feedId = c.id;
+            playFid = feedId;
+            total = c.total;
+            index = 0;
+            if (!c.title.isEmpty()) pTitle.setText(c.title);
+            if (pBlurb != null && !c.blurb.isEmpty()) pBlurb.setText(c.blurb);
+            refreshBar(); updateEpLabel(); refreshFeedMeta(); syncTitles();
+            try {
+                curUri = Uri.parse(c.url);
+                errCount = 0;
+                vw = 0; vh = 0;
+                lastSetUriAt = System.currentTimeMillis();
+                video.setTranslationY(0);
+                video.setVideoURI(curUri);
+                video.start();
+                fit();
+                watchAspect();
+                watchPrepare();
+            } catch (Throwable ignored) { }
+            notifyFeedShown();
+            quietController(false);
+        }
+        // 队列不用留太长：已经过去两格以上的清掉，省内存
+        java.util.Iterator<Integer> it = feedCards.keySet().iterator();
+        while (it.hasNext()) {
+            if (it.next() < feedIndex - 2) it.remove();
+        }
+    }
+
+    static void pushFeedCard(final int idx, final String json) {
+        final VideoActivity a = CUR == null ? null : CUR.get();
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() {
+            public void run() { a.onFeedCard(idx, json); }
+        });
     }
 
     /** 换剧时把上一部预下来的下一集/上一集/缓存全丢掉（它们指向另一部剧）。 */
@@ -2481,15 +2844,9 @@ public class VideoActivity extends Activity {
 
     private void feedNope() {
         if (feedId.isEmpty()) return;
-        android.util.Log.d("DFZPLAY", "feedNope id=" + feedId + " nextReady=" + (feedNextUrl != null));
+        android.util.Log.d("DFZPLAY", "feedNope id=" + feedId);
+        // 不感兴趣也立刻翻页：让网页只记 skip（不动队列下标），下一部该备的照备
         RoomWebActivity.js("window.__vodFeedNope&&window.__vodFeedNope('" + feedId + "')");
-        if (feedNextUrl == null) {
-            // 下一部还没解开：先等它，备好自动翻过去（用户只点一次）
-            pendingSkip = true;
-            showHint("换一部，正在准备…");
-            RoomWebActivity.js("window.__vodFeedNeedNext&&window.__vodFeedNeedNext('" + feedId + "')");
-            return;
-        }
         goNextFeed();
     }
 
@@ -2507,29 +2864,30 @@ public class VideoActivity extends Activity {
     }
 
     void onFeedNext(final String url, final String t, final String b, final int tot, final String id) {
-        // 下一部已经在手上了，网页又推来别的：排到第二格，别把手上这部挤掉
-        if (feedNextUrl != null && !feedNextId.equals(id)) { onFeedNext2(url, t, b, tot, id); return; }
-        feedNextUrl = url; feedNextTitle = t; feedNextBlurb = b; feedNextTotal = tot; feedNextId = id;
-        if (pendingFeedNext) {
-            pendingFeedNext = false;
-            ui.postDelayed(new Runnable() {
-                public void run() {
-                    if (feedMode && hasNext()) slidePage(-screenPx()[1], true);
-                }
-            }, 120);
-        }
-        if (pendingSkip) {
-            pendingSkip = false;
-            ui.postDelayed(new Runnable() { public void run() { if (feedNextUrl != null) goNextFeed(); } }, 80);
-        }
+        // 老接口（网页只推「下一部」）：落到卡片队列的下一格，统一走新逻辑
+        JSONObject o = new JSONObject();
+        try {
+            o.put("id", id == null ? "" : id);
+            o.put("title", t == null ? "" : t);
+            o.put("blurb", b == null ? "" : b);
+            o.put("total", tot);
+            if (url != null && !url.isEmpty()) o.put("url", url);
+        } catch (Exception ignored) { }
+        onFeedCard(feedIndex + 1, o.toString());
     }
 
     /** 第二部（下下部）到货：直接进第二格；第一格还空就先顶上。 */
     void onFeedNext2(final String url, final String t, final String b, final int tot, final String id) {
         if (url == null || url.isEmpty()) return;
-        if (feedNextUrl == null) { onFeedNext(url, t, b, tot, id); return; }
-        if (feedNextId.equals(id) || (feedNext2Id.equals(id) && feedNext2Url != null)) return;
-        feedNext2Url = url; feedNext2Title = t; feedNext2Blurb = b; feedNext2Total = tot; feedNext2Id = id;
+        JSONObject o = new JSONObject();
+        try {
+            o.put("id", id == null ? "" : id);
+            o.put("title", t == null ? "" : t);
+            o.put("blurb", b == null ? "" : b);
+            o.put("total", tot);
+            o.put("url", url);
+        } catch (Exception ignored) { }
+        onFeedCard(feedIndex + 2, o.toString());
     }
 
     static void pushFeedNext2(final String url, final String t, final String b, final int tot, final String id) {
@@ -2637,7 +2995,9 @@ public class VideoActivity extends Activity {
         if (fbRail != null) fbRail.setVisibility(v);
         if (fbBottom != null) fbBottom.setVisibility(v);
         if (fbFoot != null) fbFoot.setVisibility(v);
-        if (bottomNavBox != null) bottomNavBox.setVisibility(v);
+        // 底部「首页/搜索/我的」只有在刷剧壳子里才属于这一层；从详情页进来别把它带出来
+        if (bottomNavBox != null) bottomNavBox.setVisibility(hide ? View.GONE
+                : (feedMode ? View.VISIBLE : View.GONE));
         // 遮罩也要跟着走：全屏时它把画面底部压成灰黑，正好盖住烧录字幕
         if (fbScrim != null) fbScrim.setVisibility(v);
     }
@@ -2936,6 +3296,12 @@ public class VideoActivity extends Activity {
 
     private void showHint(String s) {
         if (hint == null) return;
+        // 占位页在的时候别弹悬浮提示：会和封面上的剧名叠在一起。
+        // 把话写进占位页自己的说明行，位置永远是对的。
+        if (phBox != null && phBox.getVisibility() == View.VISIBLE) {
+            if (phTip != null) phTip.setText(s);
+            return;
+        }
         hint.setText(s);
         hint.setVisibility(View.VISIBLE);
         ui.removeCallbacks(hideHintRun);
@@ -3008,10 +3374,15 @@ public class VideoActivity extends Activity {
             if (hit(ctl, ev) || hit(ratePanel, ev) || hit(rateV, ev) || hit(barBox, ev) || hit(pPanel, ev) || hit(headBox, ev)
                     || hit(fbMenu, ev) || hit(fbClose, ev) || hit(fbFull, ev) || hit(fbMine, ev)
                     || hit(fbTitleRow, ev) || hit(fbSeriesBar, ev) || hit(seriesHit, ev)
-                    || hit(fbEntry, ev) || hit(fbRail, ev) || hit(bottomNav, ev)) {
+                    || hit(fbEntry, ev) || hit(fbFoot, ev) || hit(fbFullExit, ev)
+                    || hit(fbRail, ev) || hit(bottomNav, ev)) {
+                // 点击照旧交给子 View（顶栏、右侧栏、底部「观看完整短剧」都还能点）；
+                // 但手指一旦滑起来，就在 MOVE 里发 CANCEL 把它撤掉，改由自己翻页。
+                // 以前直接放行到底 → 按在这条上往上滑，整段手势被它吃掉，翻不了页。
                 gSkip = true;
                 ui.removeCallbacks(holdRun);
-                return super.dispatchTouchEvent(ev);
+                super.dispatchTouchEvent(ev);
+                return true;
             }
             gT0 = System.currentTimeMillis();
             gMode = 0;
@@ -3025,6 +3396,24 @@ public class VideoActivity extends Activity {
             // ★ 从这一下开始自己接管：VideoView 收到 DOWN 会顺手把进度条顶出来，
             //   于是「一滑就弹进度条」。只有真正的点击才把它叫出来（见 UP 分支）。
             return true;
+        }
+        if (act == MotionEvent.ACTION_MOVE && gSkip) {
+            // 按在按钮/信息块上又滑起来了：先把这个按压撤掉（CANCEL），
+            // 再由下面的滑动逻辑接管，翻页/调进度都不受影响。
+            float adx = Math.abs(ev.getX() - gx), ady = Math.abs(ev.getY() - gy);
+            if (ady > Ui.dp(this, 22) || (adx > Ui.dp(this, 16) && adx > ady * 1.15f)) {
+                MotionEvent c = MotionEvent.obtain(ev);
+                c.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(c);
+                c.recycle();
+                gSkip = false;
+                gT0 = System.currentTimeMillis();
+                try { gStartPos = video.getCurrentPosition(); } catch (Throwable ignored) { }
+                gPreview = gStartPos;
+            } else {
+                super.dispatchTouchEvent(ev);
+                return true;
+            }
         }
         if (gSkip) return super.dispatchTouchEvent(ev);
         if (act == MotionEvent.ACTION_MOVE) {
@@ -3067,6 +3456,20 @@ public class VideoActivity extends Activity {
         if (act == MotionEvent.ACTION_UP) {
             ui.removeCallbacks(holdRun);
             long dt = System.currentTimeMillis() - gT0;
+            // 快速甩手时 MOVE 可能只来一两帧，甚至一帧都没到就 UP 了。
+            // 这里按「松手位移」补一次判定，保证一次滑动 = 一次翻页，绝不丢。
+            float mdx = ev.getX() - gx, mdy = ev.getY() - gy;
+            if (Math.abs(mdy) > Ui.dp(this, 40) && Math.abs(mdy) > Math.abs(mdx) * 1.15f) {
+                if (gMode == 0 || gMode == 2) { gMode = 5; gSkip = false; }
+            } else if (Math.abs(mdx) > Ui.dp(this, 40) && Math.abs(mdx) > Math.abs(mdy) * 1.15f) {
+                if (gMode == 0) { gMode = 1; gSkip = false; }
+            }
+            if (gSkip && gMode == 0) {
+                // 就是点在按钮/信息块上：原样交给子 View，不要当成「点画面暂停」
+                gSkip = false;
+                super.dispatchTouchEvent(ev);
+                return true;
+            }
             plog("up m=" + gMode + " dx=" + (int) (ev.getX() - gx) + " dy=" + (int) (ev.getY() - gy) + " dt=" + dt);
             if (gMode == 1) {
                 try { video.seekTo(gPreview); } catch (Throwable ignored) { }
@@ -3112,8 +3515,17 @@ public class VideoActivity extends Activity {
             boolean tap = dt < 280 && Math.abs(ev.getX() - gx) < Ui.dp(this, 12)
                     && Math.abs(ev.getY() - gy) < Ui.dp(this, 12);
             if (tap) {
+                if (portrait) {
+                    // 竖屏壳子按抖音手感：点一下就是暂停/继续。
+                    // 不再把那条横屏控制条叫出来 —— 它会压在剧名和简介上。
+                    gMode = 0;
+                    if (video.isPlaying()) { video.pause(); showHint("⏸ 已暂停"); }
+                    else { video.start(); showHint("▶ 播放"); }
+                    hideHintSoon();
+                    return true;
+                }
                 long now = System.currentTimeMillis();
-                if (now - lastTap < 340) {   // 双击暂停/继续
+                if (now - lastTap < 340) {   // 横屏：双击暂停/继续
                     lastTap = 0;
                     gMode = 0;
                     if (video.isPlaying()) { video.pause(); showHint("⏸ 已暂停"); }
@@ -3122,7 +3534,7 @@ public class VideoActivity extends Activity {
                     return true;
                 }
                 lastTap = now;
-                toggleControls();            // 只有单击才把进度条叫出来/收回去
+                toggleControls();            // 横屏：单击把进度条叫出来/收回去
             }
             gMode = 0;
             return super.dispatchTouchEvent(ev);
@@ -3166,14 +3578,17 @@ public class VideoActivity extends Activity {
     }
 
     private boolean hasNext() {
-        if (feedMode) return feedNextUrl != null;
-        // 只认「地址已经备好」：没备好就滑过去会黑着半屏干等，不如先弹回来
+        // 刷剧：永远可以往上滑。地址没到就翻到占位页（封面先铺），不再弹回去。
+        if (feedMode) return true;
+        // 完整剧情：有下一集就允许滑，地址没到也只是先显示「正在接入」占位，
+        // 不再「先弹回去等人备好」——那正是连滑几集就卡住的原因。
+        if (hongguo && total > 0) return index + 1 < total;
         return hongguo && nextUrl != null;
     }
 
     private boolean hasPrevReady() {
         if (feedMode) return !feedHist.isEmpty();
-        return hongguo && index > 0 && prevUrl != null;
+        return hongguo && index > 0;
     }
 
     /** 松手没到阈值：弹回原位。 */
@@ -3186,16 +3601,38 @@ public class VideoActivity extends Activity {
      * 一次完整的「上下滑换集」：旧画面顺着手指滑出屏幕，换完源新画面从另一侧滑进来。
      * 和红果那种竖向分页一个手感，但这里是同一个播放器原地换源，不重开 Activity。
      */
+    private boolean pageBusy = false;
+    private int pageOutY = 0;
+    private boolean pageNext = true;
+
+    /* 翻页只用定时器收尾，不挂动画回调：上一次翻页的动画如果再被新手势覆盖，
+       withEndAction 会直接丢掉 —— 那就是「连滑 10 下只翻 9 次」的原因。 */
+    private final Runnable pageDone = new Runnable() {
+        public void run() {
+            if (!pageBusy) return;
+            pageBusy = false;
+            if (pageNext) goNext(); else goPrev();
+            if (video != null) {
+                video.animate().cancel();
+                video.setTranslationY(-pageOutY);
+                video.animate().translationY(0).setDuration(160).start();
+            }
+        }
+    };
+
     private void slidePage(final int outY, final boolean next) {
         if (video == null) { if (next) goNext(); else goPrev(); return; }
-        video.animate().translationY(outY).setDuration(150).withEndAction(new Runnable() {
-            public void run() {
-                if (next) goNext(); else goPrev();
-                // 旧画面从下往上滑出去，新画面就从下往上滑进来（反过来同理）
-                video.setTranslationY(-outY);
-                video.animate().translationY(0).setDuration(170).start();
-            }
-        }).start();
+        if (pageBusy) {                  // 上一页还没滑完：先把它补完，绝不吞掉这次滑动
+            ui.removeCallbacks(pageDone);
+            pageDone.run();
+        }
+        pageBusy = true;
+        pageOutY = outY;
+        pageNext = next;
+        video.animate().cancel();
+        video.animate().translationY(outY).setDuration(120).start();
+        ui.removeCallbacks(pageDone);
+        ui.postDelayed(pageDone, 120);
     }
 
     private void openExternal(String url) {
@@ -3263,9 +3700,9 @@ public class VideoActivity extends Activity {
             // 竖屏就是红果那种满屏：画面按中心裁切铺满整块屏，信息叠在画面上，
             // 不再缩成一个小框、上下留一堆黑
             int sw = vw > 0 ? vw : fitW, sh = vh > 0 ? vh : fitH;
+            boolean srcPortrait = sw > 0 && sh > 0 && sh >= sw;
             if (sw > 0 && sh > 0) {
                 // 竖屏源才铺满（左右略裁）；横屏源必须整幅塞进去，不然只剩中间一条
-                boolean srcPortrait = sh >= sw;
                 float sc = srcPortrait
                         ? Math.max((float) W / sw, (float) H / sh)
                         : Math.min((float) W / sw, (float) H / sh);
@@ -3275,8 +3712,28 @@ public class VideoActivity extends Activity {
                 lp.width = W;
                 lp.height = H;
             }
-            lp.gravity = Gravity.CENTER;
-            lp.topMargin = 0;
+            if (srcPortrait) {
+                lp.gravity = Gravity.CENTER;
+                lp.topMargin = 0;
+            } else {
+                // 横屏源放进竖屏壳子：摆在「顶栏以下、信息块以上」的正中间。
+                // 以前是按整屏居中，结果上方空出一大块黑，看着像没加载出来。
+                int top = statusBarH() + Ui.dp(this, 52);
+                int infoTop = H - Ui.dp(this, 210);
+                if (fbBottom != null) {
+                    int[] bl = new int[2];
+                    fbBottom.getLocationInWindow(bl);
+                    if (bl[1] > top) infoTop = bl[1] - Ui.dp(this, 6);
+                }
+                int avail = Math.max(Ui.dp(this, 120), infoTop - top);
+                if (lp.height > avail) {
+                    float k = avail / (float) lp.height;
+                    lp.width = Math.round(lp.width * k);
+                    lp.height = avail;
+                }
+                lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                lp.topMargin = top + Math.max(0, (avail - lp.height) / 2);
+            }
             video.setLayoutParams(lp);
             fitW = vw; fitH = vh;
             placeDanmaku();
@@ -3306,9 +3763,10 @@ public class VideoActivity extends Activity {
         dlp.width = vlp.width;
         dlp.height = vlp.height;
         dlp.gravity = vlp.gravity;
-        dlp.topMargin = vlp.topMargin;
+        dlp.topMargin = vlp.topMargin + Ui.dp(this, 58);
         dlp.leftMargin = vlp.leftMargin;
         dlp.rightMargin = vlp.rightMargin;
+        if (dlp.height > 0) dlp.height = Math.max(Ui.dp(this, 120), dlp.height - Ui.dp(this, 58));
         dmView.setLayoutParams(dlp);
     }
 
@@ -3324,6 +3782,26 @@ public class VideoActivity extends Activity {
      * 从刷剧原地进「完整剧情」：不重开播放器、不经过详情页，
      * 播放不断，只是把这一页从「一屏一部」切成「同一部连着看」。
      */
+    /** 从完整剧情退回「刷剧」这一层：同一个播放器、同一部剧，不重开、不跳客厅。 */
+    private void backToFeed() {
+        if (!epMode) return;
+        epMode = false;
+        feedMode = true;
+        if (bottomNav != null) bottomNav.setVisibility(View.VISIBLE);
+        if (bottomNavBox != null) bottomNavBox.setVisibility(View.VISIBLE);
+        if (fbMine != null) fbMine.setVisibility(View.GONE);
+        if (fbDirChip != null) fbDirChip.setText("上滑换剧");
+        refreshFeedMeta();
+        applyPlayMode();
+        notifyFeedShown();
+        ui.postDelayed(this::fit, 40);
+        ui.postDelayed(new Runnable() {
+            public void run() { fit(); placeFeedInfo(); alignRail(); }
+        }, 120);
+        showHint("已回到推荐");
+        hideHintSoon();
+    }
+
     private void enterFullPlay() {
         if (!feedMode) return;
         feedMode = false;
@@ -3378,6 +3856,9 @@ public class VideoActivity extends Activity {
     /** 打开这部剧的选集页（不自动起播），当前播放器退场。 */
     @Override
     public void finish() {
+        // 先告诉网页「回到你原来那一层」，再关自己：这样从详情/搜索/收藏点进来的，
+        // 退出后还是那一页（滚动位置也还原），不会莫名其妙落到客厅。
+        try { RoomWebActivity.js("window.__vodReturn&&window.__vodReturn('" + origin + "')"); } catch (Throwable ignored) { }
         super.finish();
         // 关掉也要硬切：返回时若还滑一下，和进来的硬切不对称，看着更乱
         overridePendingTransition(0, 0);
@@ -3699,9 +4180,13 @@ public class VideoActivity extends Activity {
      */
     @Override
     public void onBackPressed() {
+        // 一层一层退：弹层 → 全屏 → 横屏 → 完整剧情 → 刷剧 → 关闭
+        if (cmPanel != null) { closeComments(); return; }
         if (seriesSheet != null) { closeSeriesSheet(); return; }
         if (bareFull) { exitFullBare(); return; }
         if (!portrait) { toPortrait(); return; }
+        // 完整剧情是从刷剧页点进来的：返回先回刷剧这一层，而不是直接把播放器关了
+        if (epMode) { backToFeed(); return; }
         finish();
     }
 

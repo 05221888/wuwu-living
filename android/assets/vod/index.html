@@ -2943,7 +2943,7 @@ function prefetchOne(si0, ei0) {
   const task = p.then(function (v) { if (v) { v.at = Date.now(); pushNextToNative(ei, s, v); } return v; })
     .catch(function () { PREF.delete(k); return null; });
   PREF.set(k, task);
-  while (PREF.size > 4) PREF.delete(PREF.keys().next().value);
+  while (PREF.size > 8) PREF.delete(PREF.keys().next().value);
   return task;
 }
 
@@ -2951,13 +2951,25 @@ function prefetchOne(si0, ei0) {
 function prefetchAhead(n) {
   const s = S.detail && S.detail.sources[S.srcIdx];
   if (!s) return;
-  const cnt = Math.max(1, Math.min(3, Number(n) || 2));
+  // 一集解密要十几秒，只备 2 集的话连滑三集就断档；备 5 集，连滑才跟得上
+  const cnt = Math.max(1, Math.min(5, Number(n) || 2));
   for (let k = 1; k <= cnt; k++) {
     const ei = S.epIdx + k;
     if (ei < s.episodes.length) { try { prefetchOne(S.srcIdx, ei); } catch (e) {} }
   }
 }
 function prefetchEpisode() { return prefetchAhead(); }
+
+/** 上一集方向也备一份：下滑换集不用等（只备一格，省带宽）。 */
+function prefetchBehind(n) {
+  const s = S.detail && S.detail.sources[S.srcIdx];
+  if (!s) return;
+  const cnt = Math.max(1, Math.min(2, Number(n) || 1));
+  for (let k = 1; k <= cnt; k++) {
+    const ei = S.epIdx - k;
+    if (ei >= 0 && ei < s.episodes.length) { try { prefetchOne(S.srcIdx, ei); } catch (e) {} }
+  }
+}
 
 /** 「完整剧情」这一部的详情是不是已经就位（不是上一部残留的）。 */
 function vodFullReady() {
@@ -3051,6 +3063,7 @@ window.__vodNativeAdvance = function (i) {
   const s = S.detail && S.detail.sources[S.srcIdx];
   if (!isFinite(n) || !s || n < 0 || n >= s.episodes.length) return false;
   S.epIdx = n;
+  try { prefetchAhead(); prefetchBehind(); } catch (e) {}
   saveProgress(true);
   try { syncEpSel(); } catch (e) {}
   document.querySelectorAll('.ep.on').forEach(function (e) { e.classList.remove('on'); });
@@ -3222,6 +3235,7 @@ async function playEpisode(si, ei, btn) {
     setStat('红果 HEVC · 原生播放器', 'ok');
     const eps = s.episodes || [];
     try {
+      try { window.__vodMark('detail'); window.HG.hgOrigin('detail'); } catch (e) { }
       const hgCall = (S.portrait && typeof window.HG.hgPlayV === 'function')
         ? window.HG.hgPlayV : window.HG.hgPlay;
       hgCall.call(window.HG, result.m3u8, (S.cur && S.cur.name) || '', ep.name || '',
@@ -5307,11 +5321,15 @@ async function sfStartItem(it) {
     // 原生播放器一接管就松锁：这台机器进原生后网页计时器会被冻住，
     // 靠 setTimeout 松锁会让「退回来再点刷剧」被旧的 busy 挡住。
     feedBusy = false;
-    window.HG.hgFeedStart(r.url, it.name, cleanBlurb(it.blurb), r.total, it.id);
-    // 播完第 1 集是接着看「本剧第 2 集」，所以本剧优先：先暖本剧详情+第2集，
-    // 下一部往后排（同时下两三部会把带宽分光，第 2 集反而等最久）。
+    // 记来源：从推荐板点进来就回板，从刷剧页点进来就回刷剧页
+    try { window.__vodMark(SF.open ? 'feed' : 'board'); window.HG.hgOrigin(SF.open ? 'feed' : 'board'); } catch (e) { }
+    // 带上下标：原生翻页/扩池都按这个位置对齐，不再靠 id 猜
+    const _t = sfCleanTitle(it.name);
+    if (window.HG.hgFeedStartAt) window.HG.hgFeedStartAt(r.url, _t, cleanBlurb(it.blurb), r.total, it.id, SF.i);
+    else window.HG.hgFeedStart(r.url, _t, cleanBlurb(it.blurb), r.total, it.id);
+    // 本剧第 2 集优先（播完第 1 集直接接上），刷剧队列紧随其后一起备
     try { window.__vodFeedWarm(it.id); } catch (e) { }
-    setTimeout(function () { try { window.__vodFeedNeedNext(); } catch (e) { } }, 9000);
+    try { sfFeedFill(); } catch (e) { }
     return true;
   } catch (e) {
     feedBusy = false;
@@ -5344,16 +5362,137 @@ async function sfPlayFeed() {
   return sfStartItem(SF.list[SF.i]);
 }
 
-/* 原生刷剧播放器的回调 */
-window.__vodFeedNeedNext = async function () {
+/* 刷剧预取队列：原生按「列表下标」来取，一次备 4 部、2 部并发。
+   先把标题/封面推过去（翻页立刻有占位页），解好地址再补一条 —
+   所以滑得再快也只会看到封面，不会卡在「下一部马上来…」。 */
+const SFQ = { run: new Set(), done: new Set(), url: new Map(), filling: false };
+const SFQ_AHEAD = 4;
+
+/** 搜索池里的名字常是「#女频 #甜宠 …《岁岁年年等你》」，标题只留剧名。 */
+function sfCleanTitle(s) {
+  s = String(s == null ? '' : s);
+  if (!s) return '';
+  const m = s.match(/《([^》]{1,40})》/);
+  if (m) return m[1].trim();
+  const t = s.replace(/#[^#\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return t || s;
+}
+
+function sfCardMeta(i) {
+  const it = SF.list[i];
+  if (!it) return null;
+  return {
+    id: String(it.id), title: sfCleanTitle(it.name), blurb: cleanBlurb(it.blurb),
+    cover: it.pic || '', total: Number(it.episodes || 0)
+  };
+}
+
+function sfPushCard(i, extra) {
+  const meta = sfCardMeta(i);
+  if (!meta) return;
+  try { window.HG.hgFeedCard(i, JSON.stringify(Object.assign({ i: i }, meta, extra || {}))); } catch (e) { }
+}
+
+async function sfFeedFill(ahead) {
   if (SF.i < 0) return;
-  const a = SF.list[SF.i + 1];
-  if (!a) return;
-  // 一次只备一部：带宽先留给「本剧下一集」，上滑真换部了再备再下一部
+  ahead = Number(ahead) || SFQ_AHEAD;
+  // 快滑到队尾：先扩池，别让原生滑到列表尽头就没得翻了
+  if (SF.i + ahead >= SF.list.length - 2) {
+    try { if (!SF.busy) sfGrow(); } catch (e) { }
+    try { sfGrowPool(2); } catch (e) { }
+  }
+  const end = Math.min(SF.list.length - 1, SF.i + ahead);
+  for (let i = SF.i + 1; i <= end; i++) {
+    const it = SF.list[i];
+    if (!it) continue;
+    const key = String(it.id);
+    let known = SFQ.url.get(key);
+    // 缓存的地址背后文件可能已经被磁盘清理删掉了：复用前问原生一句
+    if (known) {
+      let alive = true;
+      try { if (window.HG && window.HG.hgAlive) alive = window.HG.hgAlive(known.url); } catch (e) { }
+      if (!alive) { SFQ.url.delete(key); SFQ.done.delete(key); known = null; }
+    }
+    // 元数据 + 已知地址一起推（翻页时优先用缓存，没解好就是占位页）
+    sfPushCard(i, known ? { url: known.url, total: known.total } : null);
+    if (SFQ.done.has(key) || SFQ.run.has(key)) continue;
+    if (SFQ.run.size >= 2) continue;
+    SFQ.run.add(key);
+    (async function () {
+      try {
+        const r = await feedUrlOf(it);
+        SFQ.done.add(key);
+        SFQ.url.set(key, { url: r.url, total: r.total });
+        sfPushCard(i, { url: r.url, total: r.total });
+      } catch (e) {
+        console.warn('刷剧预取失败', it && it.name, e && e.message);
+      } finally {
+        SFQ.run.delete(key);
+      }
+      // 备好一部马上补下一部，窗口永远是满的
+      setTimeout(function () { sfFeedFill(ahead); }, 40);
+    })();
+  }
+}
+
+window.__vodFeedFill = function () { try { sfFeedFill(); } catch (e) { } return true; };
+
+/** 某一格播不了（404/解码失败）：丢掉缓存重解这一部，解好再推回去。 */
+/** 记住「这次是从哪一层点进去的」，退出播放器时按原路回去。 */
+window.__vodMark = function (page) {
+  let y = 0;
+  try { y = (document.scrollingElement || document.documentElement).scrollTop || window.scrollY || 0; } catch (e) { }
+  window.__vodOrigin = { page: page || 'board', y: y, t: Date.now() };
+  return true;
+};
+
+/** 原生播放器关了：把网页恢复到进来时那一层（含滚动位置）。 */
+window.__vodReturn = function (page) {
+  page = page || (window.__vodOrigin && window.__vodOrigin.page) || 'board';
+  const y = (window.__vodOrigin && window.__vodOrigin.y) || 0;
   try {
-    const r = await feedUrlOf(a);
-    window.HG.hgFeedSetNext(r.url, a.name, cleanBlurb(a.blurb), r.total, a.id);
-  } catch (e) { console.warn('刷剧预取失败', e && e.message); }
+    if (page === 'detail') {
+      document.body.classList.add('detail-on');
+      document.body.classList.remove('is-playing');
+      const d = document.getElementById('detail');
+      if (d) d.style.display = 'block';
+      const p = document.getElementById('playerBox');
+      if (p) p.style.display = 'none';
+    } else if (page === 'search') {
+      document.body.classList.add('searching');
+      document.body.classList.remove('detail-on');
+    } else if (page === 'mine') {
+      document.body.classList.remove('detail-on');
+      try { if (window.__vodMineShow) window.__vodMineShow(); } catch (e) { }
+    } else {
+      document.body.classList.remove('detail-on');
+    }
+  } catch (e) { }
+  setTimeout(function () { try { window.scrollTo(0, y); } catch (e) { } }, 40);
+  window.__vodOrigin = null;
+  return true;
+};
+
+window.__vodFeedRetry = function (idx) {
+  const i = Number(idx);
+  const it = SF.list[i];
+  if (!it) return false;
+  const key = String(it.id);
+  SFQ.done.delete(key); SFQ.url.delete(key);
+  (async function () {
+    try {
+      const r = await feedUrlOf(it, true);
+      SFQ.done.add(key); SFQ.url.set(key, { url: r.url, total: r.total });
+      sfPushCard(i, { url: r.url, total: r.total });
+    } catch (e) { console.warn('重解失败', it.name, e && e.message); }
+  })();
+  return true;
+};
+
+/* 原生刷剧播放器的回调：它翻到某一格了，把这一格之后的几部一起备起来 */
+window.__vodFeedNeedNext = function () {
+  try { sfFeedFill(); } catch (e) { }
+  return true;
 };
 window.__vodFeedFinished = function (id) {
   const k = String(id || (S.detail && S.detail.item && S.detail.item.id) || (S.cur && S.cur.id) || '');
@@ -5363,9 +5502,11 @@ window.__vodFeedFinished = function (id) {
   console.log('feedDone ' + k);
   return true;
 };
-window.__vodFeedShown = function (id) {
+window.__vodFeedShown = function (id, idx) {
   try { sfSeenAdd(id); } catch (e) { }
-  const i = SF.list.findIndex(x => String(x.id) === String(id));
+  let i = SF.list.findIndex(x => String(x.id) === String(id));
+  // 原生翻页时把下标一起报过来：列表刚好在扩池、id 暂时对不上也能对齐
+  if (i < 0 && typeof idx === 'number' && idx >= 0 && SF.list[idx] && String(SF.list[idx].id) === String(id)) i = idx;
   if (i >= 0) { SF.i = i; sfWatchAdd(SF.list[i]); }
   else {
     // 从「系列剧」面板切到一季不在推荐列表里的（被季数过滤挡住的），
@@ -5379,6 +5520,8 @@ window.__vodFeedShown = function (id) {
   // 后台补系列剧数据。别用 setTimeout：原生播放器在前台时网页计时器会被冻，
   // 小条会一直不出来；这个请求本身是异步的，不会挡起播。
   try { sfPushSeries(id); } catch (e) { }
+  // 当前这一格已确认：把后面 4 部继续备满
+  try { sfFeedFill(); } catch (e) { }
   window.__vodFeedNeedNext();
 };
 /* 原生播放器右上角「我的」：回到网页打开红果式我的页 */
@@ -5393,9 +5536,11 @@ window.__vodFeedFav = function (id) {
 };
 window.__vodFeedNope = function (id) {
   sfSkipAdd(id);
-  const i = SF.list.findIndex(x => x.id === id);
-  if (i >= 0) SF.list.splice(i, 1);
-  if (SF.i >= SF.list.length) SF.i = Math.max(0, SF.list.length - 1);
+  // 只记「不感兴趣」，不从推荐列表里删：删掉会让后面的下标整体前移，
+  // 原生那边记的 feedIndex 就对不上了（表现是翻页串剧/重复）。
+  const i = SF.list.findIndex(x => String(x.id) === String(id));
+  if (i >= 0) SF.list[i].__skip = 1;
+  try { sfFeedFill(); } catch (e) { }
 };
 window.__vodFeedOpen = function (id) {
   const it = SF.list.find(x => x.id === id);
@@ -5636,8 +5781,10 @@ async function sfGrowPool(take) {
     let n = 0;
     res.forEach(function (arr) { n += sfPoolMerge(arr); });
     if (n) console.log('刷剧扩池 +' + n + '（' + kws.join('/') + '）池=' + sfPoolRead().length);
-    // 扩出来的先塞到队尾：正在播的和已预取的顺序不能被改写
-    if (n && SF.list.length && SF.open) {
+    // 扩出来的先塞到队尾：正在播的和已预取的顺序不能被改写。
+    // 注意别加 SF.open 条件：原生刷剧时网页这层是收起的（SF.open=false），
+    // 加了就永远扩不动，滑到第 9 部之后原生只能对着空列表干等。
+    if (n && SF.list.length) {
       const have = new Set(SF.list.map(function (x) { return String(x.id); }));
       const extra = [];
       res.forEach(function (arr) {

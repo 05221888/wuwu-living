@@ -39,12 +39,14 @@ final class HgApi {
 
     private final WebView web;
     private final Context ctx;
+    /** 下一次起播是从哪一层点进来的（网页在调 play 之前先 hgOrigin 一下）。 */
+    private static String NEXT_ORIGIN = "board";
     /** 接口通道（榜单/详情/直链/弹幕）：短请求多，给 4 条，别被下载堵死。 */
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
-    /** 下载+解密通道：带宽 bound，2 条并发足够，和接口分开排队。
+    /** 下载+解密通道：3 条并发（连滑换剧时队列里同时有好几部在备）。
      *  以前混在 2 条池里：预热 3 部 + 预取 2 集 + 弹幕窗口一起涌进来，
      *  一个签名接口要排在 6MB 下载后面，表现为「什么都慢」。 */
-    private final ExecutorService dlPool = Executors.newFixedThreadPool(2);
+    private final ExecutorService dlPool = Executors.newFixedThreadPool(3);
 
     /**
      * 已解密的成品：contentKey → 文件绝对路径。
@@ -57,7 +59,7 @@ final class HgApi {
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
 
     /** 最多留几集：手机存储紧，一集 6~12MB，75 集能吃掉 750MB。 */
-    private static final int KEEP_EPISODES = 10;
+    private static final int KEEP_EPISODES = 24;
     /** 正在做的那一集：并发点播挂同一个任务，避免重复下载解密。 */
     private static final Map<String, Boolean> RUNNING = new ConcurrentHashMap<>();
 
@@ -225,6 +227,12 @@ final class HgApi {
     }
 
     /** 刷剧（红果式竖滑推荐）点进剧：竖屏壳子播，下面带「横屏观看」。 */
+    /** 网页标记这次起播的来源层：board / detail / search / mine / feed。 */
+    @JavascriptInterface
+    public void hgOrigin(final String o) {
+        NEXT_ORIGIN = o == null || o.isEmpty() ? "board" : o;
+    }
+
     @JavascriptInterface
     public void hgPlayV(final String url, final String title, final String ep,
                         final String sub, final int index, final int total, final String fid) {
@@ -248,6 +256,8 @@ final class HgApi {
             it.putExtra("hongguo", true);
             it.putExtra("portrait", portrait);
             it.putExtra("fid", fid == null ? "" : fid);
+            it.putExtra("origin", NEXT_ORIGIN);
+            NEXT_ORIGIN = "board";
             ctx.startActivity(it);
             android.util.Log.i("dafeizhu", "hgPlay open portrait=" + portrait
                     + " index=" + index + "/" + total + " " + url);
@@ -260,6 +270,13 @@ final class HgApi {
     @JavascriptInterface
     public void hgFeedStart(final String url, final String title, final String blurb,
                             final int total, final String fid) {
+        hgFeedStartAt(url, title, blurb, total, fid, 0);
+    }
+
+    /** 同上，但带上这一部在网页推荐列表里的下标：原生翻页/扩池都按它对齐。 */
+    @JavascriptInterface
+    public void hgFeedStartAt(final String url, final String title, final String blurb,
+                              final int total, final String fid, final int index) {
         if (url == null || url.isEmpty()) return;
         try {
             android.content.Intent it = new android.content.Intent(ctx, VideoActivity.class);
@@ -275,10 +292,19 @@ final class HgApi {
             it.putExtra("hongguo", true);
             it.putExtra("portrait", true);
             it.putExtra("feed", true);
+            it.putExtra("feedIndex", index);
+            it.putExtra("origin", NEXT_ORIGIN);
+            NEXT_ORIGIN = "board";
             ctx.startActivity(it);
         } catch (Throwable e) {
             android.util.Log.e("dafeizhu", "hgFeedStart fail " + e.getMessage(), e);
         }
+    }
+
+    /** 刷剧卡片：网页按列表下标推进来的一格（先元数据、后地址，可多次覆盖）。 */
+    @JavascriptInterface
+    public void hgFeedCard(final int index, final String json) {
+        VideoActivity.pushFeedCard(index, json == null ? "{}" : json);
     }
 
     /** 刷剧：网页把「下一部剧第 1 集」备好了，交给正在刷的那个播放器。 */

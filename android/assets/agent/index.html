@@ -393,20 +393,52 @@
     { type:'function', function:{ name:'remember', description:'把关于用户的稳定信息写进长期记忆（跨会话保留、以后每轮都能看到）。只记偏好/习惯/事实/规则，别记一次性任务。',
       parameters:{ type:'object', properties:{ text:{type:'string',description:'一句话，独立可读，别用「它」「这个」'}, type:{type:'string',description:'偏好/事实/习惯/规则'}, imp:{type:'integer',description:'重要度 1-5'} }, required:['text'] } } },
     { type:'function', function:{ name:'recall', description:'按关键词检索长期记忆，看以前记过什么（用户问「你还记得…」时用）',
-      parameters:{ type:'object', properties:{ q:{type:'string'}, k:{type:'integer'} }, required:['q'] } } }
+      parameters:{ type:'object', properties:{ q:{type:'string'}, k:{type:'integer'} }, required:['q'] } } },
+
+    /* —— 语义工具（推荐优先用这组） —— */
+    { type:'function', function:{ name:'look', description:'看当前屏幕：返回可读控件清单（含稳定 key k）。每做一步之前先 look 一次。界面是图片/读不出字时把 shot 设 true 顺便截图。',
+      parameters:{ type:'object', properties:{ shot:{type:'boolean',description:'顺带截图，默认 false'}, cap:{type:'integer',description:'最多节点数，默认 90'} } } } },
+    { type:'function', function:{ name:'tap_text', description:'按界面上的文字点，支持模糊匹配，能点到就点（比坐标稳）。',
+      parameters:{ type:'object', properties:{ text:{type:'string'} }, required:['text'] } } },
+    { type:'function', function:{ name:'tap_key', description:'用 look 返回的稳定 key（k 字段）点控件。同一控件在下次 look 里 key 不变，最稳。',
+      parameters:{ type:'object', properties:{ k:{type:'string'}, text:{type:'string',description:'key 失效时的兜底文字'} }, required:['k'] } } },
+    { type:'function', function:{ name:'type_text', description:'往输入框写字。k 用 look 里的 key，或 target 用输入框提示文字；clear=true 先清空；submit=true 写完直接回车。',
+      parameters:{ type:'object', properties:{ text:{type:'string'}, k:{type:'string'}, target:{type:'string'}, clear:{type:'boolean'}, submit:{type:'boolean'} }, required:['text'] } } },
+    { type:'function', function:{ name:'press', description:'按系统键：back/back 退一层、home 回桌面、recents 最近任务、notifications 通知栏、enter 回车、delete 删除一格、wake 点亮屏幕、lock 锁屏',
+      parameters:{ type:'object', properties:{ name:{type:'string'} }, required:['name'] } } },
+    { type:'function', function:{ name:'swipe_dir', description:'朝一个方向滑屏看内容：dir=up（往下看更多）/down/left/right，dist 是屏高比例 0.1~1，默认 0.65。',
+      parameters:{ type:'object', properties:{ dir:{type:'string'}, dist:{type:'number'}, container:{type:'string',description:'只在某个可滚动区里滑，填容器的文字'} }, required:['dir'] } } },
+    { type:'function', function:{ name:'find_text', description:'在可滚动页面里找一段文字，找不到就自动朝 dir 方向翻，最多 max 屏。找到返回位置并可直接点。',
+      parameters:{ type:'object', properties:{ text:{type:'string'}, dir:{type:'string'}, max:{type:'integer'} }, required:['text'] } } },
+    { type:'function', function:{ name:'wait_until', description:'等界面出现目标（比死等 wait 准）：any_of 里任一文字出现就算成功；none_of 全部消失才算成功；stable=true 还要求画面静止。超时返回失败和最后一屏。',
+      parameters:{ type:'object', properties:{ any_of:{type:'array',items:{type:'string'}}, none_of:{type:'array',items:{type:'string'}}, timeout:{type:'integer',description:'毫秒，默认 8000'}, stable:{type:'boolean'} } } } },
+    { type:'function', function:{ name:'long_press', description:'长按：给 k 或 text 长按某个控件，或给 x/y 长按坐标。用于删除、拖拽、菜单。',
+      parameters:{ type:'object', properties:{ k:{type:'string'}, text:{type:'string'}, x:{type:'integer'}, y:{type:'integer'} } } } },
+    { type:'function', function:{ name:'drag', description:'拖拽：from/to 用界面文字（如把「歌曲」拖到「收藏」），或直接给 x1,y1,x2,y2。',
+      parameters:{ type:'object', properties:{ from:{type:'string'}, to:{type:'string'}, x1:{type:'integer'}, y1:{type:'integer'}, x2:{type:'integer'}, y2:{type:'integer'} } } } },
+    { type:'function', function:{ name:'where_am_i', description:'问一句现在在哪个 App、哪个界面（不确定自己跑到哪了就用它）',
+      parameters:{ type:'object', properties:{} } } },
+    { type:'function', function:{ name:'close_app', description:'把当前（或指定）App 关掉/退回桌面',
+      parameters:{ type:'object', properties:{ pkg:{type:'string'} } } } }
   ];
 
   var SYS = [
     '你是「大肥猪」手机里的 Agent，直接操作这台 Android 手机，替用户把事做完。',
+    '',
+    '干活方式（照这个循环走）：',
+    '1) look — 先看真实界面，不许凭想象点。里面每个控件都带 k（稳定 key），后面优先用 tap_key 点它。',
+    '2) 动手 — 点用 tap_key / tap_text，写字用 type_text，翻页用 swipe_dir，找东西用 find_text。',
+    '3) 校验 — 系统会自动告诉你「界面变了没」。没变就是没点中，换 key、换文字或先滑动再找，别连着重试同一个。',
+    '4) 等待 — 要等加载用 wait_until（等具体文字出现），不要盲目 wait 几千毫秒。',
+    '',
     '规则：',
-    '1) 每一步都先 ui_dump 看真实界面，不要凭想象点。文字读不准或界面复杂时截图看。',
-    '2) 点东西优先 click_text（用界面上的原文），不行再 tap 坐标。',
-    '3) 每次操作后都要确认结果（再 dump 一次，看界面变了没有）；没变就换法子，最多重试两次。',
-    '4) 不猜密码、不付款、不删别人数据、不改系统关键设置；用户没明确说的事不要顺手做。',
-    '5) 遇到权限弹窗、登录页、验证码：停下来说明需要用户自己处理，不要乱点。',
-    '6) 一次只做用户要的那件事，做完给一句话结果（做了什么、成没成）。',
-    '7) 全程中文，简短，不要复述工具返回值。',
-    '8) 遇到值得长期记住的用户偏好、习惯、常用设置，用 remember 记一条；用户问「你还记得…」先用 recall 查，别装作记得。'
+    '- 一件事最多试三种办法；三种都不行就停下来说明卡在哪，别硬刷步数。',
+    '- 文字读不出来或界面是图片/视频，用 look 的 shot=true 看截图。',
+    '- 不猜密码、不付款、不删别人数据、不改系统关键设置；用户没明确说的事不要顺手做。',
+    '- 权限弹窗、登录页、验证码：停下来说明需要用户自己处理，不要乱点。',
+    '- 一次只做用户要的那件事，做完一句话说清「做了什么、成没成」。',
+    '- 全程中文，简短，不要复述工具返回值。',
+    '- 值得长期记住的用户偏好/习惯/常用设置用 remember 记一条；用户问「你还记得…」先 recall 查。'
   ].join('\n');
 
   /* ── 执行工具 ── */
@@ -421,6 +453,18 @@
     if(name==='wait') return a.ms+'ms';
     if(name==='clipboard') return a.op;
     if(name==='read_notifications') return a.kw||'最近';
+    if(name==='tap_text') return '「'+a.text+'」';
+    if(name==='tap_key') return a.k||a.text||'';
+    if(name==='type_text') return '「'+String(a.text||'').slice(0,20)+'」';
+    if(name==='press') return a.name;
+    if(name==='swipe_dir') return a.dir+(a.dist?(' '+a.dist):'');
+    if(name==='find_text') return '「'+a.text+'」';
+    if(name==='wait_until') return ((a.any_of||[]).join('/')||(a.none_of||[]).join('/')||'')+' ≤'+(a.timeout||8000)+'ms';
+    if(name==='long_press') return a.k||a.text||(a.x+','+a.y);
+    if(name==='drag') return (a.from||'')+'→'+(a.to||'');
+    if(name==='where_am_i') return '';
+    if(name==='close_app') return a.pkg||'当前';
+    if(name==='look') return a.shot?'看图':'看屏';
     return '';
   }
 
@@ -445,13 +489,114 @@
     return lines.join('\n');
   }
 
+  function trimHistory(){
+    // 只留最近一张截图，其余替换成占位文字，防上下文爆炸
+    var seen = 0;
+    for(var i=messages.length-1;i>=0;i--){
+      var m = messages[i];
+      if(m.role === 'user' && Array.isArray(m.content)){
+        seen++;
+        if(seen > 1) m.content = [{ type:'text', text:'（早先的截图已省略）' }];
+      }
+    }
+    // 老的工具输出太长就截断
+    for(var j=0;j<messages.length-6;j++){
+      var t = messages[j];
+      if(t.role === 'tool' && typeof t.content === 'string' && t.content.length > 1200){
+        t.content = t.content.slice(0,1200) + '…（已截断）';
+      }
+    }
+  }
+
   function compressShot(dataUrl){
     // 直接把系统给的 jpeg 交给模型，尺寸已在原生侧压到 620 宽
     return dataUrl;
   }
 
+  function lookToText(r){
+    if(!r || !r.ok) return '看不到界面：' + ((r && r.err) || '无障碍没连上');
+    var lines = ['在 ' + (r.pkg||'?') + (r.win?(' · '+r.win):'') + ' · ' + (r.size?r.size[0]+'x'+r.size[1]:'?')
+                 + (r.kb?' · 键盘已弹出':'')];
+    var ns = r.nodes || [];
+    for(var i=0;i<ns.length;i++){
+      var n = ns[i], b = n.box||[0,0,0,0];
+      var cx = Math.round((b[0]+b[2])/2), cy = Math.round((b[1]+b[3])/2);
+      var f = [];
+      if(n.tap) f.push('可点'); if(n.input) f.push('可输入');
+      if(n.scroll) f.push('可滚'); if(n.focus) f.push('焦点');
+      var label = n.text || n.desc || ('(' + (n.cls||'节点') + ')');
+      lines.push(label + (f.length?(' ['+f.join(',')+']'):'') + ' k=' + (n.k||'') + ' @' + cx + ',' + cy);
+      if(lines.length>100){ lines.push('…（还有更多，必要时再 look）'); break; }
+    }
+    if(!ns.length) lines.push('（这一屏没有可读文字，可能是图片/视频/游戏，试 look shot=true）');
+    if(r.clip) lines.push('截断说明：' + r.clip);
+    return lines.join('\n');
+  }
+
   async function execTool(name, a){
     a = a || {};
+    if(name==='look'){
+      var lr = await pa('observe', {cap:a.cap||90, shot:!!a.shot, w:620});
+      if(!lr.ok) return { ok:false, text:'看不到界面：'+(lr.err||'无障碍没连上') };
+      var txt = lookToText(lr);
+      if(a.shot){
+        var sh = await pa('shot', {w:620});
+        if(sh.ok){ lastShot = sh.image; return { ok:true, text:txt, image:sh.image }; }
+      }
+      return { ok:true, text:txt };
+    }
+    if(name==='tap_text'){
+      var t1 = await pa('click', {text:a.text});
+      return { ok:t1.ok, text: t1.ok?('点了「'+a.text+'」'):('没找到「'+a.text+'」') };
+    }
+    if(name==='tap_key'){
+      var t2 = await pa('click_key', {k:a.k, text:a.text||''});
+      if(t2.ok) return { ok:true, text:'点了 k='+a.k };
+      if(a.text){ var t2b = await pa('click', {text:a.text}); if(t2b.ok) return { ok:true, text:'key 失效，改按文字点了「'+a.text+'」' }; }
+      return { ok:false, text:'这个 key 现在点不到，重新 look 一次' };
+    }
+    if(name==='type_text'){
+      var t3 = await pa('input', {text:a.text, k:a.k||'', target:a.target||'', clear:!!a.clear, submit:!!a.submit});
+      if(!t3.ok) return { ok:false, text:'写不进去：'+(t3.err||'不是输入框') };
+      return { ok:true, text:'写进去了（现在是「'+(t3.after||'')+'」'+(t3.match?'，一致':'，不一致')+'）' };
+    }
+    if(name==='press'){
+      var t4 = await pa('key', {name:a.name});
+      return { ok:t4.ok, text: t4.ok?('按了 '+a.name):'按键失败' };
+    }
+    if(name==='swipe_dir'){
+      var t5 = await pa('scroll', {dir:a.dir, dist:a.dist||0.65, container:a.container||''});
+      return { ok:t5.ok, text: t5.ok?('朝'+a.dir+'翻了'+(a.dist||0.65)+'屏'):'翻不动（可能没有可滚动区域）' };
+    }
+    if(name==='find_text'){
+      var t6 = await pa('scroll_to', {text:a.text, dir:a.dir||'up', max:a.max||6});
+      if(!t6.ok) return { ok:false, text:'翻了 '+(t6.tries||'?')+' 屏也没找到「'+a.text+'」' };
+      if(t6.x!=null){ var t6b = await pa('tap', {x:t6.x, y:t6.y}); return { ok:t6b.ok, text:'找到并点了「'+a.text+'」' }; }
+      return { ok:true, text:'找到了「'+a.text+'」' };
+    }
+    if(name==='wait_until'){
+      var t7 = await pa('wait_for', {any_of:a.any_of||[], none_of:a.none_of||[], timeout:a.timeout||8000,
+                                     stable:a.stable!==false, interval:260});
+      if(t7.ok) return { ok:true, text:'等到了（'+ (t7.ms||0) +'ms'+(t7.hit?('，命中「'+t7.hit+'」'):'')+'）' };
+      return { ok:false, text:'等了 '+(t7.ms||a.timeout||8000)+'ms 也没等到' + (t7.last?('，最后一屏是：'+String(t7.last).slice(0,200)):'') };
+    }
+    if(name==='long_press'){
+      var t8 = await pa('long_click', {k:a.k||'', text:a.text||'', x:a.x, y:a.y});
+      return { ok:t8.ok, text: t8.ok?'长按了':'长按没生效' };
+    }
+    if(name==='drag'){
+      var t9 = await pa('drag', {from:a.from||'', to:a.to||'', x1:a.x1, y1:a.y1, x2:a.x2, y2:a.y2});
+      return { ok:t9.ok, text: t9.ok?'拖过去了':'拖不过去' };
+    }
+    if(name==='where_am_i'){
+      var ta = await pa('current_app', {});
+      if(!ta.ok) return { ok:true, text:'不知道（无障碍没连上）' };
+      return { ok:true, text:'在 ' + (ta.label||'?') + '（' + (ta.pkg||'') + '）· ' + (ta.win||'') };
+    }
+    if(name==='close_app'){
+      var tb = await pa('stop_app', {pkg:a.pkg||''});
+      return { ok:tb.ok, text: tb.ok?('关掉了'+(tb.hint?('（'+tb.hint+'）'):'')):'关不掉' };
+    }
     if(name==='ui_dump'){ var r = await pa('dump', {cap:a.cap||90}); return { ok:r.ok, text:dumpToText(r) }; }
     if(name==='tap'){ var r2 = await pa('tap', {x:a.x,y:a.y}); return { ok:r2.ok, text:r2.ok?'已点击':'点击失败 '+(r2.err||'') }; }
     if(name==='click_text'){ var r3 = await pa('click', {text:a.text}); return { ok:r3.ok, text:r3.ok?'已点击「'+a.text+'」':'没点到：'+(r3.err||'') }; }
@@ -616,12 +761,40 @@
           think.textContent = '第 ' + n + ' 步 · ' + fname + '…';
 
           var stepEl = addStep({ n: n, name: fname, brief: brief(fname, fargs), body: '执行中…' });
+
+          var MUTATE = { tap:1, tap_text:1, tap_key:1, click_text:1, type_text:1, input_text:1,
+                         press:1, key:1, swipe:1, swipe_dir:1, scroll:1, find_text:1, scroll_to:1,
+                         long_press:1, long_click:1, drag:1, close_app:1, open_app:1, open_url:1 };
+          var hash0 = '';
+          if(MUTATE[fname]){
+            try{ var s0 = await pa('snapshot', {}); if(s0 && s0.ok) hash0 = String(s0.key||s0.hash||s0.n||''); }catch(e){}
+          }
+
           var out;
           try{ out = await execTool(fname, fargs); }
           catch(err){ out = { ok:false, text:'工具出错：' + err.message }; }
 
           stepDone(stepEl, out.ok, out.text);
-          messages.push({ role:'tool', tool_call_id: call.id, content: out.text });
+          var body = out.text;
+
+          // 动作后自动校验：界面一点没变，就明确告诉模型「没生效」
+          if(MUTATE[fname] && out.ok){
+            try{
+              await new Promise(function(r){ setTimeout(r, 260); });
+              var s1 = await pa('snapshot', {});
+              if(hash0 && s1 && s1.ok){
+                var hash1 = String(s1.key||s1.hash||s1.n||'');
+                if(hash1 === hash0){
+                  body += '\n（界面没有变化：这次动作可能没生效，或需要等一会儿。先 look 再换办法，别重复同一个动作）';
+                }else{
+                  body += '\n（界面已变化）';
+                }
+              }
+            }catch(e){}
+          }
+
+          messages.push({ role:'tool', tool_call_id: call.id, content: body });
+          trimHistory();
 
           if(out.image && cfg.shot){
             messages.push({ role:'user', content: [
@@ -711,6 +884,18 @@
     addMsg('system', '自检 · ' + (st.brand||'') + ' ' + (st.model||'') + ' · API ' + st.api + ' · ' + (st.w||'?') + 'x' + (st.h||'?'));
     var r = await pa('dump', {cap:60});
     addMsg('system', dumpToText(r));
+
+    // 逐个摸一遍新能力，哪一项不通当场就能看出来
+    var sn = await pa('snapshot', {});
+    addMsg('system', '快照 ' + (sn.ok ? ('正常 · 指纹 ' + (sn.hash||'?') + ' · ' + (sn.n||0) + ' 个节点') : '失败'));
+    var ob = await pa('observe', {cap:40, shot:false});
+    addMsg('system', '看屏 ' + (ob.ok ? ('正常 · ' + ((ob.nodes||[]).length) + ' 个节点 · 台面 ' + (ob.kb?'有键盘':'无键盘')) : '失败'));
+    var wf = await pa('wait_for', {any_of:[], none_of:[], timeout:1200, stable:true});
+    addMsg('system', '条件等待 ' + (wf.ok ? ('正常 · 画面已静止（' + (wf.ms||0) + 'ms）') : '这次没等到静止（界面在动也算正常）'));
+    var ca2 = await pa('current_app', {});
+    addMsg('system', '当前前台 ' + (ca2.ok ? ((ca2.label||'?') + ' · ' + (ca2.pkg||'?')) : '读不到'));
+    var ck = await pa('click_key', {k:'no-such-key-0'});
+    addMsg('system', '失效键 ' + (ck.stale ? '按预期反馈「界面变了，重新看屏」' : '没有按预期返回 stale'));
     if(st.api >= 30){
       var sh = await pa('shot', {w:520});
       addMsg('system', sh.ok ? '截图正常（' + Math.round((sh.image||'').length/1024) + 'KB）' : '截图失败：' + (sh.err||''));
