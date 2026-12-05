@@ -28,6 +28,9 @@
       });
   }
 
+  /* 测活要复用同一个通道：把它挂到 window 上，页面侧直接拿去问 tracker */
+  window.__magFetcher = fetcher;
+
   function rowsOf(items) {
     var out = [];
     for (var i = 0; i < items.length; i++) {

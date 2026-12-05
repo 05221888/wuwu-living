@@ -10,6 +10,9 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=pig2">
 <link rel="stylesheet" href="/assets/home-v5.css?v=5.7">
 <style id="ww-dock-style">
+/* 看视频时右下角只留画面：消息记录是低频入口，别压住播放器控制条 */
+body[data-stage="vod"] #ww-notify-entry{display:none!important}
+body[data-stage="vod"] #ww-notify-panel{display:none!important}
 /* ── 收纳箱（左侧）：不用的房间收进去，想用再取出来 ──────────────── */
 .ww-tab{
   position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:64;
@@ -445,7 +448,7 @@ body.search-open{overflow:hidden}
         <div class="room-row door" data-id="vod" role="button" tabindex="0" aria-label="打开看视频">
           <div class="room-main">
             <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="2.6"/><path d="M10.2 9.4l4.8 2.6-4.8 2.6z" fill="currentColor" stroke="none"/></svg></span>
-            <div class="room-copy"><h3>看视频</h3><p class="line">一部片子，不必等。</p><div class="chips"><span>m3u8 直连</span></div></div>
+            <div class="room-copy"><h3>看视频</h3><p class="line">电影、剧集、红果短剧，一部片子不必等。</p><div class="chips"><span>m3u8 直连</span><span>红果短剧</span></div></div>
           </div>
           <div class="fig-wrap"><div class="fig"><b>—</b><span>个站</span></div><div class="status"><i></i><em>检查中</em></div></div>
           <span class="go"><span>打开</span></span>
@@ -961,7 +964,9 @@ body.search-open{overflow:hidden}
       var sv = av.stats || {};
       return {
         fig: fmt(sv.total), unit: '个站',
-        chips: [sv.active != null ? sv.active + ' 站活跃' : '采集站', 'm3u8 直连'],
+        /* 加「红果短剧」：视频房现在有两条完全不同的片源（苹果CMS 采集站 + 红果自有源），
+           只写「m3u8 直连」会让用户以为里面只有采集站。 */
+        chips: [sv.active != null ? sv.active + ' 站活跃' : '采集站', 'm3u8 直连', '红果短剧'],
         cta: '进入', state: av.running ? 'on' : (av.degraded ? 'unknown' : 'off'), degraded: !!av.degraded, retryInMs: av.retryInMs || 0
       };
     }
@@ -2216,7 +2221,9 @@ body.search-open{overflow:hidden}
     magnet: '磁力 磁链 种子 bt torrent 找片 下片 下载链接 边下边播 4k 电影 剧集 cili xiazai',
     book: '书 看书 读书 小说 阅读 阅读器 书源 书架 追书 epub txt 网文',
     music: '音乐 歌 听歌 歌曲 唱片 耳机 网易云 酷我 歌单 无损 mp3 yinyue',
-    vod: '视频 看片 电影 电视剧 追剧 影视 片源 m3u8 播放 看视频 4k',
+    /* 补「红果 / 短剧」：2026-12-03 视频房新增红果短剧源，用户在首页搜
+       「短剧」「红果」时应该能直接落到看视频房，否则得先知道它藏在视频房里。 */
+    vod: '视频 看片 电影 电视剧 追剧 影视 片源 m3u8 播放 看视频 4k 短剧 红果 微短剧 竖屏剧',
     listen: '听书 有声书 有声 朗读 念书 tts 语音 音频 播讲 睡前',
     media: '下载 下载器 片库 影库 种子下载 bt下载 迅雷 下电影 下剧 已完成 断点续传 刮削 本地视频',
     notes: '笔记 记笔记 备忘 备忘录 记录 随想 划线 摘抄 灵感 全文检索 搜笔记 写作',

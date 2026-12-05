@@ -237,6 +237,8 @@ final class HgApi {
         try {
             android.content.Intent it = new android.content.Intent(ctx, VideoActivity.class);
             it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            // 不带动画：点首页/开播是「直接出现」，别从右边推进来
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
             it.putExtra("url", url);
             it.putExtra("title", title == null ? "" : title);
             it.putExtra("ep", ep == null ? "" : ep);
@@ -261,6 +263,8 @@ final class HgApi {
         try {
             android.content.Intent it = new android.content.Intent(ctx, VideoActivity.class);
             it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            // 不带动画：点首页/开播是「直接出现」，别从右边推进来
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
             it.putExtra("url", url);
             it.putExtra("title", title == null ? "" : title);
             it.putExtra("blurb", blurb == null ? "" : blurb);

@@ -2625,7 +2625,10 @@ async function proxy(req, res, id, app, prefix) {
         finalText = injectMagnetAutoParse(finalText);
       }
       if (id === 'vod') {
-        finalText = injectVodNote(finalText);
+        /* 2026-12-03 起不再往视频页塞「记一笔」：播放器自己已经有倍速、
+           预载这些正事，右下角那块浮层贴着控制条，纯占地方。
+           injectVodNote 先留着（备份里有），要回滚就把下面一行放回来。 */
+        // finalText = injectVodNote(finalText);
         finalText = injectVodRecs(finalText);
       }
       // 三个旧前端统一外壳：顶栏「← 回客厅」、房名、页脚（内部 DOM 与脚本一律不动）

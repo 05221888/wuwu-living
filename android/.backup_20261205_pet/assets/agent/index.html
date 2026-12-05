@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f3eee4">
+<title>手机 Agent · 大肥猪</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-pig.png">
+<style>
+  :root{
+    --bg:#f3eee4; --panel:#fffdf8; --panel2:#f7f2e7; --ink:#241f1a; --sub:#6d645a; --muted:#9a8f82;
+    --line:#e4dccd; --line2:#ece5d7; --accent:#d9552b; --accent2:#f0e2d2; --ok:#3f8b5a; --warn:#c08a2a; --err:#b4453a;
+    --mono:"SFMono-Regular",Menlo,Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
+  body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+  .bar{flex:0 0 auto;display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#faf6ee,#f5efe3)}
+  .hall{display:inline-flex;align-items:center;height:34px;padding:0 12px 0 8px;border-radius:17px;
+    border:1px solid var(--line);background:#fffdf8;color:var(--sub);font-size:12.5px;text-decoration:none}
+  .hall svg{width:15px;height:15px}
+  .ttl{display:flex;align-items:center;min-width:0}
+  .ttl img{width:26px;height:26px;border-radius:8px}
+  .ttl b{font-size:16.5px;font-weight:600;letter-spacing:.01em}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+  .dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(63,139,90,.14)}
+  .dot.off{background:#c9bfae}
+  .bar .sp{flex:1}
+  .icon{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fffdf8;color:var(--sub);
+    display:grid;place-items:center}
+  .icon svg{width:18px;height:18px}
+
+  .ask{flex:0 0 auto;display:none;align-items:center;padding:10px 14px;background:#fff4e4;
+    border-bottom:1px solid #f0e0c6;font-size:12.5px;color:#7a5a25;line-height:1.5}
+  .ask.show{display:flex}
+  .ask b{font-weight:600}
+  .ask .go{margin-left:auto;flex:0 0 auto;height:30px;padding:0 12px;border-radius:15px;border:0;
+    background:#c98a2e;color:#fff;font-size:12.5px;font-weight:600}
+
+  .log{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px 8px}
+  .wrap{max-width:720px;margin:0 auto}
+
+  .hello{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;margin-bottom:14px}
+  .hello h1{margin:0 0 6px;font-size:18px;font-weight:600}
+  .hello p{margin:0;font-size:12.5px;line-height:1.7;color:var(--sub)}
+  .chips{display:flex;flex-wrap:wrap;margin-top:12px}
+  .chip{border:1px solid var(--line);background:#fffdf8;color:var(--sub);font-size:12.5px;padding:7px 12px;border-radius:99px;margin:0 8px 8px 0}
+  .chip:active{background:var(--accent2)}
+
+  .msg{display:flex;margin:0 0 12px}
+  .msg.me{justify-content:flex-end}
+  .bub{max-width:88%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.72;white-space:pre-wrap;word-break:break-word}
+  .msg.me .bub{background:#2b2521;color:#f7f2e7;border-bottom-right-radius:6px}
+  .msg.ai .bub{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px}
+  .msg.sys .bub{background:transparent;border:1px dashed var(--line);color:var(--muted);font-size:12px;padding:8px 12px}
+
+  .step{margin:0 0 8px}
+  .step .hd{display:flex;align-items:center;font-size:12px;color:var(--sub);font-family:var(--mono)}
+  .step .hd .n{color:var(--muted)}
+  .step .hd .st{width:14px;height:14px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;color:#fff;background:var(--ok)}
+  .step .hd .st.run{background:var(--warn)}
+  .step .hd .st.bad{background:var(--err)}
+  .step pre{margin:5px 0 0 22px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line2);border-radius:9px;
+    font-family:var(--mono);font-size:11px;line-height:1.55;color:#5d554b;max-height:96px;overflow:hidden;white-space:pre-wrap}
+  .step pre.more{max-height:none}
+
+  .think{font-size:12px;color:var(--muted);margin:0 0 10px;font-family:var(--mono)}
+
+  .composer{flex:0 0 auto;border-top:1px solid var(--line);background:#faf6ee;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .cbox{max-width:720px;margin:0 auto;display:flex;align-items:flex-end}
+  .cbox textarea{flex:1;min-height:44px;max-height:120px;resize:none;border-radius:14px;border:1px solid var(--line);
+    background:#fffdf8;padding:11px 12px;font-size:14px;line-height:1.5;color:var(--ink);outline:none;
+    font-family:inherit}
+  .cbox textarea::placeholder{color:#b0a596}
+  .send{flex:0 0 auto;height:44px;padding:0 16px;border-radius:14px;border:0;background:var(--accent);color:#fff;
+    font-size:14px;font-weight:600}
+  .send.stop{background:#3a332d}
+  .send:disabled{opacity:.45}
+
+  /* 设置面板 */
+  .sheet{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:none}
+  .sheet.show{display:block}
+  .sheet .mask{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(30,25,20,.32)}
+  .sheet .card{position:absolute;left:0;right:0;bottom:0;background:var(--panel);border-radius:20px 20px 0 0;
+    padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:88%;overflow-y:auto;
+    box-shadow:0 -20px 40px -24px rgba(60,45,30,.4)}
+  .sheet h2{margin:0 0 12px;font-size:16px}
+  .f{margin-bottom:14px}
+  .f label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px}
+  .f input{width:100%;height:42px;border-radius:11px;border:1px solid var(--line);background:#fffdf8;padding:0 12px;
+    font-size:13.5px;color:var(--ink);outline:none;font-family:var(--mono)}
+  .f .hint{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.5}
+  .row{display:flex}
+  .row .f{flex:1}
+  .sw{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line2)}
+  .sw span{font-size:13px}
+  .tg{width:46px;height:26px;border-radius:13px;background:#ded5c5;position:relative;transition:.16s;flex:0 0 auto}
+  .tg.on{background:var(--ok)}
+  .tg i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.16s}
+  .tg.on i{left:23px}
+  .sheet .save{width:100%;height:46px;border-radius:13px;border:0;background:var(--accent);color:#fff;font-size:15px;font-weight:600;margin-top:8px}
+  .sheet .note{font-size:11px;color:var(--muted);margin:10px 0 0;line-height:1.6}
+
+
+
+  /* 记忆面板 */
+  .memhead{display:flex;align-items:center;margin-bottom:10px}
+  .memhead h2{margin:0}
+  .memhead .n{font-size:11.5px;color:var(--muted);margin-left:8px}
+  .memhead .sp{flex:1}
+  .msearch{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:#fffdf8;padding:0 11px;
+    font-size:13px;margin-bottom:10px;outline:none;color:var(--ink)}
+  .mlist{max-height:48vh;overflow-y:auto;-webkit-overflow-scrolling:touch;border-top:1px solid var(--line2)}
+  .mrow{display:flex;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line2)}
+  .mrow .txt{flex:1;min-width:0;font-size:13px;line-height:1.6;color:var(--ink)}
+  .mrow .meta{font-size:10.5px;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+  .mrow .ops{display:flex;flex:0 0 auto;margin-left:8px}
+  .mrow .ops button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fffdf8;color:var(--muted);
+    font-size:13px;display:grid;place-items:center;margin-left:6px;padding:0}
+  .mrow .ops button.on{color:var(--accent);border-color:#eecab9;background:#fdf1e9}
+  .mempty{font-size:12px;color:var(--muted);padding:20px 0;text-align:center;line-height:1.8}
+  .mini{height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:#fffdf8;color:var(--sub);font-size:12.5px}
+
+  /* WebView 83 不支持 flex gap，用 margin 兜底 */
+  .bar>*+*{margin-left:10px}
+  .ttl>*+*{margin-left:8px}
+  .hall svg{margin-right:4px}
+  .step .hd>*+*{margin-left:8px}
+  .ask span{margin-right:10px}
+  .send{margin-left:8px}
+  .row .f+.f{margin-left:10px}
+  .sw span{margin-right:12px}
+
+  .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:rgba(36,31,26,.92);color:#fff;
+    font-size:12.5px;padding:9px 14px;border-radius:99px;opacity:0;transition:.2s;z-index:80;pointer-events:none;max-width:80%}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <a class="hall" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg><span>客厅</span></a>
+  <div class="ttl"><img src="/assets/icon-pig.png" alt=""><b>手机 Agent</b><i class="dot" id="dot"></i></div>
+  <div class="sp"></div>
+  <button class="icon" id="btnMem" aria-label="记忆">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9a3 3 0 0 1 3 3v13H7a1 1 0 0 1 0-2h11"/><path d="M6 4v16"/><path d="M10 9h5M10 13h5"/></svg>
+  </button>
+  <button class="icon" id="btnCfg" aria-label="设置">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+  </button>
+</div>
+
+<div class="ask" id="ask">
+  <span><b>还没拿到操控权。</b>开一下无障碍，我才能真正点这台手机。</span>
+  <button class="go" id="btnA11y">去开启</button>
+</div>
+
+<div class="ask" id="askN">
+  <span><b>还读不到通知。</b>开了之后我能帮你取验证码、看谁发了什么。</span>
+  <button class="go" id="btnNotif">开通知</button>
+</div>
+
+<div class="log" id="log">
+  <div class="wrap" id="feed">
+    <div class="hello" id="hello">
+      <h1>让它替你动手</h1>
+      <p>能读当前界面、点按钮、滑动、输入文字、开应用。说一句要做什么就行，它自己看、自己点、自己核对。</p>
+      <div class="chips">
+        <button class="chip" data-q="看看我现在在哪个界面，帮我总结一下">现在屏幕上是什么</button>
+        <button class="chip" data-q="打开设置，把亮度调到最低">调低屏幕亮度</button>
+        <button class="chip" data-q="打开浏览器，帮我搜「明天杭州天气」">用浏览器查天气</button>
+        <button class="chip" data-q="读取剪贴板，如果里面有链接就打开它">打开剪贴板里的链接</button>
+        <button class="chip" data-q="读一下最近的通知，有验证码就告诉我">最近的通知</button>
+        <button class="chip" data-q="你还记得我哪些习惯和偏好？用 recall 查一下再回答">你还记得我什么</button>
+        <button class="chip" id="chipTest">自检：读一下屏幕</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="composer">
+  <div class="cbox">
+    <textarea id="ta" rows="1" placeholder="让它做什么？比如：打开淘宝搜机械键盘"></textarea>
+    <button class="send" id="btnSend">发送</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="mask" id="mask"></div>
+  <div class="card">
+    <h2>Agent 设置</h2>
+    <div class="f">
+      <label>接口地址（OpenAI 兼容）</label>
+      <input id="fBase" placeholder="https://api.deepseek.com/v1" autocomplete="off">
+      <div class="hint">写到 /v1 为止，程序自己拼 /chat/completions。要求支持 function calling。</div>
+      <div class="chips" style="margin-top:8px">
+        <button class="chip" type="button" data-base="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
+        <button class="chip" type="button" data-base="https://dashscope.aliyuncs.com/compatible-mode/v1" data-model="qwen-plus">通义千问</button>
+        <button class="chip" type="button" data-base="https://open.bigmodel.cn/api/paas/v4" data-model="glm-4-plus">智谱 GLM</button>
+        <button class="chip" type="button" data-base="https://api.moonshot.cn/v1" data-model="kimi-k2-0905-preview">Kimi</button>
+        <button class="chip" type="button" data-base="https://openrouter.ai/api/v1" data-model="google/gemini-2.5-flash">OpenRouter</button>
+      </div>
+    </div>
+    <div class="f">
+      <label>API Key</label>
+      <input id="fKey" type="password" placeholder="sk-..." autocomplete="off">
+    </div>
+    <div class="row">
+      <div class="f">
+        <label>模型</label>
+        <input id="fModel" placeholder="deepseek-chat" autocomplete="off">
+      </div>
+      <div class="f">
+        <label>最多步数</label>
+        <input id="fSteps" type="number" min="4" max="40" placeholder="14">
+      </div>
+    </div>
+    <div class="sw">
+      <span>每步截图看画面（更准，费 token）</span>
+      <div class="tg" id="tgShot"><i></i></div>
+    </div>
+    <div class="sw">
+      <span>做完一步先念一句（少啰嗦关掉）</span>
+      <div class="tg" id="tgSay"><i></i></div>
+    </div>
+    <div class="sw">
+      <span>自动记（做完一件事顺手记下稳定信息）</span>
+      <div class="tg" id="tgMem"><i></i></div>
+    </div>
+    <div class="f" style="margin-top:12px">
+      <label>每轮带几条相关记忆（0-12）</label>
+      <input id="fMemK" type="number" min="0" max="12" placeholder="5">
+    </div>
+    <button class="save" id="btnSave">保存</button>
+    <p class="note">App 里已内置原生 HTTP 桥，接口不走浏览器跨域；Key 只存在本机这个 WebView 里。</p>
+  </div>
+</div>
+
+<div class="sheet" id="memSheet">
+  <div class="mask" id="memMask"></div>
+  <div class="card">
+    <div class="memhead"><h2>长期记忆</h2><span class="n" id="memCount">0 条</span><span class="sp"></span></div>
+    <input class="msearch" id="memQ" placeholder="搜一条记忆…" autocomplete="off">
+    <div class="mlist" id="memList"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="mini" id="memAdd" style="flex:1">+ 手动加一条</button>
+      <button class="mini" id="memExport" style="margin-left:8px">导出</button>
+      <button class="mini" id="memClear" style="margin-left:8px">清空</button>
+    </div>
+    <p class="note">照 DSH 记忆 v2 做的本地版：常驻条目每轮都带，其余按相关度挑几条注入；新记忆先查重再写，只增不覆盖。全部只存在这台手机上。</p>
+  </div>
+</div>
+
+<div class="sheet" id="memEdit">
+  <div class="mask" id="editMask"></div>
+  <div class="card">
+    <h2 id="meTitle">加一条记忆</h2>
+    <div class="f"><label>内容（一句话说清，别用「它」「这个」）</label>
+      <textarea id="meText" style="width:100%;height:92px;border-radius:11px;border:1px solid var(--line);background:#fffdf8;padding:10px 12px;font-size:13.5px;line-height:1.6;outline:none;font-family:inherit;resize:none"></textarea></div>
+    <div class="row">
+      <div class="f"><label>类型</label>
+        <select id="meType" style="width:100%;height:42px;border-radius:11px;border:1px solid var(--line);background:#fffdf8;padding:0 10px;font-size:13px;color:var(--ink)">
+          <option>偏好</option><option>事实</option><option>习惯</option><option>规则</option></select></div>
+      <div class="f"><label>重要度 1-5</label><input id="meImp" type="number" min="1" max="5" value="3"></div>
+    </div>
+    <div class="sw"><span>常驻（每轮都带上，放硬规则）</span><div class="tg" id="mePin"><i></i></div></div>
+    <button class="save" id="meSave">保存</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/agent/mem.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(s){ return document.querySelector(s); };
+  var feed = $('#feed'), log = $('#log'), ta = $('#ta'), btnSend = $('#btnSend');
+  var CFG_KEY = 'dfz_agent_cfg_v1';
+  var cfg = { base:'https://api.deepseek.com/v1', key:'', model:'deepseek-chat', steps:14, shot:true, say:false, mem:true, memK:5 };
+  try{ var saved = JSON.parse(localStorage.getItem(CFG_KEY)||'{}'); for(var k in saved) cfg[k]=saved[k]; }catch(e){}
+
+  var MEM = window.MEM;
+  var seq = 0, busy = false, abort = false;
+  var messages = [];          // 真正的对话上下文（含 tool 消息）
+  var lastShot = '';          // 最近一次截图 dataURL
+
+  /* ── 桥 ── */
+  var httpWait = {};
+  window.__dfzHttpDone = function(id, payload){
+    var w = httpWait[id]; if(!w) return; delete httpWait[id];
+    try{ w(JSON.parse(payload)); }catch(e){ w({status:0,text:'',err:'bad json'}); }
+  };
+  function httpPost(url, headers, body){
+    return new Promise(function(resolve){
+      if(!window.DFZ || !DFZ.httpPost){ resolve({status:0,text:'',err:'不在 App 里'}); return; }
+      var id = 'h' + (++seq);
+      httpWait[id] = resolve;
+      DFZ.httpPost(id, url, JSON.stringify(headers||{}), body);
+      setTimeout(function(){ if(httpWait[id]){ delete httpWait[id]; resolve({status:0,text:'',err:'请求超时'}); } }, 180000);
+    });
+  }
+
+  var paWait = {};
+  window.__paDone = function(id, payload){
+    var w = paWait[id]; if(!w) return; delete paWait[id];
+    try{ w(JSON.parse(payload)); }catch(e){ w({ok:false,err:'bad json'}); }
+  };
+  function pa(method, args){
+    return new Promise(function(resolve){
+      if(!window.DFZ || !DFZ.pa){ resolve({ok:false,err:'不在 App 里'}); return; }
+      var id = 'p' + (++seq);
+      paWait[id] = resolve;
+      DFZ.pa(id, method, JSON.stringify(args||{}));
+      setTimeout(function(){ if(paWait[id]){ delete paWait[id]; resolve({ok:false,err:'指令超时'}); } }, 20000);
+    });
+  }
+
+  /* ── 小工具 ── */
+  var toastT;
+  function toast(t){
+    var el = $('#toast'); el.textContent = t; el.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function(){ el.classList.remove('show'); }, 1800);
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+  function md(s){
+    var h = esc(s);
+    h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    h = h.replace(/`([^`]+)`/g, '<span style="font-family:var(--mono);font-size:12.5px;background:#f2ece0;padding:1px 4px;border-radius:4px">$1</span>');
+    return h;
+  }
+  function nearBottom(){ return log.scrollHeight - log.scrollTop - log.clientHeight < 120; }
+  function toBottom(force){ if(force || nearBottom()) log.scrollTop = log.scrollHeight; }
+
+  function addMsg(role, text){
+    var d = document.createElement('div');
+    d.className = 'msg ' + (role==='user'?'me':role==='system'?'sys':'ai');
+    var b = document.createElement('div');
+    b.className = 'bub'; b.innerHTML = md(text);
+    d.appendChild(b); feed.appendChild(d); toBottom(true);
+    return b;
+  }
+  function addStep(step){   // {n, name, args, state, result}
+    var d = document.createElement('div');
+    d.className = 'step';
+    d.innerHTML = '<div class="hd"><span class="st run" data-st>·</span><span class="n">' + step.n + '</span><span data-name></span></div>' +
+                  '<pre data-body></pre>';
+    d.querySelector('[data-name]').textContent = step.name + (step.brief ? ' · ' + step.brief : '');
+    var pre = d.querySelector('[data-body]');
+    pre.textContent = step.body || '';
+    pre.addEventListener('click', function(){ pre.classList.toggle('more'); });
+    feed.appendChild(d); toBottom(true);
+    return d;
+  }
+  function stepDone(d, ok, body){
+    var st = d.querySelector('[data-st]');
+    st.className = 'st ' + (ok ? '' : 'bad');
+    st.textContent = ok ? '✓' : '!';
+    if(body != null){ var pre = d.querySelector('[data-body]'); pre.textContent = body; }
+  }
+
+  /* ── 工具定义 ── */
+  var TOOLS = [
+    { type:'function', function:{ name:'ui_dump', description:'读取当前屏幕的控件树（文字、可点、可输入、坐标）。任何操作前先调它看现状。',
+      parameters:{ type:'object', properties:{ cap:{type:'integer',description:'最多多少个节点，默认90'} } } } },
+    { type:'function', function:{ name:'tap', description:'按坐标点一下屏幕（坐标用 ui_dump 的 box 中心）',
+      parameters:{ type:'object', properties:{ x:{type:'integer'}, y:{type:'integer'} }, required:['x','y'] } } },
+    { type:'function', function:{ name:'click_text', description:'按界面上看到的文字/描述点，找不到会失败',
+      parameters:{ type:'object', properties:{ text:{type:'string'} }, required:['text'] } } },
+    { type:'function', function:{ name:'input_text', description:'往输入框写文字。target 是输入框上的提示文字或标签，省略则用当前焦点框',
+      parameters:{ type:'object', properties:{ text:{type:'string'}, target:{type:'string'} }, required:['text'] } } },
+    { type:'function', function:{ name:'swipe', description:'滑动（上滑看更多内容、左滑翻页等）',
+      parameters:{ type:'object', properties:{ x1:{type:'integer'}, y1:{type:'integer'}, x2:{type:'integer'}, y2:{type:'integer'}, ms:{type:'integer'} }, required:['x1','y1','x2','y2'] } } },
+    { type:'function', function:{ name:'key', description:'系统键：back / home / recents / notifications / settings',
+      parameters:{ type:'object', properties:{ name:{type:'string'} }, required:['name'] } } },
+    { type:'function', function:{ name:'open_app', description:'按应用名或包名打开应用',
+      parameters:{ type:'object', properties:{ name:{type:'string'} }, required:['name'] } } },
+    { type:'function', function:{ name:'list_apps', description:'列出已装应用（可带关键词过滤），不确定应用叫什么时先查',
+      parameters:{ type:'object', properties:{ q:{type:'string'} } } } },
+    { type:'function', function:{ name:'open_url', description:'用系统浏览器/对应 App 打开一个网址',
+      parameters:{ type:'object', properties:{ url:{type:'string'} }, required:['url'] } } },
+    { type:'function', function:{ name:'screenshot', description:'截当前屏幕看画面（返回图片）；界面复杂或文字读不准时用',
+      parameters:{ type:'object', properties:{} } } },
+    { type:'function', function:{ name:'clipboard', description:'op=get 读剪贴板，op=set 写剪贴板',
+      parameters:{ type:'object', properties:{ op:{type:'string'}, text:{type:'string'} }, required:['op'] } } },
+    { type:'function', function:{ name:'read_notifications', description:'读手机最近的通知（含验证码、消息、推送）。kw 可过滤关键词，如应用名或「验证码」',
+      parameters:{ type:'object', properties:{ kw:{type:'string'}, max:{type:'integer'} } } } },
+    { type:'function', function:{ name:'wait', description:'等一会儿（毫秒），等界面加载',
+      parameters:{ type:'object', properties:{ ms:{type:'integer'} }, required:['ms'] } } },
+    { type:'function', function:{ name:'remember', description:'把关于用户的稳定信息写进长期记忆（跨会话保留、以后每轮都能看到）。只记偏好/习惯/事实/规则，别记一次性任务。',
+      parameters:{ type:'object', properties:{ text:{type:'string',description:'一句话，独立可读，别用「它」「这个」'}, type:{type:'string',description:'偏好/事实/习惯/规则'}, imp:{type:'integer',description:'重要度 1-5'} }, required:['text'] } } },
+    { type:'function', function:{ name:'recall', description:'按关键词检索长期记忆，看以前记过什么（用户问「你还记得…」时用）',
+      parameters:{ type:'object', properties:{ q:{type:'string'}, k:{type:'integer'} }, required:['q'] } } }
+  ];
+
+  var SYS = [
+    '你是「大肥猪」手机里的 Agent，直接操作这台 Android 手机，替用户把事做完。',
+    '规则：',
+    '1) 每一步都先 ui_dump 看真实界面，不要凭想象点。文字读不准或界面复杂时截图看。',
+    '2) 点东西优先 click_text（用界面上的原文），不行再 tap 坐标。',
+    '3) 每次操作后都要确认结果（再 dump 一次，看界面变了没有）；没变就换法子，最多重试两次。',
+    '4) 不猜密码、不付款、不删别人数据、不改系统关键设置；用户没明确说的事不要顺手做。',
+    '5) 遇到权限弹窗、登录页、验证码：停下来说明需要用户自己处理，不要乱点。',
+    '6) 一次只做用户要的那件事，做完给一句话结果（做了什么、成没成）。',
+    '7) 全程中文，简短，不要复述工具返回值。',
+    '8) 遇到值得长期记住的用户偏好、习惯、常用设置，用 remember 记一条；用户问「你还记得…」先用 recall 查，别装作记得。'
+  ].join('\n');
+
+  /* ── 执行工具 ── */
+  function brief(name, a){
+    if(name==='tap') return a.x+','+a.y;
+    if(name==='click_text') return '「'+a.text+'」';
+    if(name==='input_text') return '「'+String(a.text||'').slice(0,20)+'」';
+    if(name==='open_app') return a.name;
+    if(name==='key') return a.name;
+    if(name==='open_url') return a.url;
+    if(name==='swipe') return a.x1+','+a.y1+'→'+a.x2+','+a.y2;
+    if(name==='wait') return a.ms+'ms';
+    if(name==='clipboard') return a.op;
+    if(name==='read_notifications') return a.kw||'最近';
+    return '';
+  }
+
+  function dumpToText(r){
+    if(!r || !r.ok) return '失败：' + ((r && r.err) || '读不到界面');
+    var lines = [];
+    lines.push('包名 ' + (r.pkg||'?') + ' · 窗口 ' + (r.win||'?') + ' · 屏幕 ' + (r.size?r.size[0]+'x'+r.size[1]:'?'));
+    var ns = r.nodes || [];
+    for(var i=0;i<ns.length;i++){
+      var n = ns[i], b = n.box || [0,0,0,0];
+      var cx = Math.round((b[0]+b[2])/2), cy = Math.round((b[1]+b[3])/2);
+      var flags = [];
+      if(n.tap) flags.push('可点');
+      if(n.input) flags.push('可输入');
+      if(n.scroll) flags.push('可滚动');
+      if(n.checked) flags.push('已选');
+      var label = n.text || n.desc || ('(' + (n.cls||'节点') + ')');
+      lines.push('#' + n.i + ' ' + label + (flags.length?' ['+flags.join(',')+']':'') + ' @' + cx + ',' + cy);
+      if(lines.length > 110) { lines.push('…（节点太多，已截断）'); break; }
+    }
+    if(ns.length===0) lines.push('（没有可读控件，可能界面是图片或是敏感页面，试试截图）');
+    return lines.join('\n');
+  }
+
+  function compressShot(dataUrl){
+    // 直接把系统给的 jpeg 交给模型，尺寸已在原生侧压到 620 宽
+    return dataUrl;
+  }
+
+  async function execTool(name, a){
+    a = a || {};
+    if(name==='ui_dump'){ var r = await pa('dump', {cap:a.cap||90}); return { ok:r.ok, text:dumpToText(r) }; }
+    if(name==='tap'){ var r2 = await pa('tap', {x:a.x,y:a.y}); return { ok:r2.ok, text:r2.ok?'已点击':'点击失败 '+(r2.err||'') }; }
+    if(name==='click_text'){ var r3 = await pa('click', {text:a.text}); return { ok:r3.ok, text:r3.ok?'已点击「'+a.text+'」':'没点到：'+(r3.err||'') }; }
+    if(name==='input_text'){ var r4 = await pa('input', {text:a.text, target:a.target||''}); return { ok:r4.ok, text:r4.ok?'已输入':'输入失败：'+(r4.err||'') }; }
+    if(name==='swipe'){ var r5 = await pa('swipe', {x1:a.x1,y1:a.y1,x2:a.x2,y2:a.y2,ms:a.ms||260}); return { ok:r5.ok, text:r5.ok?'已滑动':'滑动失败' }; }
+    if(name==='key'){ var r6 = await pa('key', {name:a.name}); return { ok:r6.ok, text:r6.ok?'已按 '+a.name:'按键失败' }; }
+    if(name==='open_app'){ var r7 = await pa('open', {name:a.name}); return { ok:r7.ok, text:r7.ok?('已打开 '+r7.name):(r7.err||'打不开') }; }
+    if(name==='list_apps'){ var r8 = await pa('apps', {q:a.q||''}); var list = (r8.apps||[]).map(function(x){return x.name;}).join('、'); return { ok:r8.ok, text:list || '没找到应用' }; }
+    if(name==='open_url'){ var r9 = await pa('url', {url:a.url}); return { ok:r9.ok, text:r9.ok?'已打开链接':'打开失败' }; }
+    if(name==='clipboard'){
+      if(a.op==='set'){ var rs = await pa('clipset',{text:a.text||''}); return { ok:rs.ok, text:rs.ok?'已写入剪贴板':'写入失败' }; }
+      var rg = await pa('clipget',{}); return { ok:rg.ok, text: (rg.text||'（空）').slice(0,400) };
+    }
+    if(name==='read_notifications'){
+      var rn = await pa('notifs', {kw:a.kw||'', max:a.max||8});
+      if(!rn.ready) return { ok:false, text:'通知权限没开（'+(rn.hint||'')+'）' };
+      var ls = rn.list||[];
+      if(!ls.length) return { ok:true, text:'最近没有相关通知' };
+      var lines = ls.map(function(x){
+        var d = new Date(x.t||0);
+        var hh = ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+        return hh+' '+(x.app||x.pkg)+(x.title?(' · '+x.title):'')+(x.text?('：'+x.text):'');
+      });
+      return { ok:true, text: lines.join('\n') };
+    }
+    if(name==='remember'){
+      var rm = MEM.add({ text:a.text, type:a.type||'事实', imp:a.imp||3, src:'Agent' });
+      renderMem();
+      return { ok:true, text: rm.dup ? '这条记忆本来就有' : '已写进长期记忆' };
+    }
+    if(name==='recall'){
+      var rr = MEM.search(a.q||'', a.k||5);
+      if(!rr.length) return { ok:true, text:'没有相关记忆' };
+      return { ok:true, text: rr.map(function(x){ return '['+x.type+'] '+x.text; }).join('\n') };
+    }
+    if(name==='wait'){ await new Promise(function(r){ setTimeout(r, Math.min(8000, a.ms||600)); }); return { ok:true, text:'等完了' }; }
+    if(name==='screenshot'){
+      var rs2 = await pa('shot', {w:620});
+      if(!rs2.ok) return { ok:false, text:rs2.err||'截图失败' };
+      lastShot = compressShot(rs2.image);
+      return { ok:true, text:'已截图', image:lastShot };
+    }
+    return { ok:false, text:'没有这个工具' };
+  }
+
+  /* ── 模型调用 ── */
+  function apiUrl(){
+    var b = String(cfg.base||'').replace(/\s/g,'').replace(/\/+$/,'');
+    if(!b) return '';
+    if(/\/chat\/completions$/.test(b)) return b;
+    return b + '/chat/completions';
+  }
+
+  async function askModel(msgs){
+    var url = apiUrl();
+    if(!url) throw new Error('先去设置里填接口地址');
+    if(!cfg.key) throw new Error('先去设置里填 API Key');
+    var body = {
+      model: cfg.model || 'deepseek-chat',
+      messages: msgs,
+      tools: TOOLS,
+      tool_choice: 'auto',
+      temperature: 0.2
+    };
+    var headers = { 'Authorization': 'Bearer ' + cfg.key };
+    var res = await httpPost(url, headers, JSON.stringify(body));
+    if(res.status !== 200){
+      var msg = '';
+      try{ var j = JSON.parse(res.text); msg = (j.error && (j.error.message||j.error)) || j.message || ''; }catch(e){ msg = (res.text||'').slice(0,200); }
+      throw new Error('接口 ' + res.status + (msg ? '：' + msg : ''));
+    }
+    var data;
+    try{ data = JSON.parse(res.text); }catch(e){ throw new Error('接口返回的不是 JSON'); }
+    var choice = data.choices && data.choices[0];
+    if(!choice) throw new Error('接口没给 choices');
+    return choice.message || {};
+  }
+
+  /* ── 后台整理记忆（不打扰主流程） ── */
+  async function askPlain(msgs){
+    var url = apiUrl();
+    if(!url || !cfg.key) return '';
+    var res = await httpPost(url, { 'Authorization':'Bearer ' + cfg.key },
+      JSON.stringify({ model: cfg.model || 'deepseek-chat', messages: msgs, temperature: 0.1 }));
+    if(res.status !== 200) return '';
+    try{
+      var d = JSON.parse(res.text);
+      var ch = d.choices && d.choices[0];
+      return (ch && ch.message && ch.message.content) || '';
+    }catch(e){ return ''; }
+  }
+
+  async function autoRemember(task, answer){
+    try{
+      var convo = '用户：' + task + '\n助手：' + answer;
+      var out = await askPlain([
+        { role:'system', content: MEM.extractPrompt() },
+        { role:'user', content: convo.slice(0, 3000) }
+      ]);
+      var arr = MEM.parseJsonArray(out), n = 0;
+      for(var i = 0; i < arr.length && i < 5; i++){
+        var it = arr[i] || {};
+        if(!it.text) continue;
+        var r = MEM.add({ text: it.text, type: it.type, imp: it.imp, src:'自动' });
+        if(r.ok && !r.dup) n++;
+      }
+      if(n){ toast('顺手记住了 ' + n + ' 条'); renderMem(); }
+    }catch(e){}
+  }
+
+  /* ── 主循环 ── */
+  async function runTask(task){
+    if(busy) return;
+    var mManual = task.match(/^(?:记住|记一下|帮我记住|记下)[：:\s，,]*([\s\S]+)$/);
+    if(mManual && mManual[1]){
+      addMsg('user', task);
+      var r0 = MEM.add({ text:mManual[1], type:'事实', src:'手动', imp:4 });
+      addMsg('ai', r0.dup ? '这条我本来就有。' : '记下了，以后都按这个来。');
+      renderMem(); toast('已写入长期记忆');
+      return;
+    }
+    if(!cfg.key){ openSheet(); toast('先填一下接口和 Key'); return; }
+    busy = true; abort = false;
+    btnSend.textContent = '停'; btnSend.classList.add('stop');
+    $('#hello') && ($('#hello').style.display = 'none');
+    addMsg('user', task);
+    messages.push({ role:'user', content: task });
+    var started = Date.now();
+
+    var think = document.createElement('div');
+    think.className = 'think'; think.textContent = '看着屏幕想…';
+    feed.appendChild(think); toBottom(true);
+
+    var n = 0, finalText = '';
+    try{
+      while(n < (cfg.steps||14)){
+        if(abort){ think.textContent = '已停下。'; break; }
+        n++;
+        think.textContent = '第 ' + n + ' 步 · 想…';
+        var msg;
+        try{ msg = await askModel([{role:'system',content:SYS + MEM.block(task, cfg.memK||5)}].concat(messages)); }
+        catch(err){ think.textContent = ''; addMsg('system', '调用失败：' + err.message); break; }
+
+        var calls = msg.tool_calls || [];
+        if(calls.length === 0){
+          var txt = (msg.content||'').trim() || '（它没说话）';
+          messages.push({ role:'assistant', content: txt });
+          think.remove();
+          addMsg('ai', txt);
+          finalText = txt;
+          break;
+        }
+        // 记录 assistant 的工具调用
+        messages.push({ role:'assistant', content: msg.content || '', tool_calls: calls });
+
+        for(var ci=0; ci<calls.length; ci++){
+          if(abort) break;
+          var call = calls[ci];
+          var fname = call.function && call.function.name;
+          var fargs = {};
+          try{ fargs = JSON.parse((call.function && call.function.arguments) || '{}'); }catch(e){ fargs = {}; }
+          think.textContent = '第 ' + n + ' 步 · ' + fname + '…';
+
+          var stepEl = addStep({ n: n, name: fname, brief: brief(fname, fargs), body: '执行中…' });
+          var out;
+          try{ out = await execTool(fname, fargs); }
+          catch(err){ out = { ok:false, text:'工具出错：' + err.message }; }
+
+          stepDone(stepEl, out.ok, out.text);
+          messages.push({ role:'tool', tool_call_id: call.id, content: out.text });
+
+          if(out.image && cfg.shot){
+            messages.push({ role:'user', content: [
+              { type:'text', text:'（这是刚才的屏幕截图）' },
+              { type:'image_url', image_url:{ url: out.image } }
+            ]});
+          }
+          if(fname === 'ui_dump' && out.ok){
+            lastShot = lastShot || '';
+          }
+        }
+        toBottom();
+      }
+      if(n >= (cfg.steps||14)) { try{ think.remove(); }catch(e){} addMsg('system','到了步数上限，先停在这儿。要接着做就再说一句。'); }
+    }catch(err){
+      try{ think.remove(); }catch(e){}
+      addMsg('system', '出错了：' + (err && err.message ? err.message : err));
+    }
+    try{ think.remove(); }catch(e){}
+    busy = false; btnSend.textContent = '发送'; btnSend.classList.remove('stop');
+    updateStatus();
+    if(finalText && cfg.mem) autoRemember(task, finalText);
+  }
+
+  /* 启动参数注入的配置（am start --es cfg '{"base":...}'） */
+  function pullInjected(){
+    if(!window.__dfzCfg) return;
+    for(var k in window.__dfzCfg){ cfg[k] = window.__dfzCfg[k]; }
+    window.__dfzCfg = null;
+    try{ localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }catch(e){}
+  }
+
+  /* ── 状态 ── */
+  async function updateStatus(){
+    pullInjected();
+    var st = await pa('status', {});
+    var dot = $('#dot'), ask = $('#ask');
+    if(st && st.ok && st.connected){
+      dot.className = 'dot on'; ask.classList.remove('show');
+    }else{
+      dot.className = 'dot off';
+      ask.classList.add('show');
+    }
+    var askN = $('#askN');
+    if(askN){
+      if(st && st.ok && st.connected && !st.notif) askN.classList.add('show');
+      else askN.classList.remove('show');
+    }
+    return st;
+  }
+
+  /* ── 交互 ── */
+  btnSend.addEventListener('click', function(){
+    if(busy){ abort = true; toast('正在停…'); return; }
+    var t = ta.value.trim();
+    if(!t) return;
+    ta.value = ''; ta.style.height = 'auto';
+    runTask(t);
+  });
+  document.addEventListener('focusin', function(e){
+    var t = e.target;
+    if(t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')){
+      try{ if(window.DFZ && DFZ.showKeyboard) DFZ.showKeyboard(); }catch(x){}
+    }
+  });
+  ta.addEventListener('input', function(){
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(120, ta.scrollHeight) + 'px';
+  });
+  ta.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); btnSend.click(); }
+  });
+  document.querySelectorAll('.chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      var q = c.getAttribute('data-q');
+      ta.value = q; btnSend.click();
+    });
+  });
+  $('#chipTest').addEventListener('click', async function(){
+    if(busy) return;
+    var st = await pa('status', {});
+    if(!st.ok || !st.connected){
+      addMsg('system', '无障碍还没开，先去开启再来自检。');
+      $('#ask').classList.add('show');
+      return;
+    }
+    addMsg('system', '自检 · ' + (st.brand||'') + ' ' + (st.model||'') + ' · API ' + st.api + ' · ' + (st.w||'?') + 'x' + (st.h||'?'));
+    var r = await pa('dump', {cap:60});
+    addMsg('system', dumpToText(r));
+    if(st.api >= 30){
+      var sh = await pa('shot', {w:520});
+      addMsg('system', sh.ok ? '截图正常（' + Math.round((sh.image||'').length/1024) + 'KB）' : '截图失败：' + (sh.err||''));
+    }else{
+      addMsg('system', '这台系统（API ' + st.api + '）不支持应用内截图，只能按控件文字操作。');
+    }
+  });
+
+  $('#btnA11y').addEventListener('click', async function(){
+    await pa('a11y_open', {});
+    toast('在列表里找到「大肥猪」打开它');
+  });
+  $('#btnNotif').addEventListener('click', async function(){
+    await pa('notif_open', {});
+    toast('在列表里找到「大肥猪」打开它');
+  });
+  window.addEventListener('focus', function(){ updateStatus(); });
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) updateStatus(); });
+  log.addEventListener('click', function(e){
+    if(e.target === log || e.target === feed) { /* 点空白处收起键盘 */ }
+  });
+
+  /* ── 记忆面板 ── */
+  var meEditing = null;
+  function fmtDate(t){ var d = new Date(t || 0); return (d.getMonth() + 1) + '/' + d.getDate(); }
+  function renderMem(){
+    var box = $('#memList'); if(!box) return;
+    var q = ($('#memQ').value || '').trim();
+    var list = q ? MEM.search(q, 60) : MEM.all().slice().sort(function(a, b){ return (b.pin - a.pin) || (b.t - a.t); });
+    $('#memCount').textContent = MEM.count() + ' 条' + (q ? (' · 命中 ' + list.length) : '');
+    if(!list.length){
+      box.innerHTML = '<div class="mempty">' + (q ? '没搜到相关记忆。' :
+        '还什么都没记。<br>跟它说「记住：我不吃香菜」，或者让它干完活，它会自己拣重要的记。') + '</div>';
+      return;
+    }
+    var h = '';
+    for(var i = 0; i < list.length; i++){
+      var it = list[i];
+      h += '<div class="mrow" data-id="' + it.id + '">'
+        + '<div class="txt">' + esc(it.text)
+        + '<div class="meta">' + esc(it.type) + ' · ' + fmtDate(it.t) + ' · ' + it.imp + '级' + (it.src ? ' · ' + esc(it.src) : '') + '</div></div>'
+        + '<div class="ops">'
+        + '<button data-act="pin" class="' + (it.pin ? 'on' : '') + '">' + (it.pin ? '★' : '☆') + '</button>'
+        + '<button data-act="edit">✎</button>'
+        + '<button data-act="del">×</button>'
+        + '</div></div>';
+    }
+    box.innerHTML = h;
+  }
+  function openMem(){ renderMem(); $('#memSheet').classList.add('show'); }
+  function closeMem(){ $('#memSheet').classList.remove('show'); }
+  function openEdit(it){
+    meEditing = it || null;
+    $('#meTitle').textContent = it ? '编辑记忆' : '加一条记忆';
+    $('#meText').value = it ? it.text : '';
+    $('#meType').value = it ? (it.type || '事实') : '事实';
+    $('#meImp').value = it ? (it.imp || 3) : 3;
+    $('#mePin').className = 'tg' + (it && it.pin ? ' on' : '');
+    $('#memEdit').classList.add('show');
+    setTimeout(function(){ try{ $('#meText').focus(); }catch(e){} }, 120);
+  }
+  function closeEdit(){ $('#memEdit').classList.remove('show'); }
+
+  $('#btnMem').addEventListener('click', openMem);
+  $('#memMask').addEventListener('click', closeMem);
+  $('#editMask').addEventListener('click', closeEdit);
+  $('#memQ').addEventListener('input', function(){
+    clearTimeout(renderMem._t);
+    renderMem._t = setTimeout(renderMem, 180);
+  });
+  $('#memList').addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
+    if(!btn) return;
+    var row = btn.closest('.mrow'); if(!row) return;
+    var id = row.getAttribute('data-id'), act = btn.getAttribute('data-act');
+    var it = null, all = MEM.all();
+    for(var i = 0; i < all.length; i++) if(all[i].id === id) it = all[i];
+    if(!it) return;
+    if(act === 'pin'){ MEM.update(id, { pin: !it.pin }); renderMem(); }
+    else if(act === 'del'){ MEM.del(id); renderMem(); toast('删了'); }
+    else if(act === 'edit'){ openEdit(it); }
+  });
+  $('#memAdd').addEventListener('click', function(){ openEdit(null); });
+  $('#memExport').addEventListener('click', async function(){
+    var txt = JSON.stringify({ ver:1, items: MEM.all() }, null, 1);
+    var r = await pa('clipset', { text: txt });
+    toast(r.ok ? '已复制到剪贴板' : '复制失败');
+  });
+  $('#memClear').addEventListener('click', function(){
+    var b = this;
+    if(b.getAttribute('data-arm') === '1'){
+      MEM.clear(); b.removeAttribute('data-arm'); b.textContent = '清空'; renderMem(); toast('已清空');
+    }else{
+      b.setAttribute('data-arm', '1'); b.textContent = '再点一次清空';
+      setTimeout(function(){ b.removeAttribute('data-arm'); b.textContent = '清空'; }, 3000);
+    }
+  });
+  $('#mePin').addEventListener('click', function(){ this.classList.toggle('on'); });
+  $('#meSave').addEventListener('click', function(){
+    var text = $('#meText').value.trim();
+    if(!text){ toast('先写点内容'); return; }
+    var imp = Math.max(1, Math.min(5, parseInt($('#meImp').value, 10) || 3));
+    var pin = $('#mePin').classList.contains('on');
+    if(meEditing){ MEM.update(meEditing.id, { text: text, type: $('#meType').value, imp: imp, pin: pin }); }
+    else { MEM.add({ text: text, type: $('#meType').value, imp: imp, pin: pin, src:'手动' }); }
+    closeEdit(); renderMem(); toast('存好了');
+  });
+
+  /* ── 设置 ── */
+  function openSheet(){
+    $('#fBase').value = cfg.base || '';
+    $('#fKey').value = cfg.key || '';
+    $('#fModel').value = cfg.model || '';
+    $('#fSteps').value = cfg.steps || 14;
+    $('#tgShot').className = 'tg' + (cfg.shot ? ' on' : '');
+    $('#tgSay').className = 'tg' + (cfg.say ? ' on' : '');
+    $('#tgMem').className = 'tg' + (cfg.mem !== false ? ' on' : '');
+    $('#fMemK').value = (cfg.memK == null ? 5 : cfg.memK);
+    $('#sheet').classList.add('show');
+  }
+  function closeSheet(){ $('#sheet').classList.remove('show'); }
+  $('#btnCfg').addEventListener('click', openSheet);
+  $('#mask').addEventListener('click', closeSheet);
+  document.querySelectorAll('.chip[data-base]').forEach(function(c){
+    c.addEventListener('click', function(){
+      $('#fBase').value = c.getAttribute('data-base');
+      $('#fModel').value = c.getAttribute('data-model');
+      $('#fKey').focus();
+    });
+  });
+  $('#tgShot').addEventListener('click', function(){ this.classList.toggle('on'); });
+  $('#tgSay').addEventListener('click', function(){ this.classList.toggle('on'); });
+  $('#tgMem').addEventListener('click', function(){ this.classList.toggle('on'); });
+  $('#btnSave').addEventListener('click', function(){
+    cfg.base = $('#fBase').value.trim() || 'https://api.deepseek.com/v1';
+    cfg.key = $('#fKey').value.trim();
+    cfg.model = $('#fModel').value.trim() || 'deepseek-chat';
+    var s = parseInt($('#fSteps').value, 10); cfg.steps = (s >= 4 && s <= 40) ? s : 14;
+    cfg.shot = $('#tgShot').classList.contains('on');
+    cfg.say = $('#tgSay').classList.contains('on');
+    cfg.mem = $('#tgMem').classList.contains('on');
+    var mk = parseInt($('#fMemK').value, 10); cfg.memK = (mk >= 0 && mk <= 12) ? mk : 5;
+    try{ localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }catch(e){}
+    closeSheet(); toast('已保存'); updateStatus();
+  });
+  window.__dfzBack = function(){
+    if($('#memEdit').classList.contains('show')){ closeEdit(); return true; }
+    if($('#memSheet').classList.contains('show')){ closeMem(); return true; }
+    if($('#sheet').classList.contains('show')){ closeSheet(); return true; }
+    if(busy){ abort = true; return true; }
+    return false;
+  };
+
+  var q0 = '';
+  try{ q0 = new URLSearchParams(location.search).get('q') || ''; }catch(e){}
+  if(q0){ ta.value = q0; try{ ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; }catch(e){} }
+  renderMem();
+  updateStatus();
+  setInterval(function(){ if(!busy) updateStatus(); }, 4000);
+})();
+</script>
+</body>
+</html>

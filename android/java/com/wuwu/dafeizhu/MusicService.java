@@ -52,6 +52,7 @@ public class MusicService extends Service {
     static void play(Context ctx, List<MediaItem> list, int pos) {
         pending = new ArrayList<>(list);
         pendingPos = Math.max(0, pos);
+        IslandService.ensure(ctx);
         Intent i = new Intent(ctx, MusicService.class).setAction(ACTION_PLAY);
         if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
         else ctx.startService(i);
@@ -368,6 +369,10 @@ public class MusicService extends Service {
     }
 
     private void notifyUi() {
+        MediaItem it = current();
+        if (it != null) {
+            NowPlaying.push(it.title, it.artist, isPlaying(), position(), duration(), false);
+        }
         if (listener != null) handler.post(listener);
     }
 

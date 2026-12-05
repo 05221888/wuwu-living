@@ -61,6 +61,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         build();
+        IslandService.ensure(this);
+        // 前台标记：App 在前台时不重复显示（页面自己有控件），退到后台由服务接管显示
         MusicService.listener = () -> runOnUiThread(this::syncMini);
         ui.post(tick);
         switchTab(TAB_MUSIC);

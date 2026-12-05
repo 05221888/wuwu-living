@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>搜磁力 · 大肥猪</title>
+<style>
+  :root{
+    --bg:#f7f3ec; --card:#fffdfa; --ink:#3a332c; --muted:#8d8578; --line:#eee5d8;
+    --accent:#e79a6b; --accent-soft:#f7e3d8; --ok:#5f9e6b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;
+    font:15px/1.5 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    padding:0 14px 40px}
+  #list{flex:1 0 auto}
+  header{display:flex;align-items:center;gap:10px;padding:14px 2px 8px}
+  /* 返回客厅：与听音乐房间一致的精修胶囊 */
+  .hall-link{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;text-decoration:none;color:#6f685c;
+    font-size:12.5px;letter-spacing:.04em;padding:6px 10px 6px 7px;border-radius:99px;background:rgba(27,24,19,.05);
+    border:1px solid rgba(27,24,19,.08);-webkit-tap-highlight-color:transparent;transition:background .16s ease,border-color .16s ease,color .16s ease}
+  .hall-link svg{width:15px;height:15px;flex:0 0 auto}
+  .hall-link:active{background:rgba(201,120,70,.14);border-color:rgba(201,120,70,.26);color:#b8501f}
+  header h1{font-size:18px;margin:0;font-weight:600;flex:1}
+  .pill{font-size:11.5px;color:var(--muted);background:var(--card);border:1px solid var(--line);
+    padding:4px 9px;border-radius:999px}
+  .bar{display:flex;gap:8px;margin:10px 0 8px}
+  .bar input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:12px 14px;font-size:15px;color:var(--ink);outline:none}
+  .bar input::placeholder{color:#b9b0a2}
+  .bar input:focus{border-color:var(--accent)}
+  .bar .go{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:0 18px;font-size:15px;font-weight:600}
+  .bar .go:disabled{opacity:.55}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .chip{font-size:11.5px;color:var(--muted);background:var(--card);border:1px solid var(--line);
+    padding:3px 8px;border-radius:999px;white-space:nowrap}
+  .chip b{color:var(--accent);font-weight:600}
+  .stat{color:var(--muted);font-size:12.5px;margin:2px 2px 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 13px;
+    margin-bottom:10px;display:flex;gap:10px;align-items:flex-start}
+  .card .body{flex:1;min-width:0}
+  .card h3{margin:0 0 6px;font-size:14.5px;font-weight:600;line-height:1.4;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);align-items:center}
+  .tag{background:var(--accent-soft);color:#a9703f;border-radius:6px;padding:1px 6px;font-size:11px}
+  .tag.s{background:#e8f3e9;color:#4d8a5a}
+  .act{background:var(--accent-soft);color:#a9703f;border:0;border-radius:11px;
+    padding:9px 12px;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .act.on{background:#e8f3e9;color:#4d8a5a}
+  .empty{color:var(--muted);text-align:center;padding:54px 12px;font-size:13.5px;line-height:1.9}
+  .loading{color:var(--muted);text-align:center;padding:36px 0;font-size:13px}
+  .filters{display:none;gap:6px;flex-wrap:nowrap;overflow-x:auto;margin:0 0 10px;
+    padding-bottom:2px;-webkit-overflow-scrolling:touch}
+  .filters::-webkit-scrollbar{display:none}
+  .filters.on{display:flex}
+  .fbtn{flex:0 0 auto}
+  .statrow{display:flex;align-items:center;gap:8px;margin:2px 2px 10px}
+  .statrow .stat{margin:0;flex:1;min-width:0}
+  .sortbtn{flex:0 0 auto;font-size:12px;color:#a9703f;background:var(--accent-soft);border:0;
+    border-radius:999px;padding:5px 10px}
+  .fbtn{font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);
+    padding:5px 10px;border-radius:999px}
+  .fbtn.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .hint{margin-top:auto;color:#a49a8a;font-size:11.5px;margin-top:14px;line-height:1.8}
+  .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#3a332c;color:#fff;
+    font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;max-width:80%}
+  .toast.on{opacity:1}
+
+  /* ══ 精修：顶栏与搜索 ══ */
+  header{gap:0;padding:14px 2px 10px;align-items:center}
+  header h1{font-size:20px;letter-spacing:.01em;margin:0 0 0 12px;font-weight:600}
+  .bar{gap:0;margin:10px 0 10px;align-items:center;
+    background:#fffdfa;border:1px solid rgba(27,24,19,.09);border-radius:15px;padding:4px;
+    box-shadow:0 4px 14px rgba(120,96,66,.05)}
+  .bar input{height:38px;border:0;background:transparent;border-radius:11px;padding:0 12px;font-size:14.5px}
+  .bar input:focus{border:0}
+  .bar .go{height:38px;border-radius:11px;padding:0 17px;margin-left:6px;font-size:13.5px;font-weight:600;
+    background:linear-gradient(180deg,#ff7a45,#e9541f);box-shadow:0 6px 14px rgba(233,84,31,.22)}
+
+/* 胶囊微调：箭头与文字留气口 */
+.hall-link{padding-left:8px;padding-right:11px}
+.hall-link svg{width:14px;height:14px;margin-right:3px}
+
+/* 空列表：居中一句提示，别让页面空成一片 */
+#list:empty{display:flex;align-items:center;justify-content:center;min-height:46vh}
+#list:empty::after{content:'先搜个片名，结果会按热度排好，点开就能拿磁力。';color:#b8afa0;font-size:13.5px;
+  letter-spacing:.03em;text-align:center;line-height:1.9;max-width:250px}
+/* 排序按钮收敛成素净小胶囊 */
+.sortbtn{color:#6f685c!important;background:#fffdfa!important;border:1px solid rgba(27,24,19,.09)!important;
+  border-radius:99px!important;padding:6px 12px!important;font-size:12px!important}
+/* ══ 测活 / 收藏 ══ */
+.card{align-items:stretch}
+.card .side{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;justify-content:center}
+.card .act{min-width:60px}
+.card .side .act{height:34px;display:flex;align-items:center;justify-content:center;padding:0 10px}
+.act.ghost{background:#fffdfa;border:1px solid rgba(27,24,19,.1);color:#8d8578;font-weight:500}
+.act.star{background:#fffdfa;border:1px solid rgba(27,24,19,.1);color:#b9b0a2;font-weight:600;font-size:13px}
+.act.star.on{background:#fdf4e2;border-color:#e9c98a;color:#c08a2e}
+.live{font-size:11px;border-radius:6px;padding:1px 7px;background:#f2ece1;color:#9b9285;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.live.ok{background:#e8f3e9;color:#4d8a5a}
+.live.warn{background:#fdf3e3;color:#b4813f}
+.live.bad{background:#fbe9e6;color:#c2564a}
+.live.busy{opacity:.55}
+.live.none{background:#f2ece1;color:#a89f90}
+
+/* 收藏抽屉 */
+.mask{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(28,24,18,.32);opacity:0;
+  pointer-events:none;transition:.2s;z-index:40}
+.mask.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:#fffdfa;border-radius:20px 20px 0 0;
+  box-shadow:0 -12px 40px rgba(60,45,25,.2);transform:translateY(103%);transition:transform .24s ease;
+  max-height:74vh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.on{transform:none}
+.sheet .sh-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.sheet .sh-head b{font-size:15px;font-weight:600}
+.sheet .sh-head .cnt{font-size:11.5px;color:var(--muted);background:#f4efe6;border-radius:999px;padding:2px 8px}
+.sheet .sh-head .x{margin-left:auto;border:0;background:transparent;font-size:13px;color:var(--muted);padding:6px 4px}
+.sheet .sh-body{overflow-y:auto;padding:8px 12px 16px;-webkit-overflow-scrolling:touch}
+.fav{display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid rgba(27,24,19,.06)}
+.fav:last-child{border-bottom:0}
+.fav .fb{flex:1;min-width:0}
+.fav .ft{font-size:13.5px;line-height:1.45;margin:0 0 4px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.fav .fm{font-size:11px;color:var(--muted)}
+.fav .fa{display:flex;flex-direction:column;gap:6px}
+.fav .fa button{font-size:11.5px;border-radius:9px;padding:6px 9px;border:1px solid rgba(27,24,19,.1);
+  background:#fffdfa;color:#6f685c;white-space:nowrap}
+.fav .fa button.del{color:#c2564a;border-color:rgba(194,86,74,.24)}
+.fav-empty{color:#b8afa0;font-size:13px;text-align:center;padding:34px 10px;line-height:1.9}
+
+/* 页脚说明：细线分隔 + 居中 */
+.hint{margin-top:16px;padding-top:14px;border-top:1px solid rgba(27,24,19,.07);
+  font-size:11.5px;color:#a89f90;line-height:1.75;text-align:center}
+</style>
+<script src="core.js"></script>
+<script src="server.js"></script>
+</head>
+<body>
+<header>
+  <a class="hall-link" href="/" aria-label="返回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg><span>客厅</span></a>
+  <h1>搜磁力</h1>
+</header>
+
+<div class="bar">
+  <input id="kw" placeholder="片名 / 关键词，中英文都行" autocomplete="off">
+  <button class="go" id="go">搜</button>
+</div>
+
+<div class="statrow"><div class="stat" id="stat">输入片名，搜完按热度排好。</div>
+  <button class="sortbtn" id="probeAll">测活</button>
+  <button class="sortbtn" id="favBtn">★ 收藏 <b id="favN">0</b></button>
+  <button class="sortbtn" id="sortBtn">综合 ↓</button></div>
+<div class="filters" id="filters"></div>
+<div id="list"></div>
+<div class="hint">结果来自公开索引站，点「复制」拿磁力，再交给手机上的下载器；也可以直接点开调用。</div>
+<div class="toast" id="toast"></div>
+<div class="mask" id="favMask"></div>
+<div class="sheet" id="favSheet">
+  <div class="sh-head"><b>★ 我的收藏</b><span class="cnt" id="favCnt">0</span>
+    <button class="x" id="favClose">收起</button></div>
+  <div class="sh-body" id="favBody"></div>
+</div>
+
+<script>
+  var $ = function (s) { return document.querySelector(s); };
+  var busy = false;
+
+  function toast(t) {
+    var el = $('#toast');
+    el.textContent = t;
+    el.classList.add('on');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove('on'); }, 1800);
+  }
+
+  /* ══ 本地小仓库：收藏 + 测活结果，都落在 localStorage，重开 App 还在 ══ */
+  var FAV_KEY = 'dfz_mag_fav_v1';
+  var ALIVE_KEY = 'dfz_mag_alive_v1';
+
+  function readJson(k, dft) {
+    try {
+      var v = JSON.parse(localStorage.getItem(k) || 'null');
+      return v == null ? dft : v;
+    } catch (e) { return dft; }
+  }
+  function writeJson(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+  }
+
+  var favs = readJson(FAV_KEY, []);
+  if (!Array.isArray(favs)) favs = [];
+  var ALIVE = readJson(ALIVE_KEY, {});
+  if (!ALIVE || typeof ALIVE !== 'object') ALIVE = {};
+  var PROBING = {};
+
+  function hashOf(m) {
+    try { return (window.MAG && MAG.hashFromMagnet) ? String(MAG.hashFromMagnet(m) || '').toUpperCase() : ''; }
+    catch (e) { return ''; }
+  }
+  function favIndex(m) {
+    var h = hashOf(m), i;
+    if (!h) return -1;
+    for (i = 0; i < favs.length; i++) if (favs[i].hash === h) return i;
+    return -1;
+  }
+  function favCount() {
+    var b = $('#favN'); if (b) b.textContent = favs.length;
+    var c = $('#favCnt'); if (c) c.textContent = favs.length + ' 条';
+  }
+  function saveFavs() { writeJson(FAV_KEY, favs); favCount(); renderFavs(); }
+  function saveAlive() { writeJson(ALIVE_KEY, ALIVE); }
+
+  function toggleFav(it) {
+    var h = hashOf(it.magnet);
+    if (!h) { toast('这条磁力解析不出 infoHash'); return; }
+    var i = favIndex(it.magnet);
+    if (i >= 0) {
+      favs.splice(i, 1);
+      toast('已取消收藏');
+    } else {
+      favs.unshift({
+        hash: h, title: it.title, magnet: it.magnet,
+        sizeText: it.sizeText || '', sourceLabel: it.sourceLabel || '', cat: it.cat || '',
+        at: Date.now()
+      });
+      toast('★ 已收藏');
+    }
+    saveFavs();
+    if (fType === '@fav') apply();
+    else { paintStars(); buildFilters(all); }
+  }
+
+  /* ══ 测活 ══ */
+  var LIVE_TEXT = {
+    healthy: ['● 活', 'ok'], ok: ['● 活', 'ok'], weak: ['● 慢', 'warn'],
+    leeching: ['● 等种', 'warn'], dead: ['● 死', 'bad'], unknown: ['● 未知', 'none']
+  };
+
+  function paintChip(el, a) {
+    if (!el) return;
+    if (!a) { el.textContent = '测活'; el.className = 'live none'; el.title = '点一下查这条还有没有种'; return; }
+    var t = LIVE_TEXT[a.level] || LIVE_TEXT.unknown;
+    var txt = t[0];
+    if (a.seeders != null && a.level !== 'dead') txt += ' ' + a.seeders;
+    el.textContent = txt;
+    el.className = 'live ' + t[1];
+    el.title = (a.verdict || '') + (a.responders ? ' · ' + a.responders + ' 个 tracker 回了' : '');
+  }
+
+  function refreshChip(h) {
+    var list = document.querySelectorAll('[data-lh="' + h + '"]');
+    for (var i = 0; i < list.length; i++) paintChip(list[i], ALIVE[h]);
+  }
+
+  function probeOne(it) {
+    var h = hashOf(it.magnet);
+    if (!h) { toast('这条磁力解析不出 infoHash'); return Promise.resolve(null); }
+    if (PROBING[h]) return PROBING[h];
+    refreshChipBusy(h);
+    var p = window.MAG.probeAlive(h, {
+      fetcher: window.__magFetcher, trackers: 5, deadlineMs: 6000
+    }).then(function (a) {
+      delete PROBING[h];
+      a = a || { level: 'unknown', ok: false, verdict: '没问到' };
+      a.ts = Date.now();
+      ALIVE[h] = a;
+      saveAlive();
+      if (it.seeders == null && a.seeders != null) it.seeders = a.seeders;
+      refreshChip(h);
+      return a;
+    }, function (e) {
+      delete PROBING[h];
+      ALIVE[h] = { level: 'unknown', ok: false, verdict: (e && e.message) || '测活失败', ts: Date.now() };
+      saveAlive();
+      refreshChip(h);
+      return null;
+    });
+    PROBING[h] = p;
+    return p;
+  }
+
+  function refreshChipBusy(h) {
+    var list = document.querySelectorAll('[data-lh="' + h + '"]');
+    for (var i = 0; i < list.length; i++) { list[i].textContent = '测活中…'; list[i].className = 'live busy'; }
+  }
+
+  /* 批量测活：一次最多补 12 条没测过的，3 条并发，别把手机流量和 tracker 打爆 */
+  async function probeBatch() {
+    var items = view().filter(function (it) {
+      var h = hashOf(it.magnet);
+      return h && !PROBING[h] && !ALIVE[h];
+    });
+    if (!items.length) {
+      items = view().filter(function (it) { return hashOf(it.magnet); }).slice(0, 6);
+      if (!items.length) { toast('先搜点东西再测'); return; }
+    }
+    items = items.slice(0, 12);
+    var done = 0, t0 = Date.now();
+    var stat = $('#stat'), base = statBase;
+    var btn = $('#probeAll'); btn.disabled = true;
+    async function worker() {
+      while (items.length) {
+        var it = items.shift();
+        await probeOne(it);
+        done++;
+        stat.textContent = '测活中 ' + done + ' 条…';
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    btn.disabled = false;
+    stat.textContent = base + ' · 测了 ' + done + ' 条 · ' + ((Date.now() - t0) / 1000).toFixed(1) + 's';
+    buildFilters(all);
+  }
+
+  /* ══ 收藏抽屉 ══ */
+  function renderFavs() {
+    var box = $('#favBody');
+    if (!box) return;
+    if (!favs.length) {
+      box.innerHTML = '<div class="fav-empty">还没有收藏。<br>搜到想要的，点结果右边的「☆」。</div>';
+      return;
+    }
+    box.innerHTML = '';
+    favs.forEach(function (f) {
+      var d = document.createElement('div');
+      d.className = 'fav';
+      d.innerHTML = '<div class="fb"><p class="ft"></p><div class="fm"></div></div>' +
+        '<div class="fa"><button class="cp">复制</button><button class="del">删除</button></div>';
+      d.querySelector('.ft').textContent = f.title || '(无标题)';
+      var a = ALIVE[f.hash];
+      var live = a ? ((LIVE_TEXT[a.level] || LIVE_TEXT.unknown)[0] + (a.seeders != null ? ' ' + a.seeders : '')) : '';
+      d.querySelector('.fm').textContent = [f.sizeText, f.sourceLabel, live].filter(Boolean).join(' · ');
+      d.querySelector('.cp').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (window.DFZ && window.DFZ.copy) window.DFZ.copy(f.magnet);
+        toast('磁力已复制');
+      });
+      d.querySelector('.del').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var i = favIndex(f.magnet);
+        if (i >= 0) {
+          favs.splice(i, 1);
+          saveFavs();
+          if (fType === '@fav') apply();
+          else { paintStars(); buildFilters(all); }
+          toast('已删除');
+        }
+      });
+      d.addEventListener('click', function () {
+        if (window.DFZ && window.DFZ.openMagnet) window.DFZ.openMagnet(f.magnet);
+        else toast('手机里没有可调用的下载器');
+      });
+      box.appendChild(d);
+    });
+  }
+
+  function openFavs(on) {
+    try { if (window.DFZ && DFZ.petHide) DFZ.petHide(on); } catch (e) {}
+    $('#favSheet').classList.toggle('on', on);
+    $('#favMask').classList.toggle('on', on);
+    if (on) renderFavs();
+  }
+
+  /* ══ 列表 ══ */
+  function card(it, i) {
+    var d = document.createElement('div');
+    d.className = 'card';
+    var h = hashOf(it.magnet);
+    if (h) d.setAttribute('data-h', h);
+    var seed = it.seeders == null ? '' :
+      '<span class="tag s">' + (it.seeders >= 1000 ? (it.seeders / 1000).toFixed(1) + 'k' : it.seeders) + ' 种</span>';
+    d.innerHTML =
+      '<div class="body"><h3></h3><div class="meta">' +
+        '<span class="tag"></span>' + seed +
+        '<span class="live none"' + (h ? ' data-lh="' + h + '"' : '') + '>测活</span>' +
+        '<span class="sz"></span>' +
+      '</div></div>' +
+      '<div class="side"><button class="act star">☆</button><button class="act">复制</button></div>';
+
+    d.querySelector('h3').textContent = it.title;
+    var tagEl = d.querySelector('.tag'); if (tagEl) tagEl.style.display = 'none';
+    d.querySelector('.sz').textContent = (it.sizeText && it.sizeText !== '-') ? it.sizeText : '';
+
+    var chip = d.querySelector('.live');
+    paintChip(chip, h ? ALIVE[h] : null);
+    chip.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      probeOne(it).then(function () { paintChip(chip, h ? ALIVE[h] : null); });
+    });
+
+    var starBtn = d.querySelector('.star');
+    var on = favIndex(it.magnet) >= 0;
+    starBtn.textContent = on ? '★' : '☆';
+    starBtn.classList.toggle('on', on);
+    starBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      toggleFav(it);
+      var now = favIndex(it.magnet) >= 0;
+      starBtn.textContent = now ? '★' : '☆';
+      starBtn.classList.toggle('on', now);
+    });
+
+    var btn = d.querySelector('.side .act:last-child');
+    var copied = false;
+    function pick() {
+      if (!copied) {
+        if (window.DFZ && window.DFZ.copy) window.DFZ.copy(it.magnet);
+        toast('磁力已复制');
+        copied = true;
+        btn.textContent = '打开';
+        btn.classList.add('ghost');
+      } else if (window.DFZ && window.DFZ.openMagnet) {
+        window.DFZ.openMagnet(it.magnet);
+      } else {
+        toast('手机里没有可调用的下载器');
+      }
+    }
+    d.addEventListener('click', pick);
+    btn.addEventListener('click', function (ev) { ev.stopPropagation(); pick(); });
+    return d;
+  }
+
+  function paintStars() {
+    var cards = document.querySelectorAll('#list .card');
+    for (var i = 0; i < cards.length; i++) {
+      var h = cards[i].getAttribute('data-h') || '';
+      var s = cards[i].querySelector('.star');
+      if (!s) continue;
+      var on = false;
+      for (var k = 0; k < favs.length; k++) if (favs[k].hash === h) { on = true; break; }
+      s.textContent = on ? '★' : '☆';
+      s.classList.toggle('on', on);
+    }
+  }
+
+  var all = [];
+  var statBase = '';
+  var fType = '';
+  var fSort = 'rel';
+  var TYPES = ['', '影视', '剧集', '番剧', '音乐', '书籍', '漫画'];
+  var SORTS = [['rel', '综合 ↓'], ['seed', '做种 ↓'], ['size', '体积 ↓']];
+
+  function buildFilters(items) {
+    var box = $('#filters');
+    var have = {};
+    items.forEach(function (it) { if (it.cat) have[it.cat] = 1; });
+    var html = '';
+    TYPES.forEach(function (t) {
+      if (t && !have[t]) return;
+      html += '<button class="fbtn' + (fType === t ? ' sel' : '') + '" data-t="' + t + '">' + (t || '全部') + '</button>';
+    });
+    if (favs.length) {
+      html += '<button class="fbtn' + (fType === '@fav' ? ' sel' : '') + '" data-t="@fav">★ 收藏 ' + favs.length + '</button>';
+    }
+    var sb = $('#sortBtn');
+    for (var k = 0; k < SORTS.length; k++) if (SORTS[k][0] === fSort) sb.textContent = SORTS[k][1];
+    box.innerHTML = html;
+    box.classList.add('on');
+    box.querySelectorAll('.fbtn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        fType = b.dataset.t || '';
+        apply();
+      });
+    });
+    favCount();
+  }
+
+  function view() {
+    var out = all;
+    if (fType === '@fav') {
+      out = all.filter(function (it) { return favIndex(it.magnet) >= 0; });
+    } else if (fType) {
+      out = all.filter(function (it) { return it.cat === fType; });
+    }
+    if (fSort === 'seed') out = out.slice().sort(function (a, b) { return (b.seeders == null ? -1 : b.seeders) - (a.seeders == null ? -1 : a.seeders); });
+    else if (fSort === 'size') out = out.slice().sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
+    return out;
+  }
+
+  function apply() {
+    var items = view();
+    buildFilters(all);
+    $('#list').innerHTML = '';
+    if (statBase) $('#stat').textContent = statBase + (items.length !== all.length ? ' · 筛出 ' + items.length : '');
+    if (!items.length) {
+      if (fType === '@fav') {
+        $('#list').innerHTML = '<div class="empty">收藏里还没有这部片。<br>点结果右边的「☆」就能存下来。</div>';
+      } else {
+        $('#list').innerHTML = '<div class="empty">没搜到。换个关键词，中文/英文/繁体都试试。</div>';
+      }
+      return;
+    }
+    for (var i = 0; i < items.length; i++) $('#list').appendChild(card(items[i], i));
+  }
+
+  function render(items) {
+    all = items || [];
+    apply();
+    scheduleAutoProbe();
+  }
+
+  /* 测活自动化：搜完自己挑没测过的前 10 条悄悄测，2 条并发，不挡列表 */
+  var autoTimer = 0;
+  function scheduleAutoProbe() {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(function () {
+      var todo = all.filter(function (it) {
+        var h = hashOf(it.magnet);
+        return h && !ALIVE[h] && !PROBING[h];
+      }).slice(0, 10);
+      if (!todo.length) return;
+      async function w() {
+        while (todo.length) await probeOne(todo.shift());
+      }
+      Promise.all([w(), w()]).then(function () { buildFilters(all); });
+    }, 1200);
+  }
+
+  window.__dfzPartial = function (items) {
+    if (!busy) return;
+    if (!items || !items.length) return;
+    render(items);
+    statBase = items.length + ' 条（还在收…）';
+    $('#stat').textContent = statBase;
+  };
+
+  async function doSearch() {
+    var kw = $('#kw').value.trim();
+    if (!kw || busy) return;
+    busy = true;
+    $('#go').disabled = true;
+    $('#stat').textContent = '并行搜索中…';
+    $('#list').innerHTML = '<div class="loading">正在向各站点要结果…</div>';
+    try {
+      var r = await window.__magnetApi('/api/search', 'kw=' + encodeURIComponent(kw));
+      busy = false;
+      statBase = r.count + ' 条 · ' + (r.ms / 1000).toFixed(1) + 's';
+      if (!r.items.length) {
+        $('#list').innerHTML = '<div class="empty">没搜到。换个关键词，中文/英文/繁体都试试。</div>';
+      } else {
+        render(r.items);
+      }
+    } catch (e) {
+      busy = false;
+      $('#stat').textContent = '没搜成';
+      $('#list').innerHTML = '<div class="empty">' + (e && e.message || '请求失败') + '</div>';
+    } finally {
+      busy = false;
+      $('#go').disabled = false;
+    }
+  }
+
+  $('#sortBtn').addEventListener('click', function () {
+    var i = 0;
+    for (var k = 0; k < SORTS.length; k++) if (SORTS[k][0] === fSort) i = k;
+    fSort = SORTS[(i + 1) % SORTS.length][0];
+    apply();
+  });
+  $('#probeAll').addEventListener('click', probeBatch);
+  $('#favBtn').addEventListener('click', function () { openFavs(true); });
+  $('#favClose').addEventListener('click', function () { openFavs(false); });
+  $('#favMask').addEventListener('click', function () { openFavs(false); });
+  $('#go').addEventListener('click', doSearch);
+  $('#kw').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); doSearch(); }
+  });
+  favCount();
+  var q0 = new URLSearchParams(location.search).get('q');
+  if (q0) { $('#kw').value = q0; doSearch(); }
+</script>
+</body>
+</html>

@@ -376,6 +376,8 @@
     const name = String(v.title || v.series_title || '').trim();
     if (!name) return null;
     const eps = Number(v.episode_cnt || 0);
+    // 榜单条目自带「新剧 / 爆剧」角标，排序时给新剧加权（看着比按热度排更活）
+    const tag = String((v.tag_info && v.tag_info.text) || '');
     return {
       id: sid, source: HG_ID, sourceName: HG_NAME, name: name,
       sub: '', year: '', area: '', type: String(v.category || ''),
@@ -384,9 +386,37 @@
       score: String(v.score || ''),
       // 红果没有单独给「收藏数」，播放量就是它的热度口径，评分当质量分
       heat: Number(v.play_cnt || 0),
+      total: eps,
+      isNew: /新剧/.test(tag),
       blurb: String(v.series_intro || v.video_desc || '').slice(0, 160),
       playFrom: '', playUrl: ''
     };
+  }
+
+  /** 题库式扩池：按题材关键词搜一批短剧，转成刷剧用的条目。
+   *  榜单一次只给 30 部，天天同一批；靠这个把池子做到几百部，
+   *  再配合「今天刷过的不再出现」，每次打开才会是新的。 */
+  async function feedSearch(kw, pages) {
+    const r = await search(kw, { pages: pages || 2 });
+    const list = (r && r.list) || [];
+    const out = [];
+    list.forEach(function (x) {
+      if (!x || !x.id || !x.name) return;
+      const m = String(x.remarks || '').match(/全\s*(\d+)\s*集/);
+      out.push({
+        id: String(x.id), source: HG_ID, sourceName: HG_NAME, name: x.name,
+        sub: '', year: '', area: '', type: x.type || '',
+        remarks: x.remarks || '',
+        pic: x.pic || '',
+        score: '',
+        heat: 0,
+        total: m ? Number(m[1]) : 0,
+        isNew: false,
+        blurb: x.blurb || '',
+        playFrom: '', playUrl: ''
+      });
+    });
+    return out;
   }
 
   let feedPromise = null;
@@ -490,6 +520,7 @@
     detail: detail,
     raw: rawDetail,
     recommend: recommend,
+    feedSearch: feedSearch,
     prepare: prepare,
     danmaku: danmaku,
     /** 判定某个地址是不是红果的 */

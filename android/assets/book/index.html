@@ -137,6 +137,8 @@
   #reader.bg-green{background:#e9efe2}
   #reader.bg-night{background:#191713;color:#b8b0a2}
   .rd-inner{max-width:720px;margin:0 auto;padding:78px 26px 150px}
+  /* 整章连续阅读：一整章就是一张长页，上下滑动读到底 */
+  .rd-view{position:static;overflow:visible}
   .rd-title{font-family:"Songti SC",serif;font-size:19px;font-weight:600;margin-bottom:22px;line-height:1.4}
   .rd-body p{font-size:17px;line-height:1.95;text-indent:2em;margin-bottom:14px;letter-spacing:.01em}
   #reader.bg-night .rd-title{color:#d8cfbe}
@@ -207,6 +209,41 @@
 .seg{padding:4px}
 .seg b{border-radius:12px;padding:9px 0}
 .seg b.on{box-shadow:0 4px 12px rgba(233,84,31,.2)}
+
+  /* ── 发现页：番茄书单 ── */
+  .fq-head{display:flex;align-items:flex-end;justify-content:space-between;margin:2px 0 14px}
+  .fq-head h2{font-family:"Songti SC",serif;font-size:19px;font-weight:600;color:var(--ink);letter-spacing:.02em}
+  .fq-head em{display:block;font-style:normal;margin-top:3px;font-size:10.5px;color:var(--faint);letter-spacing:.08em}
+  .fq-refresh{border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:11.5px;border-radius:999px;padding:6px 12px}
+  .fq-sec{margin:16px 0 8px;display:flex;align-items:baseline;justify-content:space-between}
+  .fq-sec b{font-size:15px;font-weight:500;color:var(--ink)}
+  .fq-sec i{font-style:normal;font-size:10.5px;color:var(--faint);letter-spacing:.06em}
+  .fq-rail{display:flex;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:2px 16px 6px;margin:0 -16px}
+  .fq-rail::-webkit-scrollbar{display:none}
+  .fq-card{flex:0 0 auto;width:100px;margin-right:11px}
+  .fq-card .cv{position:relative;width:100%;height:133px;border-radius:10px;overflow:hidden;background:#e8dfcd;box-shadow:0 3px 10px rgba(90,70,40,.10)}
+  .fq-card .cv img{width:100%;height:100%;object-fit:cover;display:block}
+  .fq-card .rk{position:absolute;left:0;top:0;padding:1px 6px;font-size:10px;color:#fff;background:rgba(43,38,34,.55);border-bottom-right-radius:8px}
+  .fq-card .nm{margin-top:6px;font-size:12px;line-height:1.35;color:var(--ink);max-height:2.7em;overflow:hidden}
+  .fq-card .sb{margin-top:2px;font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fq-card .nm.dim{color:var(--faint)}
+  .fq-sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(50,40,25,.22);padding:16px 18px 22px;transform:translateY(105%);transition:transform .26s ease;max-height:82vh;overflow-y:auto}
+  .fq-sheet.show{transform:translateY(0)}
+  .fq-mask{position:fixed;left:0;top:0;right:0;bottom:0;z-index:59;background:rgba(30,24,18,.34);opacity:0;pointer-events:none;transition:opacity .22s}
+  .fq-mask.show{opacity:1;pointer-events:auto}
+  .fq-sheet .top2{display:flex}
+  .fq-sheet .top2 .pv{width:88px;height:117px;border-radius:9px;overflow:hidden;background:#e8dfcd;flex:0 0 auto}
+  .fq-sheet .top2 .pv img{width:100%;height:100%;object-fit:cover;display:block}
+  .fq-sheet .top2 .info{margin-left:13px;min-width:0;flex:1}
+  .fq-sheet .top2 h3{font-size:17px;font-weight:600;line-height:1.35;color:var(--ink);max-height:2.7em;overflow:hidden}
+  .fq-sheet .top2 .au{margin-top:5px;font-size:12px;color:var(--sub)}
+  .fq-sheet .tags{display:flex;flex-wrap:wrap;margin-top:8px}
+  .fq-sheet .tags span{margin:0 6px 6px 0;font-size:10.5px;color:var(--sub);background:var(--cream);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+  .fq-sheet .ab{margin-top:10px;font-size:13px;line-height:1.75;color:var(--sub);max-height:9.5em;overflow-y:auto}
+  .fq-sheet .acts{display:flex;margin-top:14px}
+  .fq-sheet .acts button{flex:1;height:44px;border-radius:12px;font-size:14.5px;border:1px solid var(--line);background:var(--cream);color:var(--ink)}
+  .fq-sheet .acts button.pri{background:var(--accent);border-color:var(--accent);color:#fff;margin-left:10px;flex:1.4}
+  .fq-sheet .x{position:absolute;right:14px;top:10px;width:30px;height:30px;border:0;background:transparent;color:var(--faint);font-size:20px}
 </style>
 </head>
 <body>
@@ -233,9 +270,11 @@
 
 <!-- 阅读器 -->
 <div id="reader">
+  <div class="rd-view">
   <div class="rd-inner">
     <div class="rd-title" id="rdTitle"></div>
     <div class="rd-body" id="rdBody"></div>
+  </div>
   </div>
 </div>
 <div class="rd-bar top" id="rdTop">
@@ -256,10 +295,13 @@
     <div class="t" id="rdShelf">加书架</div>
   </div>
 </div>
+<div class="fq-mask" id="fqMask"></div>
+<div class="fq-sheet" id="fqSheet"></div>
 <div class="toast" id="toast"></div>
 
-<script src="/book/legado.js?v=1"></script>
-<script src="/book/server.js?v=2"></script>
+<script src="/book/legado.js?v=3"></script>
+<script src="/book/fq.js?v=2"></script>
+<script src="/book/server.js?v=5"></script>
 <script>
 (function () {
   var view = document.getElementById('view');
@@ -356,27 +398,160 @@
     view.innerHTML = a.map(function (b) { return cardHtml(b, true); }).join('');
   }
 
-  /* ── 发现 ── */
-  function renderDiscover() {
-    var tops = window.BOOK.tops, cats = window.BOOK.cats;
-    var h = '<div class="sec">排行榜</div><div class="chips">';
-    tops.forEach(function (t) {
-      h += '<b data-top="' + t.k + '"' + (state.kind === 'top' && state.key === t.k ? ' class="on"' : '') + '>' + esc(t.n) + '</b>';
-    });
-    h += '</div><div class="sec">分类</div><div class="chips">';
-    cats.forEach(function (c) {
-      h += '<b data-cat="' + c.k + '"' + (state.kind === 'cat' && state.key === c.k ? ' class="on"' : '') + '>' + esc(c.n) + '</b>';
-    });
-    h += '</div><div id="discoverList"><div class="loading">正在取书…</div></div>';
-    view.innerHTML = h;
+  /* ── 发现：番茄书单 ── */
+  var FQS = { busy: false, turn: 0 };
 
-    var wrap = document.getElementById('discoverList');
-    window.BOOK.discover(state.kind, state.key).then(function (r) {
-      if (!r.items.length) { wrap.innerHTML = '<div class="empty">这一栏暂时没取到书，换一栏试试。</div>'; return; }
-      wrap.innerHTML = r.items.map(function (b) { return cardHtml(b, false); }).join('');
-    }).catch(function () {
-      wrap.innerHTML = '<div class="empty">网络没接上，稍后再试。</div>';
+  function cn(n) {
+    if (n >= 100000000) return (n / 100000000).toFixed(1) + ' 亿';
+    if (n >= 10000) return (n / 10000).toFixed(n >= 100000 ? 0 : 1) + ' 万';
+    return String(n || 0);
+  }
+
+  function fqCardHtml(b) {
+    return '<div class="fq-card" data-fq="' + esc(b.id) + '">'
+      + '<div class="cv">' + (b.cover ? '<img loading="lazy" src="' + esc(b.cover) + '" alt="" onerror="this.style.display=\'none\'">' : '')
+      + (b.pos ? '<span class="rk">' + b.pos + '</span>' : '') + '</div>'
+      + '<div class="nm' + (b.name ? '' : ' dim') + '">' + esc(b.name || '取书名中…') + '</div>'
+      + '<div class="sb">' + esc(b.sub || (b.words ? cn(b.words) + '字' : '')) + '</div>'
+      + '</div>';
+  }
+
+  function renderDiscover() {
+    var h = '<div class="fq-head"><div><h2>番茄书单</h2><em>FANQIE · 按在读与分类推荐</em></div>'
+      + '<button class="fq-refresh" id="fqRefresh">换一批</button></div>'
+      + '<div id="fqFeed"><div class="loading">正在取番茄榜单…</div></div>';
+    view.innerHTML = h;
+    document.getElementById('fqRefresh').onclick = function () { loadFq(true); };
+    loadFq(false);
+  }
+
+  function loadFq(force) {
+    var box = document.getElementById('fqFeed');
+    if (!box || FQS.busy) return;
+    FQS.busy = true;
+    if (force) box.innerHTML = '<div class="loading">换一批…</div>';
+
+    var pool = (window.FQ && window.FQ.all) ? window.FQ.all() : [];
+    if (!pool.length) { box.innerHTML = '<div class="empty">番茄书单没加载上。</div>'; FQS.busy = false; return; }
+    var rows = pool.slice(0, 4);
+    var spare = 4;
+
+    var out = '';
+    rows.forEach(function (r, ri) {
+      out += '<div class="fq-sec"><b id="fqH' + ri + '">' + esc(r.title) + '</b><i id="fqS' + ri + '">' + esc(r.sub) + '</i></div>'
+        + '<div class="fq-rail" id="fqRail' + ri + '"><span class="loading" style="padding:0">…</span></div>';
     });
+    out += '<div class="fq-sec" style="margin-top:22px"><b>找书</b><i>书源里没有的，就去搜索</i></div>'
+      + '<div class="empty" style="padding:0 2px 8px;font-size:12.5px;color:var(--faint)">'
+      + '点任意一本，能看简介，也能直接在九个书源里找同名的来读。</div>';
+    box.innerHTML = out;
+
+    var seq = (FQS.seq = (FQS.seq || 0) + 1);
+
+    function paintRow(r, ri) {
+      var rail = document.getElementById('fqRail' + ri);
+      if (!rail) return;
+      rail.innerHTML = '<span class="loading" style="padding:0">…</span>';
+      window.FQ.rank(r.url).then(function (list) {
+        if (seq !== FQS.seq) return;
+        var six = list.slice(0, 6);
+        if (!six.length) throw new Error('empty');
+        rail.innerHTML = six.map(fqCardHtml).join('');
+        // 书名要另拉书页（榜单里是混淆字），一排六本，限并发 3
+        var cur = 0;
+        function next() {
+          if (cur >= six.length) return;
+          var b = six[cur++];
+          window.FQ.meta(b.id).then(function (m) {
+            if (seq !== FQS.seq) return;
+            b.name = m.name;
+            b.sub = (m.author || m.cat || '') + (m.words ? ' · ' + cn(m.words) + '字' : '');
+            var node = rail.querySelector('[data-fq="' + b.id + '"]');
+            if (node) {
+              var nm = node.querySelector('.nm'), sb = node.querySelector('.sb');
+              nm.textContent = m.name; nm.className = 'nm';
+              sb.textContent = b.sub;
+            }
+          }).catch(function () { }).then(next);
+          if (cur < 3) next();
+        }
+        next();
+      }).catch(function (er) {
+        if (seq !== FQS.seq) return;
+        // 这一栏是空的（番茄偶尔对某个分类不下发数据），拿备用分类顶上
+        console.log('FQFAIL ' + r.title + ' ' + (er && er.message || er));
+        if (spare < pool.length) {
+          var alt = pool[spare++];
+          var hd = document.getElementById('fqH' + ri), sb = document.getElementById('fqS' + ri);
+          if (hd) hd.textContent = alt.title;
+          if (sb) sb.textContent = alt.sub;
+          paintRow(alt, ri);
+          return;
+        }
+        rail.innerHTML = '<div class="empty" style="padding:0;font-size:12.5px">这一栏没取到，点「换一批」试试。</div>';
+      });
+    }
+
+    rows.forEach(function (r, ri) { paintRow(r, ri); });
+    FQS.busy = false;
+  }
+
+  /* 番茄这本书的简介页 */
+  function openFq(id) {
+    var sheet = document.getElementById('fqSheet');
+    var mask = document.getElementById('fqMask');
+    sheet.innerHTML = '<div class="loading" style="padding:26px 0">正在取这本书…</div>';
+    mask.classList.add('show'); sheet.classList.add('show');
+    window.FQ.meta(id).then(function (m) {
+      sheet.innerHTML = '<button class="x" id="fqX">×</button>'
+        + '<div class="top2"><div class="pv">' + (m.cover ? '<img src="' + esc(m.cover) + '" alt="">' : '') + '</div>'
+        + '<div class="info"><h3>' + esc(m.name) + '</h3>'
+        + '<div class="au">' + esc(m.author || '佚名') + '</div>'
+        + '<div class="tags"><span>' + (m.done ? '已完结' : '连载中') + '</span>'
+        + (m.cat ? '<span>' + esc(m.cat) + '</span>' : '')
+        + (m.words ? '<span>' + cn(m.words) + '字</span>' : '')
+        + (m.readers ? '<span>' + cn(m.readers) + '人在读</span>' : '') + '</div></div></div>'
+        + '<div class="ab">' + esc(m.intro || '这本书没有简介。') + '</div>'
+        + '<div class="acts"><button id="fqClose">关掉</button><button class="pri" id="fqRead">去书源里读</button></div>';
+      document.getElementById('fqX').onclick = closeFq;
+      document.getElementById('fqClose').onclick = closeFq;
+      document.getElementById('fqRead').onclick = function () { closeFq(); readFqBook(m); };
+    }).catch(function () {
+      sheet.innerHTML = '<div class="empty" style="padding:24px 4px">这本书的详情没取到，网络可能不通。</div>';
+      setTimeout(closeFq, 1400);
+    });
+  }
+  function closeFq() {
+    document.getElementById('fqSheet').classList.remove('show');
+    document.getElementById('fqMask').classList.remove('show');
+  }
+
+  /* 拿番茄的书名去书源里找同名，找到就直接翻开 */
+  function readFqBook(m) {
+    var target = String(m.name || '').replace(/[\s\[\]【】()（）《》·\-_:：!！?？,，。.]/g, '').toLowerCase();
+    view.innerHTML = '<div class="loading">正在书源里找《' + esc(m.name) + '》…</div>';
+    window.BOOK.search(m.name, function (items) {
+      if (items && items.length) paintFq(items);
+    }).then(function (r) {
+      paintFq(r.items || []);
+    }).catch(function () {
+      view.innerHTML = '<div class="empty"><b>没连上书源</b>网络暂时不通，稍后再试。</div>';
+    });
+
+    function paintFq(items) {
+      var hit = null;
+      for (var i = 0; i < items.length; i++) {
+        var k = String(items[i].name || '').replace(/[\s\[\]【】()（）《》·\-_:：!！?？,，。.]/g, '').toLowerCase();
+        if (k === target || k.indexOf(target) === 0) { hit = items[i]; break; }
+      }
+      if (hit) { openDetail(hit.id); return; }
+      if (!items.length) {
+        view.innerHTML = '<div class="empty"><b>书源里没这本</b>《' + esc(m.name) + '》暂时没有书源收录，换一本来。<br>也可以只输书名前几个字再搜。</div>';
+        return;
+      }
+      view.innerHTML = '<div class="sec">没找到同名，先用这些顶着</div>'
+        + items.slice(0, 12).map(function (b) { return cardHtml(b, false); }).join('');
+    }
   }
 
   /* ── 搜索 ── */
@@ -389,6 +564,7 @@
     var painted = false;
     function paint(items, done) {
       if (seq !== state._seq) return;
+      if (state.detail) return;   // 已经翻开某本书了，后到的搜索结果不许覆盖详情页
       if (!items.length) {
         if (done) view.innerHTML = '<div class="empty"><b>没有找到</b>换个关键词试试，比如只输书名前两个字。</div>';
         return;
@@ -409,6 +585,7 @@
 
   /* ── 详情 ── */
   function openDetail(id) {
+    state._seq = (state._seq || 0) + 1;   // 作废还在跑的搜索，免得它回头把这本书盖掉
     view.innerHTML = '<div class="loading">正在打开…</div>';
     window.BOOK.detail(id).then(function (d) {
       if (!d.chapters.length) { view.innerHTML = '<div class="empty">这本书的目录没取到。</div>'; return; }
@@ -485,6 +662,51 @@
   }
 
   window.onerror = function (m, f, l) { console.log('JSERR ' + m + ' @' + l); };
+
+  /* ── 整章连续阅读：不切页，一整章一张长页，上下滑读到底 ── */
+  function rdEl() { return document.getElementById('reader'); }
+
+  function chapterIdx(i) {
+    var d = state.detail;
+    if (!d) return 0;
+    for (var m = 0; m < d.chapters.length; m++) if (d.chapters[m].i === i) return m;
+    return 0;
+  }
+
+  function updatePos() {
+    var el = document.getElementById('rdPos');
+    if (!el) return;
+    var box = rdEl();
+    var max = box.scrollHeight - box.clientHeight;
+    var pct = max > 40 ? Math.round(box.scrollTop / max * 100) : 100;
+    var d = state.detail;
+    el.textContent = (chapterIdx(rd.chapter) + 1) + ' / ' + (d ? d.total : '?') + '  ·  ' + pct + '%';
+  }
+
+  function hideBars() {
+    document.getElementById('rdTop').classList.add('hide');
+    document.getElementById('rdBot').classList.add('hide');
+  }
+
+  /* 按比例还原阅读位置：ratio 0 = 章首，1 = 章末 */
+  function restore(ratio) {
+    var box = rdEl();
+    var max = box.scrollHeight - box.clientHeight;
+    box.scrollTop = Math.max(0, Math.min(max, (ratio || 0) * max));
+    updatePos();
+  }
+
+  function goChapter(dir) { step(dir); }
+
+  /* 下一章预取：这一章打开时就把下一章正文取好，翻页不用等 */
+  var chCache = Object.create(null);
+  function chKey(id, i) { return id + '#' + i; }
+  function prefetchChapter(id, i) {
+    if (i == null || i === '' || i < 0 || chCache[chKey(id, i)]) return;
+    var k = chKey(id, i);
+    chCache[k] = window.BOOK.content(id, i).catch(function () { delete chCache[k]; });
+  }
+
   function openChapter(i, scrollTop) {
     var d = state.detail;
     if (!d) return;
@@ -494,6 +716,7 @@
 
     var reader = document.getElementById('reader');
     reader.classList.add('show');
+    reader.scrollTop = 0;
     document.body.setAttribute('data-rdopen', '1');
     document.getElementById('rdTop').classList.remove('hide');
     document.getElementById('rdBot').classList.remove('hide');
@@ -501,7 +724,10 @@
     document.getElementById('rdTitle').textContent = ch.t;
     document.getElementById('rdBody').innerHTML = '<p style="color:#a39784;text-indent:0">正在加载…</p>';
 
-    window.BOOK.content(d.id, i).then(function (c) {
+    var ck = chKey(d.id, i);
+    var cReq = chCache[ck] || window.BOOK.content(d.id, i);
+    delete chCache[ck];
+    cReq.then(function (c) {
       document.getElementById('rdTitle').textContent = c.title || ch.t;
       var h = '';
       for (var n = 0; n < c.paras.length; n++) h += '<p>' + esc(c.paras[n]) + '</p>';
@@ -516,17 +742,14 @@
       for (var m = 0; m < d.chapters.length; m++) if (d.chapters[m].i === i) idx = m;
       document.getElementById('rdPos').textContent = (idx + 1) + ' / ' + d.total + '  ·  ' + (c.words || 0) + ' 字';
 
-      var target = scrollTop || 0;
-      if (!target) {
-        var p0 = readPos(d.id);
-        if (p0 && p0.i === i && p0.s > 0.01) {
-          var max0 = reader.scrollHeight - reader.clientHeight;
-          if (max0 > 0) target = Math.round(p0.s * max0);
-        }
-      }
-      reader.scrollTop = target;
+      var p0 = readPos(d.id);
+      var ratio = (scrollTop === 'last') ? 1 : (p0 && p0.i === i && p0.s != null ? p0.s : 0);
+      restore(ratio);
       touchShelf(d.id, { chapter: i, chapterName: ch.t, total: d.total });
-      setReadPos(d.id, { i: i, t: ch.t, s: 0, at: Date.now() });
+      setReadPos(d.id, { i: i, t: ch.t, s: ratio, at: Date.now() });
+
+      // 正文到手后立刻去取下一章（读到章末翻页就无感了）
+      prefetchChapter(d.id, c.next);
 
       var inS = inShelf(d.id);
       document.getElementById('rdShelf').textContent = inS ? '已在书架' : '加书架';
@@ -545,7 +768,7 @@
     if (state.tab === 'shelf') renderShelf();
   }
 
-  function step(dir) {
+  function step(dir, edge) {
     var d = state.detail;
     if (!d) return;
     var idx = -1;
@@ -553,17 +776,27 @@
     var t = idx + dir;
     if (t < 0) { toast('已经是第一章'); return; }
     if (t >= d.chapters.length) { toast('已经是最后一章'); return; }
-    openChapter(d.chapters[t].i, 0);
-    toast(dir > 0 ? d.chapters[t].t : d.chapters[t].t);
+    openChapter(d.chapters[t].i, edge === 'last' ? 'last' : 0);
+    toast(d.chapters[t].t);
   }
 
   /* 阅读器交互 */
   document.getElementById('rdBack').onclick = closeReader;
-  document.getElementById('rdPrev').onclick = function () { step(-1); };
-  document.getElementById('rdNext').onclick = function () { step(1); };
-  document.getElementById('rdDir').onclick = function () { closeReader(); };
-  document.getElementById('rdSmall').onclick = function () { fsize = Math.max(14, fsize - 1); applyFont(); };
-  document.getElementById('rdBig').onclick = function () { fsize = Math.min(24, fsize + 1); applyFont(); };
+  document.getElementById('rdPrev').onclick = function () { goChapter(-1); };
+  document.getElementById('rdNext').onclick = function () { goChapter(1); };
+  document.getElementById('rdDir').onclick = function () {
+    closeReader();
+    setTimeout(function () { var box = document.querySelector('.dirlist'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' }); }, 40);
+  };
+  function reflow() {
+    var box = rdEl();
+    var max = box.scrollHeight - box.clientHeight;
+    var ratio = max > 0 ? box.scrollTop / max : 0;
+    applyFont();
+    restore(ratio);
+  }
+  document.getElementById('rdSmall').onclick = function () { fsize = Math.max(14, fsize - 1); reflow(); };
+  document.getElementById('rdBig').onclick = function () { fsize = Math.min(24, fsize + 1); reflow(); };
   themeEl.onclick = function () {
     var i = themes.indexOf(themeEl.textContent);
     applyTheme(themes[(i + 1) % themes.length]);
@@ -586,7 +819,7 @@
     bot.classList.toggle('hide', !hidden);
   });
 
-  /* 左右滑动切章 */
+  /* 左右滑动切章（竖向留给正常滚动） */
   var tsx = 0, tsy = 0, tst = 0, tracking = false;
   var readerEl = document.getElementById('reader');
   readerEl.addEventListener('touchstart', function (e) {
@@ -597,14 +830,18 @@
     var t = e.changedTouches[0];
     var dx = t.clientX - tsx, dy = t.clientY - tsy;
     if (Date.now() - tst > 900) return;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      if (dx < 0) step(1); else step(-1);
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+      if (dx < 0) goChapter(1); else goChapter(-1);
     }
   }, { passive: true });
 
-  /* 记录滚动进度 */
-  var sT;
+  /* 滚动：自动收起工具栏 + 记录进度 */
+  var sT, lastTop = 0;
   readerEl.addEventListener('scroll', function () {
+    var top = readerEl.scrollTop;
+    if (Math.abs(top - lastTop) > 6) hideBars();
+    lastTop = top;
+    updatePos();
     clearTimeout(sT);
     sT = setTimeout(function () {
       if (!rd.id) return;
@@ -612,6 +849,13 @@
       var ratio = max > 0 ? readerEl.scrollTop / max : 0;
       setReadPos(rd.id, { i: rd.chapter, s: ratio, at: Date.now() });
     }, 400);
+  }, { passive: true });
+
+  window.addEventListener('resize', function () {
+    if (!rd.open) return;
+    var box = rdEl();
+    var max = box.scrollHeight - box.clientHeight;
+    restore(max > 0 ? box.scrollTop / max : 0);
   });
 
   /* 详情页时顶部返回回列表 */
@@ -639,9 +883,13 @@
     if (chipCat) { state.kind = 'cat'; state.key = chipCat.getAttribute('data-cat'); renderDiscover(); return; }
     var ch = t.closest ? t.closest('[data-ch]') : null;
     if (ch) { openChapter(parseInt(ch.getAttribute('data-ch'), 10), 0); return; }
+    var fq = t.closest ? t.closest('[data-fq]') : null;
+    if (fq) { openFq(fq.getAttribute('data-fq')); return; }
     var card = t.closest ? t.closest('.card') : null;
     if (card && card.getAttribute('data-cid')) { openDetail(card.getAttribute('data-cid')); return; }
   });
+
+  document.getElementById('fqMask').onclick = closeFq;
 
   /* ── tab ── */
   function setTab(tab, keepInput) {
@@ -661,6 +909,13 @@
   });
   document.getElementById('btnSearch').onclick = doSearch;
   kw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { kw.blur(); doSearch(); } });
+
+  /* 系统返回键 / 左滑返回：先退阅读器，再退详情，最后才回客厅 */
+  window.__dfzBack = function () {
+    if (rd.open) { closeReader(); return true; }
+    if (state.detail) { state.detail = null; setTab(state.tab); return true; }
+    return false;
+  };
 
   /* ── 初始化 ── */
   try {

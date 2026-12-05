@@ -48,6 +48,39 @@ public class WebBridge {
         });
     }
 
+    /** 首页内嵌预览：网页把已解密的本地 mp4 交给原生 VideoView（HEVC 网页解不了）。 */
+    @JavascriptInterface
+    public void homeVideoShow(final String url, final float topCss, final float heightCss, final boolean muted) {
+        if (ctx instanceof RoomWebActivity) {
+            ((RoomWebActivity) ctx).homeVideoShow(url, topCss, heightCss, muted);
+        }
+    }
+
+    @JavascriptInterface
+    public void homeVideoHide() {
+        if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).homeVideoHide();
+    }
+
+    @JavascriptInterface
+    public void homeVideoPause() {
+        if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).homeVideoPause();
+    }
+
+    @JavascriptInterface
+    public void homeVideoResume() {
+        if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).homeVideoResume();
+    }
+
+    @JavascriptInterface
+    public void homeVideoToggle() {
+        if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).homeVideoToggle();
+    }
+
+    @JavascriptInterface
+    public void homeVideoMute(final boolean muted) {
+        if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).homeVideoMute(muted);
+    }
+
     /** 网页里 input 聚焦后强制唤起输入法（WebView 有时不弹）。 */
     /** 视频房全屏：横屏 + 沉浸式；false 时恢复竖屏。 */
     @JavascriptInterface
@@ -72,6 +105,28 @@ public class WebBridge {
                 android.util.Log.e("dafeizhu", "landscape fail", e);
             }
         });
+    }
+
+    /** 当前曲目封面，写进系统媒体会话，灵动岛就显示唱片图而不是应用图标。 */
+    @JavascriptInterface
+    public void art(final String url) {
+        NowPlaying.artUrl = url == null ? "" : url;
+        IslandService.ensure(ctx);
+    }
+
+    /** 音乐页的播放卡是否展开：前台时胶囊让位，退到后台照样显示。 */
+    @JavascriptInterface
+    public void islandPage(final boolean open) {
+        NowPlaying.pageOpen = open;
+    }
+
+    /** 网页播放器把「正在播放」推上来，供顶部灵动岛显示。 */
+    @JavascriptInterface
+    public void now(final String title, final String artist, final boolean playing,
+                    final int posMs, final int durMs) {
+        NowPlaying.webRef = new java.lang.ref.WeakReference<>(web);
+        NowPlaying.push(title, artist, playing, posMs, durMs, true);
+        if (playing && !title.isEmpty()) IslandService.ensure(ctx);
     }
 
     @JavascriptInterface
@@ -137,6 +192,107 @@ public class WebBridge {
             final String js = "window.__dfzHttpDone(" + JSONObject.quote(id) + "," + JSONObject.quote(payload) + ")";
             web.post(() -> web.evaluateJavascript(js, null));
         });
+    }
+
+    /** 抽屉/全屏这类要把画面让出来的时候，先把桌宠收起来。 */
+    @JavascriptInterface
+    public void petHide(final boolean on) {
+        PetService.setHidden(on);
+    }
+
+    /** 视频房：本地流在 WebView 83 里不报 videoWidth，用原生从 mp4 读出来的宽高兜底。 */
+    @JavascriptInterface
+    public String hgVideoSize() {
+        int[] wh = HgStream.lastSize();
+        return wh[0] + "x" + wh[1];
+    }
+
+    /** 视频房：网页识别到画面方向后调这里，原生把全屏按钮文案换掉。 */
+    @JavascriptInterface
+    public void vodOrient(final String o) {
+        web.post(() -> {
+            if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).onVodOrient(o);
+        });
+    }
+
+    /** 视频房：网页里那个全屏键也交给原生判断横竖。 */
+    @JavascriptInterface
+    public void vodFull(final boolean on) {
+        web.post(() -> {
+            if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).onVodFull(on);
+        });
+    }
+
+    /** 手机 Agent：工具调用统一走这里，结果异步回到 window.__paDone。 */
+    @JavascriptInterface
+    public void pa(final String cid, final String method, final String argsJson) {
+        PhoneAgent.call(web, ctx, cid, method, argsJson);
+    }
+
+    /** 手机 Agent 用：POST（模型接口基本都是 POST，GET 版 http 不够用）。 */
+    @JavascriptInterface
+    public void httpPost(final String id, final String url, final String headersJson, final String body) {
+        android.util.Log.i("dafeizhu", "bridge post " + id + " " + url);
+        pool.execute(() -> {
+            String payload;
+            try {
+                payload = post(url, headersJson, body);
+            } catch (Exception e) {
+                android.util.Log.e("dafeizhu", "post fail " + url, e);
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("status", 0);
+                    o.put("text", "");
+                    o.put("type", "");
+                    o.put("err", String.valueOf(e.getMessage()));
+                } catch (Exception ignored) {}
+                payload = o.toString();
+            }
+            final String js = "window.__dfzHttpDone(" + JSONObject.quote(id) + "," + JSONObject.quote(payload) + ")";
+            web.post(() -> web.evaluateJavascript(js, null));
+        });
+    }
+
+    static String post(String url, String headersJson, String body) throws Exception {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(120000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Accept", "application/json");
+            if (headersJson != null && headersJson.length() > 2) {
+                JSONObject h = new JSONObject(headersJson);
+                Iterator<String> it = h.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    String v = h.optString(k, "");
+                    if (v != null && v.length() > 0) c.setRequestProperty(k, v);
+                }
+            }
+            byte[] bytes = (body == null ? "" : body).getBytes("UTF-8");
+            c.setFixedLengthStreamingMode(bytes.length);
+            java.io.OutputStream os = c.getOutputStream();
+            os.write(bytes);
+            os.flush();
+            os.close();
+            int code = c.getResponseCode();
+            android.util.Log.i("dafeizhu", "post " + code + " " + url);
+            String enc = c.getContentEncoding();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in == null) in = c.getErrorStream();
+            if (in != null && enc != null && enc.toLowerCase().contains("gzip")) in = new GZIPInputStream(in);
+            String text = in == null ? "" : readAll(in);
+            JSONObject o = new JSONObject();
+            o.put("status", code);
+            o.put("text", text);
+            o.put("type", String.valueOf(c.getContentType()));
+            return o.toString();
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     static String fetch(String url, String headersJson) throws Exception {

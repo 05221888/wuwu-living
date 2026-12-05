@@ -183,6 +183,7 @@
       return window.LEGADO.bookInfo(src, url, 8000).then(function (info) {
         var tocUrl = info.tocUrl || url;
         return window.LEGADO.chapterList(src, tocUrl, 9000).then(function (chaps) {
+          chaps = orderChaps(chaps);
           CHAPS[id] = chaps;
           saveChaps(id, chaps);
           return {
@@ -195,6 +196,17 @@
         });
       });
     });
+  }
+
+  /* 有的源把「最新章节」倒着排在目录最前面，读起来第一页就是大结局；按章号重排 */
+  function orderChaps(list) {
+    if (!list || !list.length) return list;
+    var nums = list.map(function (c) { var m = /第\s*(\d+)\s*章/.exec(c.t || ''); return m ? Number(m[1]) : null; });
+    var hit = nums.filter(function (n) { return n !== null; }).length;
+    if (hit < list.length * 0.6) return list;
+    var pack = list.map(function (c, i) { return { c: c, n: nums[i] === null ? i : nums[i], i: i }; });
+    pack.sort(function (a, b) { return a.n - b.n || a.i - b.i; });
+    return pack.map(function (x, i) { x.c.i = i; return x.c; });
   }
 
   function chapKey(id) { return 'dfz_chaps_' + b64u(id).slice(-40); }
@@ -216,6 +228,15 @@
     } catch (e) { return null; }
   }
 
+  function cleanPara(s) {
+    return String(s == null ? '' : s)
+      .replace(/<[^>]*>/g, '')
+      .replace(/^\s*(?:[a-zA-Z-]+\s*=\s*"[^"]*"\s*)+\/?>\s*/, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function content(id, i) {
     var chaps = loadChaps(id);
     var use = function (list) {
@@ -227,7 +248,8 @@
       return window.LEGADO.chapterContent(src, c.u, 9000).then(function (r) {
         return {
           ok: true, title: c.t,
-          paras: r.paras, words: r.paras.join('').length,
+          paras: (r.paras || []).map(cleanPara).filter(function (x) { return x; }),
+          words: (r.paras || []).map(cleanPara).join('').length,
           prev: i > 0 ? i - 1 : -1,
           next: i < list.length - 1 ? i + 1 : -1
         };
@@ -257,6 +279,7 @@
         if (seen[m[1]]) continue; seen[m[1]] = 1;
         chapters.push({ i: chapters.length, cid: m[1], t: unesc(m[2]), u: LEGACY_SITE + '/book/' + id + '/' + m[1] + '.html' });
       }
+      chapters = orderChaps(chapters);
       CHAPS[id] = chapters;
       return { ok: true, id: id, name: name, author: author, cat: '', cover: '', intro: intro, status: '', words: '', chapters: chapters, total: chapters.length };
     });
@@ -268,14 +291,18 @@
     return get(c.u, 3600000).then(function (h) {
       var title = unesc((h.match(/<title>([^<]*)<\/title>/) || [])[1] || '').split('_')[0];
       var k = h.indexOf('id="chaptercontent"');
-      var seg = k >= 0 ? h.slice(k) : h;
+      var seg = h;
+      if (k >= 0) {
+        var gt = h.indexOf('>', k);
+        seg = gt > 0 ? h.slice(gt + 1) : h.slice(k);
+      }
       seg = seg.replace(/<div[^>]*id="center_tip"[^>]*>[\s\S]*?<\/div>/g, '');
       var cut = seg.length;
       ['class="bottem', 'class="footer', 'id="pb_next"', 'id="pb_prev"'].forEach(function (mk) {
         var p2 = seg.indexOf(mk); if (p2 > 0 && p2 < cut) cut = p2;
       });
       seg = seg.slice(0, cut).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n');
-      var paras = unesc(seg).split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x.length > 1; });
+      var paras = unesc(seg).split(/\n+/).map(cleanPara).filter(function (x) { return x && x.length > 1; });
       return { ok: true, title: title || c.t, paras: paras, words: paras.join('').length, prev: i > 0 ? i - 1 : -1, next: i < chapters.length - 1 ? i + 1 : -1 };
     });
   }

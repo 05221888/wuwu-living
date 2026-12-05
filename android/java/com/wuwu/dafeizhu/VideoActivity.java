@@ -58,6 +58,8 @@ public class VideoActivity extends Activity {
     private VideoView video;
     private TextView tip, titleView, epView;
     private int vw, vh;
+    private int fitW, fitH;               // 上次排版用的画面尺寸；和真实尺寸不一致就重排
+    private Runnable aspectWatch = null;
     private boolean rotated = false;      // 用户手动转过屏，之后不再按画面方向自动转
     private int index = 0, total = 0;
     private boolean hongguo = false;
@@ -243,6 +245,10 @@ public class VideoActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 点「首页」不要从右边推进来：视频直接出现，和网页里「我的→搜索」一样是硬切。
+        // 播放器是从网页/底栏点进来的覆盖层，滑动转场在这里只会显得卡。
+        getWindow().setWindowAnimations(0);
+        overridePendingTransition(0, 0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideBars();
         // 别让下面的网页被系统冻住：刷剧要一直备下一集，详情页也要能接着划
@@ -523,6 +529,7 @@ public class VideoActivity extends Activity {
                 }
             }
             fit();
+            watchAspect();
             errCount = 0;
             video.start();
             // 换集淡入：新画面真出来了再淡回来（以前盲等 220ms，prepare 慢了就黑一下）
@@ -641,8 +648,11 @@ public class VideoActivity extends Activity {
             video.animate().cancel();
             video.setAlpha(0f);
             fadeInPending = true;
+            vw = 0; vh = 0;          // 上一集的尺寸不能拿来排这一集
             video.setVideoURI(curUri);
             video.start();
+            fit();
+            watchAspect();
         } catch (Throwable e) {
             RoomWebActivity.js("window.__vodNext&&window.__vodNext()");
             finish();
@@ -923,18 +933,30 @@ public class VideoActivity extends Activity {
     private void buildPlayUi(FrameLayout root, String title, String blurbIn) {
         final int side = Ui.dp(this, 16);
 
-        // ── 顶栏：☰ ｜ 推荐 ｜ ✕
+        // ── 顶栏：‹ 客厅 ｜ 推荐 ｜ ✕
+        // 「客厅」摆在「推荐」左边（用户指定位置）。原来的 ☰ 是打开剧集，
+        // 而右侧动作栏本来就有「剧集」，重复了，换成回客厅更有用。
         fbTop = new LinearLayout(this);
         fbTop.setOrientation(LinearLayout.HORIZONTAL);
         fbTop.setGravity(Gravity.CENTER_VERTICAL);
         fbTop.setPadding(side - Ui.dp(this, 4), 0, side - Ui.dp(this, 8), 0);
 
         TextView menu = new TextView(this);
-        menu.setText("☰");
-        menu.setTextSize(20f);
+        menu.setText("‹ 客厅");
+        menu.setTextSize(13f);
         menu.setTextColor(0xFFF7F2E8);
-        menu.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
-        menu.setOnClickListener(v -> openList());
+        menu.setGravity(Gravity.CENTER);
+        menu.setPadding(Ui.dp(this, 11), Ui.dp(this, 6), Ui.dp(this, 11), Ui.dp(this, 6));
+        GradientDrawable hbg = new GradientDrawable();
+        hbg.setColor(0x59000000);
+        hbg.setCornerRadius(Ui.dp(this, 16));
+        hbg.setStroke(Ui.dp(this, 1), 0x33FFFFFF);
+        menu.setBackground(hbg);
+        menu.setOnClickListener(v -> {
+            // 回客厅：先退播放器，再让网页切回客厅那间房
+            RoomWebActivity.js("try{location.href='https://app.local/'}catch(e){}");
+            finish();
+        });
         fbMenu = menu;
         fbTop.addView(menu);
 
@@ -1299,13 +1321,41 @@ public class VideoActivity extends Activity {
         FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) vp;
         FrameLayout.LayoutParams blp = (FrameLayout.LayoutParams) fbBottom.getLayoutParams();
         int want = vlp.topMargin + vlp.height + Ui.dp(this, 6);
-        // 别顶到底部入口上去：实在放不下就往上收一点
-        int max = screenPx()[1] - fbFoot.getHeight() - Ui.dp(this, 150);
-        if (max > 0 && want > max) want = max;
+        // 别顶到底部那条「观看完整短剧」上：按它的真实位置算，不再用 150dp 估
+        int footTop = screenPx()[1];
+        if (fbFoot != null) {
+            int[] fl = new int[2];
+            fbFoot.getLocationInWindow(fl);
+            if (fl[1] > 0) footTop = fl[1];
+        }
+        int boxH = fbBottom.getHeight() > 0 ? fbBottom.getHeight() : Ui.dp(this, 116);
+        int max = footTop - Ui.dp(this, 8) - boxH;
+        if (max > 0 && want > max) want = Math.max(0, max);
         if (blp.topMargin == want) { alignRail(); return; }
         blp.topMargin = want;
         fbBottom.setLayoutParams(blp);
-        fbBottom.post(() -> { alignRail(); placeSeriesHit(); });
+        fbBottom.post(() -> {
+            clampInfoAboveFoot();
+            alignRail();
+            placeSeriesHit();
+        });
+    }
+
+    /** 信息块比预期还高（简介长、字号大）时再往上收，保证不压住底部入口。 */
+    private void clampInfoAboveFoot() {
+        if (fbBottom == null || fbFoot == null) return;
+        int[] fl = new int[2];
+        fbFoot.getLocationInWindow(fl);
+        int ft = fl[1] > 0 ? fl[1] : screenPx()[1];
+        int[] bl = new int[2];
+        fbBottom.getLocationInWindow(bl);
+        int over = bl[1] + fbBottom.getHeight() - (ft - Ui.dp(this, 8));
+        if (over <= 0) return;
+        ViewGroup.LayoutParams p = fbBottom.getLayoutParams();
+        if (!(p instanceof FrameLayout.LayoutParams)) return;
+        FrameLayout.LayoutParams blp = (FrameLayout.LayoutParams) p;
+        blp.topMargin = Math.max(0, blp.topMargin - over);
+        fbBottom.setLayoutParams(blp);
     }
 
     private void alignRail() {
@@ -1548,6 +1598,14 @@ public class VideoActivity extends Activity {
     /** 简介超两行才摆「展开」。量行数得先放开行数限制，量完再收回两行。 */
     private void syncExpand() {
         if (pBlurb == null || fbExpand == null) return;
+        if (feedMode) {
+            // 刷剧页竖屏画面占得多，简介只留两行，不摆「展开」——
+            // 原来放开到 9 行量高度，量完还没收回就被换剧打断，会压到下面的「观看完整短剧」
+            pBlurb.setMaxLines(2);
+            pBlurb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            fbExpand.setVisibility(View.GONE);
+            return;
+        }
         String t = pBlurb.getText() == null ? "" : pBlurb.getText().toString();
         if (t.equals(expandFor)) return;
         expandFor = t;
@@ -2165,8 +2223,11 @@ public class VideoActivity extends Activity {
         try {
             curUri = Uri.parse(u);
             errCount = 0;
+            vw = 0; vh = 0;          // 换剧：横竖屏类型会变，别沿用上一部
             video.setVideoURI(curUri);
             video.start();
+            fit();
+            watchAspect();
         } catch (Throwable e) {
             RoomWebActivity.js("window.__vodFeedNeedNext&&window.__vodFeedNeedNext('" + feedId + "')");
             return;
@@ -2899,17 +2960,66 @@ public class VideoActivity extends Activity {
     }
 
     /** 按视频比例把画面塞进屏幕（contain），烧在画面里的字幕不会被裁。 */
+    /** 真画面尺寸和上次排版用的不一致就重排（换剧时容易拿上一部的比例排版）。 */
+    private void watchAspect() {
+        if (aspectWatch != null) ui.removeCallbacks(aspectWatch);
+        final long[] until = new long[]{ System.currentTimeMillis() + 4000 };
+        aspectWatch = new Runnable() {
+            public void run() {
+                boolean live = false;
+                if (mp != null) {
+                    int w = 0, h = 0;
+                    try { w = mp.getVideoWidth(); h = mp.getVideoHeight(); } catch (Throwable ignored) { }
+                    if (w > 0 && h > 0) {
+                        live = true;
+                        if (w != vw || h != vh || w != fitW || h != fitH) {
+                            vw = w;
+                            vh = h;
+                            fit();
+                        }
+                    }
+                }
+                if (live && System.currentTimeMillis() < until[0]) ui.postDelayed(this, 260);
+            }
+        };
+        ui.postDelayed(aspectWatch, 120);
+    }
+
     private void fit() {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) video.getLayoutParams();
         if (portrait) {
             int W = dm.widthPixels, H = dm.heightPixels;
+            // 画面高度上限：既不超过半屏，也得给下面的简介/入口留够地方，
+            // 不然竖屏源（9:16）画面拉太长，标题和「观看完整短剧」只能压到画面上
+            int capH = (int) (H * 0.52f);
+            int footTop = screenPx()[1];
+            int footH = 0;
+            if (fbFoot != null) {
+                int[] fl = new int[2];
+                fbFoot.getLocationInWindow(fl);
+                if (fl[1] > 0) footTop = fl[1];
+                footH = fbFoot.getHeight();
+            }
+            if (footH > 0 && fbFoot.getParent() instanceof View) {
+                footTop = Math.min(footTop, screenPx()[1] - Ui.dp(this, 34) - footH);
+            }
+            int infoH = fbBottom != null && fbBottom.getHeight() > 0 ? fbBottom.getHeight() : Ui.dp(this, 118);
+            int topMin = Ui.dp(this, 52) + statusBarH();
+            int room = footTop - Ui.dp(this, 8) - infoH - Ui.dp(this, 6) - topMin;
+            if (room > 0 && room < capH) capH = room;
+            if (capH < H * 0.26f) capH = (int) (H * 0.26f);   // 兜底，别缩成一条
             // 竖屏只有一套版式（刷剧 / 完整剧情同一套），画面统一定位，
             // 不再出现「刷剧屏居中、点进完整剧情反而顶到上面」这种跳一下的问题
             if (vw > 0 && vh > 0) {
-                float s = Math.min((float) W / vw, (float) (H * 0.52f) / vh);
+                float s = Math.min((float) W / vw, (float) capH / vh);
                 lp.width = Math.round(vw * s);
                 lp.height = Math.round(vh * s);
+            } else if (fitW > 0 && fitH > 0) {
+                // 尺寸还没出来：先沿用上一次排好的框，别退回 16:9 把竖屏当横屏摆
+                float s2 = Math.min((float) W / fitW, (float) capH / fitH);
+                lp.width = Math.round(fitW * s2);
+                lp.height = Math.round(fitH * s2);
             } else {
                 lp.width = W;
                 lp.height = Math.round(W * 9f / 16f);
@@ -2917,8 +3027,12 @@ public class VideoActivity extends Activity {
             lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             // 竖屏画面往下压一点：之前贴得太靠上，看着头重脚轻
             int top = (int) (H * 0.475f) - lp.height / 2;
-            lp.topMargin = Math.max(Ui.dp(this, 52) + statusBarH(), top);
+            top = Math.max(topMin, top);
+            int lowest = footTop - Ui.dp(this, 8) - infoH - Ui.dp(this, 6) - lp.height;
+            if (lowest > topMin) top = Math.min(top, lowest);   // 画面别压到简介
+            lp.topMargin = top;
             video.setLayoutParams(lp);
+            fitW = vw; fitH = vh;
             placeDanmaku();
             placeFeedInfo();
             placeCtl();
@@ -2931,6 +3045,7 @@ public class VideoActivity extends Activity {
         lp.gravity = Gravity.CENTER;
         lp.topMargin = 0;
         video.setLayoutParams(lp);
+        fitW = vw; fitH = vh;
         placeDanmaku();
         placeCtl();
     }
@@ -3008,6 +3123,13 @@ public class VideoActivity extends Activity {
     }
 
     /** 打开这部剧的选集页（不自动起播），当前播放器退场。 */
+    @Override
+    public void finish() {
+        super.finish();
+        // 关掉也要硬切：返回时若还滑一下，和进来的硬切不对称，看着更乱
+        overridePendingTransition(0, 0);
+    }
+
     private void openList() {
         if (feedId != null && !feedId.isEmpty()) {
             RoomWebActivity.js("window.__vodOpenList&&window.__vodOpenList('" + feedId + "')");

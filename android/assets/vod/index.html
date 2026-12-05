@@ -1769,9 +1769,6 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
   <div id="topRight">
     <button id="backSearch" type="button" aria-label="退出搜索">‹ 返回</button>
     <button id="backResults" type="button" aria-label="返回片库">‹ 片库</button>
-    <button id="peakBtn" type="button" title="红果推荐 · 上下滑刷剧">刷剧</button>
-    <button id="mineBtn" type="button" title="我的收藏 · 预约">我的</button>
-    <button id="poolBtn" type="button" title="线路池状态" style="display:none"><span id="poolDot"></span><span id="poolTxt">源状态</span></button>
   </div>
 </header>
 
@@ -2122,7 +2119,9 @@ async function refreshPool() {
     const j = await api('/api/pool');
     const p = j.pool;
     const cool = p.endpoints.filter(e => e.cooldownLeft > 0).length;
-    $('#poolTxt').textContent = '全源 ' + p.active + (cool ? ' · ' + cool + '冷却' : '');
+    // 顶栏的「全源」芯片已按需求删掉（底部已有对应入口），这里只更新还在的元素
+    const txt = $('#poolTxt');
+    if (txt) txt.textContent = '全源 ' + p.active + (cool ? ' · ' + cool + '冷却' : '');
     // 红果解密缓存占了多少：手机上「悄悄吃几百 MB」不能不说。
     // 长按源状态可清掉（清理入口就藏在这里，不额外加按钮占版面）。
     const hg = window.__hgSource;
@@ -2131,15 +2130,19 @@ async function refreshPool() {
       const btn = $('#poolBtn');
       if (btn) btn.title = '线路池状态' + (t ? '\n红果 ' + t + '（长按清除）' : '');
     }
-    $('#poolDot').style.background = cool >= p.active ? 'var(--err)' : cool ? 'var(--warn)' : 'var(--ok)';
+    const dot = $('#poolDot');
+    if (dot) dot.style.background = cool >= p.active ? 'var(--err)' : cool ? 'var(--warn)' : 'var(--ok)';
     return p;
   } catch (e) {
-    $('#poolTxt').textContent = '源异常';
-    $('#poolDot').style.background = 'var(--err)';
+    const txt = $('#poolTxt');
+    if (txt) txt.textContent = '源异常';
+    const dot = $('#poolDot');
+    if (dot) dot.style.background = 'var(--err)';
   }
 }
 
-$('#poolBtn').onclick = async () => {
+const poolBtnEl = $('#poolBtn');
+if (poolBtnEl) poolBtnEl.onclick = async () => {
   const p = await refreshPool();
   if (!p) return;
   const rows = p.endpoints.map(e => {
@@ -4230,18 +4233,36 @@ function sfFeedFilter(d) {
   return Object.assign({}, d, { heroes: heroes, rows: rows });
 }
 
-/* ── 刷剧排序：按热度加权随机 ──
-   红果榜单是按热度固定排的，每次都从那几部开头。这里按「播放量对数 × 评分」
-   算权重做加权随机不重复抽样：热门更容易靠前，冷门的权重低但仍有机会；
-   刷过的降权，免得每次都在同一小撮里打转。 */
+/* ── 刷剧排序：按热度 + 新剧 + 没看过 加权随机 ──
+   红果榜单是按热度固定排的，每次都从那几部开头。这里做加权随机不重复抽样；
+   参数口径（2026-12 调过一轮）：
+     · 热度压平到 1.15 次方 —— 以前 1.8 次方，头部三部永远压在别人前面
+     · 新剧 ×2.6 —— 用户要「新剧权重提上来」
+     · 搜索扩池来的没有热度，给个保底 1.1，不然永远排最后
+     · 整部看完的压到 0.02；刷过的 ×0.35
+     · 今天刷过的直接不进池（见 sfRank） */
 const SF_SEEN = 'dfz_sf_seen_v1';
 const SF_DONE = 'dfz_sf_done_v1';   // 整部看完的，别再推了
+const SF_SEEN_DAY = 'dfz_sf_seen_day_v1';   // 今天刷过的，今天不再出现
+
+function sfDayKey(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+/** 今天已经刷到过的剧（跨进程：冷启动也认），用来硬过滤 */
+function sfTodaySeen() {
+  try {
+    const o = JSON.parse(localStorage.getItem(SF_SEEN_DAY) || 'null');
+    if (!o || o.d !== sfDayKey()) return new Set();
+    return new Set((o.ids || []).map(String));
+  } catch (e) { return new Set(); }
+}
 
 function sfSeenSet() {
-  try { return new Set(JSON.parse(localStorage.getItem(SF_SEEN) || '[]')); } catch (e) { return new Set(); }
+  try { return new Set(JSON.parse(localStorage.getItem(SF_SEEN) || '[]').map(String)); } catch (e) { return new Set(); }
 }
 function sfDoneSet() {
-  try { return new Set(JSON.parse(localStorage.getItem(SF_DONE) || '[]')); } catch (e) { return new Set(); }
+  try { return new Set(JSON.parse(localStorage.getItem(SF_DONE) || '[]').map(String)); } catch (e) { return new Set(); }
 }
 function sfDoneAdd(id) {
   if (!id) return;
@@ -4252,30 +4273,47 @@ function sfDoneAdd(id) {
   try { localStorage.setItem(SF_DONE, JSON.stringify([].concat([...s]).slice(-500))); } catch (e) { }
 }
 function sfSeenAdd(id) {
+  if (!id) return;
+  const key = String(id);
   const s = sfSeenSet();
-  s.add(id);
-  try { localStorage.setItem(SF_SEEN, JSON.stringify([].concat([...s]).slice(-300))); } catch (e) { }
+  s.add(key);
+  try { localStorage.setItem(SF_SEEN, JSON.stringify([].concat([...s]).slice(-400))); } catch (e) { }
+  // 按天另存一份：今天的记录只对今天生效，隔天自动作废
+  try {
+    const d = sfDayKey();
+    let o = JSON.parse(localStorage.getItem(SF_SEEN_DAY) || 'null');
+    if (!o || o.d !== d) o = { d: d, ids: [] };
+    if (o.ids.indexOf(key) < 0) o.ids.push(key);
+    localStorage.setItem(SF_SEEN_DAY, JSON.stringify({ d: d, ids: o.ids.slice(-600) }));
+  } catch (e) { }
 }
 function feedWeight(it, seen, done) {
   const pc = Math.max(0, Number(it.heat || 0));
   const sc = parseFloat(it.score) || 7;
   const h = Math.log10(1 + pc);                       // 播放量取对数，别让头部一家独大
   const q = Math.max(0.72, Math.min(1.35, 1 + (sc - 7.2) * 0.12));
-  let w = Math.pow(Math.max(0.6, h), 1.8) * q;
-  if (done && done.has(it.id)) return 0.02;           // 整部看完了：压到最低
-  if (seen && seen.has(it.id)) w *= 0.3;              // 刷过的往后放，但还会再出现
+  let w = Math.pow(Math.max(0.6, h), 1.15) * q;
+  if (it.isNew) w *= 2.6;                             // 新剧优先冒头
+  if (!pc) w = Math.max(w, 1.1);                      // 扩池来的没热度，给保底权重
+  if (done && done.has(String(it.id))) return 0.02;   // 整部看完了：压到最低
+  if (seen && seen.has(String(it.id))) w *= 0.35;     // 以前刷过的往后放
   return Math.max(0.1, w);
 }
-/** 加权随机不放回：key = U^(1/w)，越大越靠前 */
-function feedShuffle(list) {
-  const seen = sfSeenSet(), done = sfDoneSet();
-  let pool = list || [];
-  const kept = pool.filter(function (x) { return !done.has(x.id); });
-  if (kept.length >= 20) pool = kept;   // 池子够大就不让看完的再冒头，少了才靠权重兜底
+/** 排序：先硬过滤（看完 / 不感兴趣 / 今天刷过），再按权重加权随机。
+ *  今天刷过的是硬排除——用户明确要求「今天刷过的不能再刷到」；
+ *  只有池子小到不够刷（<6）才放它们回来兜底。 */
+function sfRank(list) {
+  const seen = sfSeenSet(), done = sfDoneSet(), skip = sfSkipSet(), today = sfTodaySeen();
+  const base = (list || []).filter(function (x) {
+    return x && x.id && x.name && !done.has(String(x.id)) && !skip.has(String(x.id)) && sfSeasonAllowed(x);
+  });
+  let pool = base.filter(function (x) { return !today.has(String(x.id)); });
+  if (pool.length < 6) pool = base;
   return pool.map(function (it) {
     return { it: it, k: Math.pow(Math.random(), 1 / feedWeight(it, seen, done)) };
   }).sort(function (a, b) { return b.k - a.k; }).map(function (x) { return x.it; });
 }
+function feedShuffle(list) { return sfRank(list); }
 
 function sfSkipSet() { try { return new Set(JSON.parse(localStorage.getItem(SF_SKIP) || '[]')); } catch (e) { return new Set(); } }
 function sfSkipAdd(id) { const s = sfSkipSet(); s.add(id); try { localStorage.setItem(SF_SKIP, JSON.stringify([].concat([...s]).slice(-400))); } catch (e) { } }
@@ -5459,39 +5497,111 @@ async function sfLoad(force) {
   return task;
 }
 
-/* 榜单持久缓存：冷启动先用上次的列表立刻起播（第 1 集多半还在磁盘缓存里，秒开），
-   网络榜单到了再无缝并入，不打断正在播的这部。 */
-const SF_LIST_K = 'dfz_sf_list_v1';
-function sfListCacheRead() {
+/* 刷剧池：榜单 30 部 + 题材搜索扩出来的几百部，落盘复用。
+   冷启动先拿池子立刻起播（第 1 集多半还在磁盘缓存里，秒开），
+   再补网络榜单、继续扩池；今天刷过的在 sfRank 里被硬过滤，所以每次打开都不一样。 */
+const SF_POOL_K = 'dfz_sf_pool_v1';
+const SF_POOL_MAX = 420;
+function sfPoolRead() {
   try {
-    const o = JSON.parse(localStorage.getItem(SF_LIST_K) || 'null');
-    if (!o || !Array.isArray(o.items) || !o.items.length) return null;
-    if (Date.now() - (o.t || 0) > 24 * 3600 * 1000) return null;
-    const done = sfDoneSet(), seen = sfSeenSet(), sk = sfSkipSet();
-    const ok = o.items.filter(function (x) {
-      return x && x.id && x.name && !done.has(x.id) && !sk.has(x.id) && sfSeasonAllowed(x);
+    const o = JSON.parse(localStorage.getItem(SF_POOL_K) || 'null');
+    if (!o || !Array.isArray(o.items)) return [];
+    if (Date.now() - (o.t || 0) > 3 * 24 * 3600 * 1000) return [];
+    return o.items.filter(function (x) { return x && x.id && x.name; });
+  } catch (e) { return []; }
+}
+function sfPoolWrite(items) {
+  try {
+    const seen = new Set(), out = [];
+    (items || []).forEach(function (x) {
+      if (!x || !x.id || !x.name) return;
+      const k = String(x.id);
+      if (seen.has(k)) return;
+      seen.add(k); out.push(x);
     });
-    // 没看过的排前面（稳定分区），看过的殿后：尽量给新内容，又保住磁盘缓存命中
-    const fresh = ok.filter(function (x) { return !seen.has(x.id); });
-    const old = ok.filter(function (x) { return seen.has(x.id); });
-    return fresh.concat(old);
-  } catch (e) { return null; }
+    // 新剧/搜索扩池的放前面，保证被 slice 掉的总是最老的那批
+    const fresh = out.filter(function (x) { return x.isNew || !x.heat; });
+    const rest = out.filter(function (x) { return !(x.isNew || !x.heat); });
+    localStorage.setItem(SF_POOL_K, JSON.stringify({
+      t: Date.now(), items: fresh.concat(rest).slice(0, SF_POOL_MAX)
+    }));
+  } catch (e) { }
 }
-function sfListCacheWrite(items) {
-  try { localStorage.setItem(SF_LIST_K, JSON.stringify({ t: Date.now(), items: (items || []).slice(0, 40) })); } catch (e) { }
+/** 并池：已有顺序不动（正在播/已预取的不能错位），新的追加。 */
+function sfPoolMerge(add) {  if (!add || !add.length) return 0;
+  const pool = sfPoolRead();
+  const have = new Set(pool.map(function (x) { return String(x.id); }));
+  let n = 0;
+  add.forEach(function (x) {
+    if (!x || !x.id || !x.name) return;
+    const k = String(x.id);
+    if (have.has(k)) return;
+    have.add(k); pool.push(x); n++;
+  });
+  if (n) sfPoolWrite(pool);
+  return n;
 }
-/** 网络榜单并入现有列表：正在播的/预取好的顺序不能动，新剧追加，掉榜的旧剧清掉。 */
+/** 新刷出来的剧并入当前队列：只往后追加，当前这部和已预取的下一部顺序不变。 */
 function sfMergeFresh(fresh) {
   const cur = SF.list[SF.i];
   const curId = cur ? String(cur.id) : '';
-  const oldIds = new Set(SF.list.map(function (x) { return String(x.id); }));
-  const add = fresh.filter(function (x) { return !oldIds.has(String(x.id)); });
-  const freshIds = new Set(fresh.map(function (x) { return String(x.id); }));
-  SF.list = SF.list.concat(add).filter(function (x) {
-    return String(x.id) === curId || freshIds.has(String(x.id));
+  const have = new Set(SF.list.map(function (x) { return String(x.id); }));
+  const add = (fresh || []).filter(function (x) {
+    return x && x.id && x.name && !have.has(String(x.id));
   });
-  const ni = SF.list.findIndex(function (x) { return String(x.id) === curId; });
-  if (ni >= 0) SF.i = ni;
+  if (!add.length) return;
+  SF.list = SF.list.concat(sfRank(add));
+  if (curId) {
+    const ni = SF.list.findIndex(function (x) { return String(x.id) === curId; });
+    if (ni >= 0) SF.i = ni;
+  }
+}
+
+/* 题材关键词：榜单只有 30 部，靠这些把池子扩到几百部。
+   每次开 App 轮着往后取两个词（并发跑），不挡起播；返回网页时再补两个。 */
+const SF_KWS = ['逆袭', '战神', '重生', '甜宠', '赘婿', '神医', '都市', '古装',
+  '玄幻', '悬疑', '萌宝', '年代', '修仙', '豪门', '穿越', '末世'];
+const SF_KW_I = 'dfz_sf_kw_i';
+let sfGrowBusy = false;
+async function sfGrowPool(take) {
+  if (sfGrowBusy) return;
+  const hg = window.__hgSource;
+  if (!hg || !hg.feedSearch) return;
+  sfGrowBusy = true;
+  try {
+    let i = Number(localStorage.getItem(SF_KW_I) || 0) || 0;
+    const kws = [];
+    for (let k = 0; k < (take || 2); k++) { kws.push(SF_KWS[(i + k) % SF_KWS.length]); }
+    try { localStorage.setItem(SF_KW_I, String((i + (take || 2)) % SF_KWS.length)); } catch (e) { }
+    // 并发跑：一个词约 1 秒，串行两个就 2 秒，起播等不起
+    const res = await Promise.all(kws.map(function (kw) {
+      return hg.feedSearch(kw, 2).catch(function () { return []; });
+    }));
+    let n = 0;
+    res.forEach(function (arr) { n += sfPoolMerge(arr); });
+    if (n) console.log('刷剧扩池 +' + n + '（' + kws.join('/') + '）池=' + sfPoolRead().length);
+    // 扩出来的先塞到队尾：正在播的和已预取的顺序不能被改写
+    if (n && SF.list.length && SF.open) {
+      const have = new Set(SF.list.map(function (x) { return String(x.id); }));
+      const extra = [];
+      res.forEach(function (arr) {
+        (arr || []).forEach(function (x) {
+          const k = String(x.id);
+          if (!x || !k || have.has(k)) return;
+          have.add(k); extra.push(x);
+        });
+      });
+      if (extra.length) {
+        const cur = SF.list[SF.i];
+        SF.list = SF.list.concat(sfRank(extra));
+        if (cur) {
+          const ni = SF.list.findIndex(function (x) { return String(x.id) === String(cur.id); });
+          if (ni >= 0) SF.i = ni;
+        }
+        try { window.__vodFeedNeedNext && window.__vodFeedNeedNext(); } catch (e) { }
+      }
+    }
+  } catch (e) { } finally { sfGrowBusy = false; }
 }
 
 /* 起播缓存：剧 id → 第 1 集 vid + 总集数。配合 hg-source 的 vid→contentKey 缓存，
@@ -5521,34 +5631,36 @@ async function sfLoadRun(force) {
   stage.style.transform = 'translateY(0)';
   stage.innerHTML = '<div style="position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;color:#6b6b78;font-size:14px">正在取红果推荐…</div>';
   $('#sfEnd').classList.remove('on');
-  // 冷启动：上次榜单还在保质期内就先拿它起播，不等网络（磁盘缓存命中时几乎秒开）
+  // ① 先用本地池子立刻起播（池子里已经滤掉今天刷过的，所以每次打开不一样）
   if (!SF.list.length) {
-    const cached = sfListCacheRead();
-    if (cached && cached.length) {
-      SF.list = cached; SF.i = 0;
+    const pool = sfRank(sfPoolRead());
+    if (pool.length >= 3) {
+      SF.list = pool; SF.i = 0;
       SF.h = $('#sf').clientHeight || window.innerHeight;
       sfRender();
       try { if (window.__sfvWarmTop) window.__sfvWarmTop(); } catch (e) { }
     }
   }
+  // 扩池和榜单并行：扩池慢，不能挡起播
+  try { sfGrowPool(2); } catch (e) { }
   try {
     const hg = window.__hgSource;
     if (!hg || !hg.recommend) throw new Error('红果适配层未加载');
     const d = sfFeedFilter(await hg.recommend(force));
     const all = [].concat(d.heroes || [], ...[].concat(d.rows || []).map(r => r.items));
-    const sk = sfSkipSet(), seen = new Set(), out = [];
+    const seen = new Set(), out = [];
     all.forEach(it => {
-      if (!it || !it.id || !it.name || seen.has(it.id) || sk.has(it.id)) return;
-      seen.add(it.id); out.push(it);
+      if (!it || !it.id || !it.name || seen.has(String(it.id))) return;
+      seen.add(String(it.id)); out.push(it);
     });
     if (!out.length) throw new Error('推荐是空的');
-    if (SF.list.length) {
-      // 已经在播（或已用缓存起播）：并入而不是重洗，预取好的下一部不能错位
-      sfMergeFresh(feedShuffle(out));
+    sfPoolMerge(out);
+    if (!SF.list.length) {
+      SF.list = sfRank(sfPoolRead()); SF.i = 0;
     } else {
-      SF.list = feedShuffle(out); SF.i = 0;
+      // 已经在播（或已用池子起播）：只追加，不能动当前这部和已预取好的下一部
+      sfMergeFresh(out);
     }
-    sfListCacheWrite(SF.list);
     SF.h = $('#sf').clientHeight || window.innerHeight;
     sfRender();
     // 列表一到位就在后台解前几部的第 1 集，等用户按「刷剧」时直接有画面
@@ -5556,8 +5668,8 @@ async function sfLoadRun(force) {
     // 不要封面墙：列表一到位就直接开播第一部（下面两部同时在后台备着）
     if (SF.open) setTimeout(function () { if (SF.open) sfPlayFeed(); }, 40);
   } catch (e) {
-    // 网络失败但缓存已经顶上：不清场，接着播缓存那份
-    if (SF.list.length) { sfListCacheWrite(SF.list); return; }
+    // 网络失败但池子已经顶上：不清场，接着播池子那份
+    if (SF.list.length) return;
     stage.innerHTML = '';
     $('#sfEnd').classList.add('on');
     sfToast('取推荐失败：' + (e && e.message || e));
@@ -5638,9 +5750,11 @@ function sfRelease() {
   sf.addEventListener('touchcancel', () => { if (SF.drag) { SF.drag = false; sfRelease(); } });
 })();
 
-/* 长按「刷剧」＝ 清空「不感兴趣」黑名单（隐藏是永久的，总得留个后悔路） */
+/* 顶栏「刷剧 / 我的 / 全源」三个芯片已删（底部导航已有对应入口）。
+   「不感兴趣」黑名单的后悔路挪到这里：长按底部「首页」清空。 */
 (function () {
-  const b = $('#peakBtn');
+  const b = document.querySelector('#dfzNav [data-dnav="home"]');
+  if (!b) return;
   let t = 0, did = false;
   b.addEventListener('touchstart', () => {
     did = false;
@@ -5656,6 +5770,7 @@ function sfRelease() {
   ['touchend', 'touchcancel', 'touchmove'].forEach(k => b.addEventListener(k, () => clearTimeout(t), { passive: true }));
   b.addEventListener('click', e => { if (did) { e.stopPropagation(); e.preventDefault(); did = false; } });
 })();
+/* 点刷剧/我的芯片的旧绑定已随按钮删除，这里把残留的 id 判断成空操作 */
 $('#sfFav').onclick = () => {
   const it = SF.list[SF.i];
   if (!it) return;
@@ -5671,8 +5786,8 @@ $('#sfRes').onclick = () => {
   sfToast(on ? '已预约 · 记在本机' : '已取消预约');
 };
 $('#sfMineBtn').onclick = () => sfMineOpen('res');
-$('#peakBtn').onclick = () => window.__sfvDirect();
-$('#mineBtn').onclick = () => sfMineOpen('res');
+/* 顶栏「刷剧 / 我的」按钮已删：起播一律走首页/底栏，不再绑这两个 */
+
 $('#sfClose').onclick = sfHide;
 $('#sfOpen').onclick = sfDetail;
 $('#sfMore').onclick = () => { SF.list = []; sfLoad(true); };
@@ -6037,9 +6152,14 @@ function sfvClose(keepList) {
   if (!keepList) sfShow();
 }
 window.__sfvDirect = async function () {
+  // 每次点「首页」都按当天池子重排一次：今天刷过的已被 sfRank 挡掉，
+  // 所以每次进来第一集都不一样，不会老是那几部。
+  if (!SF.open) {
+    const pool = sfRank(sfPoolRead());
+    if (pool.length) { SF.list = pool; }
+  }
   if (!SF.list.length) {
-    // 复用进场预热那一次请求（sfLoad(false) 内部共享 SF.loading），
-    // 以前 force=true 会再发一份榜单，两份并行互相抢线程，冷启动更慢。
+    // 池子还空（第一次装）：等一次网络榜单，别在这儿空转
     try { await sfLoad(false); } catch (e) { }
   }
   if (!SF.list.length) { sfToast('红果榜单没拿到，稍后再试'); return; }
@@ -6095,9 +6215,12 @@ setTimeout(function () {
   } catch (e) { }
 }, 250);
 // 从原生播放器 / 别的房间回来，页面重新可见时再补一次（失败过也能自愈）
-window.addEventListener('pageshow', function () { sfWarmUp(false); });
+window.addEventListener('pageshow', function () { sfWarmUp(false); try { sfGrowPool(2); } catch (e) { } });
 document.addEventListener('visibilitychange', function () {
-  if (!document.hidden) sfWarmUp(false);
+  if (document.hidden) return;
+  sfWarmUp(false);
+  // 原生播放器在前台时网页计时器会被冻，扩池只能在回到网页的间隙做
+  try { sfGrowPool(2); } catch (e) { }
 });
 </script>
 <script>

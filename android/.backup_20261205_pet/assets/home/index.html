@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="bento">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f3eee4">
+<title>大肥猪</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-pig.png">
+<link rel="stylesheet" href="/assets/home-v5.css?v=5.7">
+<link rel="stylesheet" href="/assets/themes.css?v=2">
+<style>
+  html,body{min-height:100%}
+  .page{padding:0 20px 40px}
+  .layout{display:block}
+  .directory{width:auto}
+  .top{padding:14px 0 16px;gap:10px;flex-wrap:nowrap}
+  .brand .seal{width:42px;height:42px}
+  .brand-text b{font-size:19px}
+  .brand-text i{font-size:10.5px}
+  .top-right{gap:8px}
+  .net{padding:7px 10px}
+  .clock b{font-size:15px}
+  .intro{margin:18px 0 20px;padding:0;display:block}
+  .intro h1{font-size:34px;line-height:1.16;margin:0 0 12px;letter-spacing:-.02em}
+  .intro h1 span{display:block}
+  .intro-copy{font-size:14px;line-height:1.7;margin:0 0 14px;max-width:none}
+  .intro-note{font-size:12.5px;margin:0}
+  .dir-head{margin:16px 0 8px}
+  .dir-head h2{font-size:15px}
+  .dir-meta{display:none}
+  .group-head h3{font-size:13px}
+  .room-row{padding:15px 16px;margin:0 0 12px;border-radius:22px;min-height:0;justify-content:center;align-items:stretch}
+  .room-row h3{font-size:19px}
+  .room-row .line{font-size:12.5px}
+  .fig b{font-size:26px}
+  .status em{font-size:11.5px}
+  .go{display:none}
+  .group{display:block}
+  .room-row{width:100%;box-sizing:border-box}
+  .room-row .room-main{flex:1 1 auto;min-width:0;gap:14px;align-items:center}
+  .room-row .room-copy{padding-left:2px}
+  .room-row .fig-wrap{display:none}
+  .fig-wrap{flex:none;margin-left:8px}
+  .foot-note{font-size:11.5px;color:var(--faint);text-align:center;padding:18px 0 6px}
+  .pet-thumb{width:52px;height:52px;object-fit:contain;flex:none;margin-right:2px;filter:drop-shadow(0 4px 8px rgba(150,80,60,.16))}
+  .room-row#petRow #petState{color:var(--faint)}
+  .room-row#petRow.on #petState{color:var(--accent)}
+  /* 桌宠大小：三档，往右是大，最大不超过 108dp */
+  .petsize{display:flex;align-items:center;gap:6px;margin:-2px 2px 12px;padding:0 2px}
+  .petsize[hidden]{display:none}
+  .petsize .lb{font-size:11.5px;color:var(--faint);letter-spacing:.06em}
+  .petsize button{font-size:12px;color:#6f685c;background:#fffdfa;border:1px solid rgba(27,24,19,.1);
+    border-radius:999px;padding:5px 13px;line-height:1.2;outline:none;-webkit-tap-highlight-color:transparent}
+  .petsize button.sel{background:linear-gradient(180deg,#ff7a45,#e9541f);border-color:transparent;color:#fff;font-weight:600}
+  .petsize button:focus,.petsize button:active{outline:none}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/" aria-label="大肥猪首页">
+      <span class="seal"><img src="/assets/icon-pig.png" alt="" width="42" height="42"></span>
+      <span class="brand-text"><b>大肥猪</b><i>dafeizhu's living room</i></span>
+    </a>
+    <div class="top-right">
+      <div class="net"><i></i><span>手机直连</span></div>
+      <div class="clock">
+        <b id="clock">--:--</b>
+        <span id="date">—</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="intro">
+      <h1><span>多个标签，</span><span>一套服务。</span></h1>
+      <p class="intro-copy">听歌、看片、找片、看书，都在这一台手机里。不用电脑，打开就用。</p>
+      <div class="intro-note"><i aria-hidden="true"></i><span>全部在手机上直接取源，数据不经过电脑</span></div>
+    </section>
+
+    <section class="directory">
+      <div class="group">
+        <div class="group-head"><span class="group-dot" aria-hidden="true"></span><h3>内容</h3></div>
+
+        <div class="room-row door" data-href="/music/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.6 14.4v-2.2a7.4 7.4 0 0 1 14.8 0v2.2"/><path d="M4.6 14.4h2.1v4.4H4.6zM17.3 14.4h2.1v4.4h-2.1z"/></svg></span>
+            <div class="room-copy"><h3>听音乐</h3><p class="line">一张唱片，一副耳机。</p><div class="chips"><span>千万曲库</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>2</b><span>个音源</span></div><div class="status"><i></i><em>直连中</em></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+
+        <div class="room-row door" data-href="/vod/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="2.6"/><path d="M10.2 9.4l4.8 2.6-4.8 2.6z" fill="currentColor" stroke="none"/></svg></span>
+            <div class="room-copy"><h3>看视频</h3><p class="line">一部片子，不必等。</p><div class="chips"><span>m3u8 直连</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>8</b><span>个站</span></div><div class="status"><i></i><em>直连中</em></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+
+        <div class="room-row door" data-href="/magnet/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 4v8.2a5 5 0 0 0 10 0V4"/><path d="M7 4h3.2M13.8 4H17"/><path d="M7 8.2h3.2M13.8 8.2H17" opacity=".45"/></svg></span>
+            <div class="room-copy"><h3>搜磁力</h3><p class="line">找一个种子，直接看。</p><div class="chips"><span>多站聚合</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>10</b><span>个源</span></div><div class="status"><i></i><span>直连中</span></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+
+        <div class="room-row door" data-href="/book/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 4.6h6.6a2.4 2.4 0 0 1 2.4 2.4v12.4a2 2 0 0 0-2-2H5z"/><path d="M19 4.6h-2.6a2.4 2.4 0 0 0-2.4 2.4v12.4a2 2 0 0 1 2-2H19z"/></svg></span>
+            <div class="room-copy"><h3>书房</h3><p class="line">一章接一章，看到困。</p><div class="chips"><span>在线书源</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>1</b><span>个书源</span></div><div class="status"><i></i><em>直连中</em></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+      </div>
+      <div class="group">
+        <div class="group-head"><span class="group-dot" aria-hidden="true"></span><h3>工具</h3></div>
+
+        <div class="room-row" id="petRow" role="button" tabindex="0">
+          <div class="room-main">
+            <img class="pet-thumb" src="/pet/stand.png" alt="">
+            <div class="room-copy"><h3>桌宠</h3><p class="line">一只粉猪趴在屏幕上，会溜达、会打盹。</p><div class="chips"><span>悬浮全屏</span><span id="petState">未开启</span></div></div>
+          </div>
+        </div>
+
+        <div class="petsize" id="petSize" hidden>
+          <span class="lb">大小</span>
+          <button data-s="60">小</button>
+          <button data-s="84">中</button>
+          <button data-s="108">大</button>
+        </div>
+
+        <div class="room-row door" data-href="/agent/index.html" role="button" tabindex="0">
+          <div class="room-main">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4.2" y="7.6" width="15.6" height="11.2" rx="3.4"/><path d="M12 4v3.6"/><circle cx="9" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><path d="M9.4 16h5.2"/></svg></span>
+            <div class="room-copy"><h3>手机 Agent</h3><p class="line">说一句，它自己看着屏幕动手。</p><div class="chips"><span>无障碍操控</span><span>能读能点</span></div></div>
+          </div>
+          <div class="fig-wrap"><div class="fig"><b>12</b><span>个动作</span></div><div class="status"><i></i><em>待命</em></div></div>
+          <span class="go"><span>打开</span></span>
+        </div>
+      </div>
+      <div class="foot-note">大肥猪 · 手机版</div>
+    </section>
+  </main>
+</div>
+<script>
+  document.querySelectorAll('.room-row[data-href]').forEach(function (el) {
+    var go = function () { location.href = el.getAttribute('data-href'); };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  var paWait = {}, pseq = 0;
+  window.__paDone = function (id, payload) {
+    var w = paWait[id]; if (!w) return; delete paWait[id];
+    try { w(JSON.parse(payload)); } catch (e) { w({ ok: false }); }
+  };
+  function pa(method, args) {
+    return new Promise(function (resolve) {
+      if (!window.DFZ || !DFZ.pa) { resolve({ ok: false, err: '不在 App 里' }); return; }
+      var id = 'h' + (++pseq);
+      paWait[id] = resolve;
+      DFZ.pa(id, method, JSON.stringify(args || {}));
+      setTimeout(function () { if (paWait[id]) { delete paWait[id]; resolve({ ok: false, err: '超时' }); } }, 8000);
+    });
+  }
+  var petRow = document.getElementById('petRow');
+  var petState = document.getElementById('petState');
+  var petOn = false, petBusy = false;
+  function paintPet() {
+    petRow.classList.toggle('on', petOn);
+    petState.textContent = petOn ? '陪着你' : '未开启';
+    var ps = document.getElementById('petSize');
+    if (ps) ps.hidden = !petOn;
+  }
+  var petSize = document.getElementById('petSize');
+  var petSizeN = 0;
+  function paintSize(n) {
+    if (n > 0) petSizeN = n;
+    petSize.hidden = !petOn;
+    var btns = petSize.querySelectorAll('button');
+    var idx = 1, dmin = 999;
+    for (var k = 0; k < btns.length; k++) {
+      var d = Math.abs((+btns[k].dataset.s) - petSizeN);
+      if (d < dmin) { dmin = d; idx = k; }
+    }
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('sel', i === idx);
+  }
+  petSize.addEventListener('click', async function (ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    ev.stopPropagation();
+    var sz = +b.dataset.s;
+    petSizeN = sz;
+    paintSize(sz);
+    var r = await pa('petsize', { size: sz });
+    if (!(r && r.ok)) petState.textContent = '改不了大小';
+  });
+  async function petInit() {
+    var r = await pa('petstate', {});
+    if (r && r.ok) { petOn = !!r.on; petSizeN = r.size || 84; paintPet(); paintSize(0); }
+  }
+  petRow.addEventListener('click', async function () {
+    if (petBusy) return;
+    petBusy = true;
+    var want = !petOn;
+    var r = await pa('pet', { on: want });
+    if (r && r.ok && r.perm === false) {
+      petState.textContent = '要先授权';
+      await pa('petperm', {});
+      petBusy = false;
+      return;
+    }
+    if (r && r.ok) { petOn = !!r.on; paintPet(); }
+    else { petBusy = false; petState.textContent = '没启动'; return; }
+    petBusy = false;
+  });
+  window.addEventListener('focus', petInit);
+  petInit();
+
+  function tick() {
+    var d = new Date();
+    document.getElementById('clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    document.getElementById('date').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + '日一二三四五六'[d.getDay()];
+  }
+  tick(); setInterval(tick, 20000);
+</script>
+</body>
+</html>
