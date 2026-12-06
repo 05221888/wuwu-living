@@ -1094,6 +1094,24 @@ public class VideoActivity extends Activity {
         rateBtn = pill(fmtRate(rate), v -> toggleRatePanel());
         barBox.addView(rateBtn);
         barBox.addView(pill("关闭", v -> finish()));
+        // 剧名给右侧按钮让位：「上一集/下一集/横竖/倍速/关闭」排开有多宽，
+        // 左边标题就最多能占到哪，否则长剧名会钻到按钮底下。
+        if (headBox != null) {
+            barBox.post(new Runnable() {
+                public void run() {
+                    try {
+                        ViewGroup.LayoutParams raw = headBox.getLayoutParams();
+                        if (!(raw instanceof FrameLayout.LayoutParams)) return;
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+                        int need = barBox.getWidth() + Ui.dp(VideoActivity.this, 26);
+                        if (lp.rightMargin != need) {
+                            lp.rightMargin = need;
+                            headBox.setLayoutParams(lp);
+                        }
+                    } catch (Throwable ignored) { }
+                }
+            });
+        }
         refreshPortrait();
     }
 
@@ -1285,9 +1303,9 @@ public class VideoActivity extends Activity {
 
         fbTop.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        // 右上角「我的」：回网页打开收藏 / 预约 / 历史那套红果式我的页
+        // 右上角「搜索」：回网页打开搜片那套（原来这里是「我的」，换成搜索更好用）
         TextView mineBtn = new TextView(this);
-        mineBtn.setText("我的");
+        mineBtn.setText("搜索");
         mineBtn.setTextSize(13f);
         mineBtn.setGravity(Gravity.CENTER);
         mineBtn.setTextColor(0xFFF7F2E8);
@@ -1298,11 +1316,12 @@ public class VideoActivity extends Activity {
         mbg.setStroke(Ui.dp(this, 1), 0x33FFFFFF);
         mineBtn.setBackground(mbg);
         mineBtn.setOnClickListener(v -> {
-            RoomWebActivity.js("window.__vodMine&&window.__vodMine()");
+            RoomWebActivity.js("window.__dfzSearchOpen&&window.__dfzSearchOpen()");
             finish();
         });
         fbMine = mineBtn;
-        if (feedMode) mineBtn.setVisibility(View.GONE);   // 刷剧页底部已有「我的」，顶部不再重复
+        // 刷剧页底部三栏已经有搜索，顶部就不再放一个，免得两个入口打架
+        if (feedMode) mineBtn.setVisibility(View.GONE);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 32));
         mlp.rightMargin = Ui.dp(this, 10);
@@ -3824,8 +3843,9 @@ public class VideoActivity extends Activity {
         ui.postDelayed(new Runnable() { public void run() { placeFeedInfo(); alignRail(); } }, 140);
         showHint("完整剧情 · 上滑换集");
         hideHintSoon();
-        // 进来先亮一下进度条，确认自己点到了「完整剧情」而不是还在刷剧
-        if (ctl != null) ui.postDelayed(new Runnable() { public void run() { ctl.show(); } }, 260);
+        // 竖屏不弹控制条：底部那条细红条一直显着，进度看得见，
+        // 弹出来反而会压在剧名和简介上（这是用户明确要的）。
+        if (!portrait && ctl != null) ui.postDelayed(new Runnable() { public void run() { ctl.show(); } }, 260);
     }
 
     /** 换了一部剧，顶栏（竖屏 tab / 横屏左上角）的剧名同步。 */
@@ -3896,10 +3916,17 @@ public class VideoActivity extends Activity {
             // 摆那儿会把字幕盖掉。底部这块本来就没有字幕。
             int navH = bottomNavBox != null && bottomNavBox.getVisibility() == View.VISIBLE
                     ? bottomNavBox.getHeight() : 0;
-            int footH = fbFoot.getHeight();
+            int footH = fbFoot != null && fbFoot.getVisibility() == View.VISIBLE ? fbFoot.getHeight() : 0;
+            // 信息块（剧名/集数/简介/展开）是独立一层，压在入口条上面。
+            // 进度条必须再往上一层，否则会横穿简介文字（之前就是这个位置串了）。
+            // 信息块离底的距离是固定的（刷剧 112dp / 完整剧情 64dp），
+            // 直接拿它加信息块自身高度算，不依赖 getTop() 的布局时序。
+            int infoGap = Ui.dp(this, feedMode ? 112 : 64);
+            int infoH = fbBottom != null && fbBottom.getVisibility() == View.VISIBLE ? fbBottom.getHeight() : 0;
+            int bottomMargin = Math.max(navH + footH + Ui.dp(this, 6), infoGap + infoH + Ui.dp(this, 8));
             lp.gravity = Gravity.BOTTOM;
             lp.topMargin = 0;
-            lp.bottomMargin = navH + footH + Ui.dp(this, 6);
+            lp.bottomMargin = bottomMargin;
             lp.leftMargin = Ui.dp(this, 12);
             lp.rightMargin = Ui.dp(this, 12);
             ctl.setLayoutParams(lp);
@@ -3988,6 +4015,8 @@ public class VideoActivity extends Activity {
         }
 
         void show() {
+            // 竖屏壳子只用底部那条常显细条，不弹这一整条（会压住剧名/简介）
+            if (portrait && !bareFull) { return; }
             shown = true;
             removeCallbacks(autoHide);
             setVisibility(View.VISIBLE);

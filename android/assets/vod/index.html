@@ -2458,12 +2458,23 @@ function exitSearch() {
 
 function backToResults() {
   stopPlayback();
-  const searching = document.body.classList.contains('searching');
+  let searching = document.body.classList.contains('searching');
+  // 搜索结果一条都没有（比如是从「我的」收藏里点进来的），
+  // 就别退回一张空白的结果页，直接落回片库板。
+  const listEl = $('#list');
+  if (searching && (!listEl || !listEl.children.length)) searching = false;
+  document.body.classList.toggle('searching', searching);
   document.body.classList.remove('detail-on');
   document.body.classList.remove('is-playing');
   $('#detail').style.display = 'none';
   $('#playerBox').style.display = 'none';
   $('#viewPane').scrollTop = 0;
+  const mineOn = $('#sfMine') && $('#sfMine').classList.contains('on');
+  if (mineOn) {
+    // 从「我的」点进来的：详情收掉就露出下面的「我的」，不用再点一次
+    try { navSet('mine'); } catch (e) { }
+    return;
+  }
   if (!searching) {
     const board = $('#vr-board');
     if (board) board.style.display = '';
@@ -4061,6 +4072,21 @@ $('#backSearch').onclick = exitSearch;
 
 /* 系统返回 / 左滑返回：能退一层就退一层，退到底才回客厅 */
 window.__dfzBack = function () {
+  // 「我的」是盖在首页上的一层：返回要先收这一层，落回它是从哪开出来的。
+  const mine = document.getElementById('sfMine');
+  if (mine && mine.classList.contains('on')) {
+    try { sfMineClose(); } catch (e) { }
+    const detailOn = document.body.classList.contains('detail-on');
+    const sfOn = $('#sf') && $('#sf').classList.contains('on');
+    const sfvOn = $('#sfv') && $('#sfv').classList.contains('on');
+    if (!detailOn && !sfOn && !sfvOn) {
+      // 底下什么都没有（从底部导航直接进来的情况）——回首页刷剧板，
+      // 别把用户丢在一片空白上（以前这里会停在「搜索」tab 的白页）。
+      document.body.classList.remove('searching');
+      try { if (window.__sfvDirect) window.__sfvDirect(); } catch (e) { }
+    }
+    return true;
+  }
   const playing = $('#playerBox') && $('#playerBox').style.display !== 'none';
   if (playing) {                       // 先收播放器，回到影片详情
     stopPlayback();
