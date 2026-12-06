@@ -1320,8 +1320,8 @@ public class VideoActivity extends Activity {
             finish();
         });
         fbMine = mineBtn;
-        // 刷剧页底部三栏已经有搜索，顶部就不再放一个，免得两个入口打架
-        if (feedMode) mineBtn.setVisibility(View.GONE);
+        // 顶部「搜索」在任何一屏都留着：刷剧页也要能直接从这儿搜，
+        // 不用先退回去再找搜索。
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 32));
         mlp.rightMargin = Ui.dp(this, 10);
