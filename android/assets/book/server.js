@@ -1,5 +1,5 @@
 /* 大肥猪 · 书房数据层（多书源，手机直连）
-   规则引擎在 legado.js：内置 1100+ 条阅读规则书源，按历史成功率调度，
+   规则引擎在 legado.js：内置 2800+ 条阅读规则书源，按历史成功率调度，
    先到先显；旧版 biqugese（纯数字 id）仍可打开，书架不丢。 */
 (function () {
   var LEGACY_SITE = 'https://www.biqugese.com';
@@ -85,9 +85,19 @@
     return loadSources().then(function (all) {
       return new Promise(function (resolve) {
         if (!all.length) return resolve({ ok: true, items: [] });
-        var first = all.slice(0, 30);
-        var second = all.slice(30, 62);
-        var third = all.slice(62, 96);
+        // 书源并到 2800+ 之后，只按成功率取前 96 会让新并进来的源永远轮不到。
+        // 前 24 个照旧用最稳的；其余 72 个从剩下的池子里随机抽 —— 每次搜索都在试新源，
+        // 成功了健康度会把它抬上来，失败的沉下去，跑一阵子自己就收敛了。
+        var head = all.slice(0, 24);
+        var tail = all.slice(24);
+        for (var si = tail.length - 1; si > 0; si--) {
+          var sj = (Math.random() * (si + 1)) | 0;
+          var tmp = tail[si]; tail[si] = tail[sj]; tail[sj] = tmp;
+        }
+        var picked = head.concat(tail.slice(0, 72));
+        var first = picked.slice(0, 30);
+        var second = picked.slice(30, 62);
+        var third = picked.slice(62, 96);
         var finished = false;
 
         function push() {
@@ -124,9 +134,9 @@
                 seen[key] = 1;
                 items.push({
                   id: 'k~' + pair.i + '~' + r.url,
-                  name: r.name,
-                  author: r.author || '',
-                  intro: r.intro || '',
+                  name: cleanMeta(r.name),
+                  author: cleanMeta(r.author),
+                  intro: cleanMeta(r.intro),
                   cover: r.cover || '',
                   url: r.url,
                   src: src.u,
@@ -188,9 +198,9 @@
           saveChaps(id, chaps);
           return {
             ok: true, id: id,
-            name: info.name || '', author: info.author || '',
-            cat: info.kind || '', cover: info.cover || '',
-            intro: info.intro || '', status: info.status || '',
+            name: cleanMeta(info.name), author: cleanMeta(info.author),
+            cat: cleanMeta(info.kind), cover: info.cover || '',
+            intro: cleanMeta(info.intro), status: cleanMeta(info.status),
             words: '', chapters: chaps, total: chaps.length
           };
         });
@@ -228,13 +238,66 @@
     } catch (e) { return null; }
   }
 
-  function cleanPara(s) {
-    return String(s == null ? '' : s)
+  /* 正文清洗：
+     采集站的正文里常夹「最新网址 xxx.com」「请记住本站」「本章未完，点击下一页」
+     「笔趣阁」这类推广行，读起来很脏。规则分两层：
+       1) 任何一行只要出现网址/推广词，且这一行很短（<=60 字）或是明显的告示句，整行丢掉；
+       2) 正文句子中间夹的网址只剪掉网址本身，句子其余部分保留。
+     这样既清干净，又不会把剧情里正常的「第 3 章」「他打开手机」误删。 */
+  var AD_TEXT = /(笔趣阁|顶点小说|无弹窗|全文阅读|最新章节|更新最快|最快更新|请记住|记住本站|本站网址|本站域名|手机版阅读|手机用户请|百度搜索|一秒记住|收藏本站|加入书签|返回书架|章节目录|投推荐票|求月票|求推荐|求收藏|QQ群|书友群|微信公众号|免责声明|版权归|首发地址|番茄小说|笔趣|顶点|新笔趣|读零|书迷楼|色情|成人内容|本章未完|点击下一页|下一页继续)/i;
+  var AD_START = /^(请|本站|最新|记住|手机|百度|搜索|加入|收藏|返回|更多|章节|更新|声明|版权|友情|（?未完待续|\(?未完待续|第?\s*\d+\s*页)/;
+  var URL_RE = /((?:https?|ftp):\/\/|www\.)[^\s，。！？；：、"'“”‘’（）()【】\[\]《》]+/gi;
+  var BARE_DOMAIN = /\b[a-z0-9][a-z0-9-]{0,30}\.(?:com|net|org|cc|la|tv|info|xyz|top|me|co|vip|cn|so|tw|us|in|io|app|site|online)\b(?:\/[^\s，。！？；：、"'“”（）()【】]*)?/gi;
+
+  function cleanLine(line) {
+    var s = String(line == null ? '' : line);
+    s = s.replace(/[\u200b-\u200f\u2028\u2029\ufeff]/g, '');
+    s = s.replace(/\u00a0|&nbsp;/g, ' ');
+    s = s.replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    // 纯符号/分隔线
+    if (!/[\u4e00-\u9fa5A-Za-z0-9]/.test(s)) return '';
+    var hasUrl = URL_RE.test(s) || BARE_DOMAIN.test(s);
+    URL_RE.lastIndex = 0; BARE_DOMAIN.lastIndex = 0;
+    var hitAd = AD_TEXT.test(s);
+    var shortLine = s.length <= 60;
+    if (hitAd && (shortLine || AD_START.test(s) || hasUrl)) return '';
+    // 正文里的网址：只剪链接，保留句子
+    s = s.replace(URL_RE, '').replace(BARE_DOMAIN, '');
+    s = s.replace(/[（(]\s*[）)]/g, '');
+    // 剪掉网址后常留下「：，」「。，」这种标点残渣
+    s = s.replace(/[：:]\s*([，,、])/g, '$1').replace(/([，,、])\s*([。！？])/g, '$2');
+    s = s.replace(/\s{2,}/g, ' ').replace(/^[，、；：\s]+/, '').replace(/\s+$/, '').trim();
+    if (!s || !/[\u4e00-\u9fa5A-Za-z0-9]/.test(s)) return '';
+    return s;
+  }
+
+  /* 书名/作者这类短字段也会带脏东西：作者：xxx、夹网址、「最新章节」尾巴 */
+  function cleanMeta(s) {
+    var v = String(s == null ? '' : s)
+      .replace(URL_RE, '').replace(BARE_DOMAIN, '')
+      .replace(/^[\s　]*(作\s*者|著\s*者)\s*[:：]?/, '')
+      .replace(/(最新章节|全文阅读|无弹窗|笔趣阁)/g, '')
+      .replace(/[\u200b-\u200f\ufeff]/g, '')
+      .replace(/\s+/g, ' ').trim();
+    return v.length > 40 ? v.slice(0, 40) : v;
+  }
+
+  function cleanPara(s) {    var raw = String(s == null ? '' : s)
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|h\d|li|dd|section|article)>/gi, '\n')
+      .replace(/<(p|div|h\d|li|dd|section|article)[^>]*>/gi, '\n')
       .replace(/<[^>]*>/g, '')
-      .replace(/^\s*(?:[a-zA-Z-]+\s*=\s*"[^"]*"\s*)+\/?>\s*/, '')
       .replace(/&nbsp;/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    var lines = raw.split(/\r?\n+/);
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var v = cleanLine(lines[i]);
+      if (v) out.push(v);
+    }
+    return out.join('\n').trim();
   }
 
   function content(id, i) {
@@ -246,10 +309,14 @@
       if (parts.length < 3) return legacyContent(id, i);
       var src = srcByIndex(Number(parts[1]));
       return window.LEGADO.chapterContent(src, c.u, 9000).then(function (r) {
+        var ps = [];
+        (r.paras || []).forEach(function (x) {
+          String(cleanPara(x)).split('\n').forEach(function (y) { if (y) ps.push(y); });
+        });
         return {
           ok: true, title: c.t,
-          paras: (r.paras || []).map(cleanPara).filter(function (x) { return x; }),
-          words: (r.paras || []).map(cleanPara).join('').length,
+          paras: ps,
+          words: ps.join('').length,
           prev: i > 0 ? i - 1 : -1,
           next: i < list.length - 1 ? i + 1 : -1
         };

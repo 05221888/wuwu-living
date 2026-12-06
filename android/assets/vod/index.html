@@ -1995,6 +1995,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp
 
 const S = {
   items: [], cur: null, detail: null, srcIdx: 0, epIdx: 0,
+  fid: '', openSeq: 0, searchSeq: 0,
   hls: null, seq: 0, token: new URLSearchParams(location.search).get('t') || '',
   tracked: false, trackBusy: false, trackId: '', trackSeq: 0,
   progressKey: '', resumeAt: 0, resumePending: false, lastSave: 0, fs: false, fsAt: 0
@@ -2191,6 +2192,8 @@ async function doSearch() {
   const wd = $('#kw').value.trim();
   if (!wd) return;
   try { $('#kw').blur(); } catch (e) { }
+  const mySeq = ++S.searchSeq;   // 连搜两次：旧的流不许再往新结果里插
+  const live = () => mySeq === S.searchSeq;
 
   // 新检索 = 回到片库态，先让旧片停下，不留声音在后台
   stopPlayback();
@@ -2231,14 +2234,17 @@ async function doSearch() {
     //   现在每个源一到就长出一批，第一批通常在 1 秒内可见。
     //   非流式回退：浏览器不支持 EventSource 或流在途中断掉时，仍走原来的 /api/search。
     const j = await searchStream(wd, $('#srcSel').value || null, (snap) => {
+      if (!live()) return;
       if (!snap || !snap.items || !snap.items.length) return;
       S.items = snap.items;
       renderList(snap, { live: true });
     });
+    if (!live()) return;
     S.items = j.items;
     renderList(j);
     refreshPool();
   } catch (e) {
+    if (!live()) return;
     if (S.items && S.items.length) {
       // 流到一半失败但已有结果：保留片单，只把状态说清楚，不清空
       $('#listStat').textContent = '部分结果 · ' + S.items.length + ' 部';
@@ -2373,10 +2379,16 @@ async function openItem(it, node, noAuto) {
   document.querySelectorAll('.item.on').forEach(e => e.classList.remove('on'));
   if (node) node.classList.add('on');
   stopPlayback();
+  // ★ 打开请求的代号：详情是异步拉的，用户手快点了 A 又点 B，
+  //   A 的响应晚到会把 B 的选集/标题顶掉 —— 表现出来就是「点的是这部，播的是别的剧」。
+  //   拿到结果先对代号，不是当前这次就整包丢掉。
+  const openSeq = ++S.openSeq;
   S.cur = it;
+  S.fid = String(it.id);
   S.detail = null;
   S.usedSource = null;
   S.srcIdx = 0; S.epIdx = 0;
+  try { PREF.clear(); } catch (e) { }
   S.tracked = false; S.trackBusy = false; S.trackId = ''; S.trackSeq++;
   const tb0 = $('#trackBtn');
   tb0.disabled = false; tb0.textContent = '加入追更';
@@ -2420,15 +2432,23 @@ async function openItem(it, node, noAuto) {
     try {
       const j = await api('/api/detail', { id: s.id, source: s.source },
         { timeout: 12000, what: '线路详情' });
+      // 用户已经点去别的剧/退回去了：这次的结果作废，别再往页面上盖
+      if (openSeq !== S.openSeq || S.cur !== it) return;
       if (j.sources && j.sources.length) { detail = j; used = s; break; }
       lastErr = '该源无播放地址';
     } catch (e) { lastErr = e.message; }
   }
 
+  if (openSeq !== S.openSeq || S.cur !== it) return;
   if (!detail) {
     $('#eps').innerHTML = '<div style="color:var(--err);font-size:12.5px">拉取失败：' + esc(lastErr) + '</div>';
     return;
   }
+  // 给详情和每条线路盖上剧 id：预取/推下一集时按它校验，别把别的剧的集塞进来
+  try {
+    detail.__fid = String(it.id);
+    (detail.sources || []).forEach(x => { x.__fid = String(it.id); });
+  } catch (e) { }
   S.detail = detail;
   S.usedSource = used;
   renderEps(detail, noAuto);
@@ -2621,6 +2641,7 @@ function shortName(name, idx) {
 }
 
 function renderEps(detail, noAuto) {
+  if (!detail || detail !== S.detail) return;   // 过期详情不许画到当前页
   const box = $('#eps');
   box.innerHTML = '';
   const srcs = detail.sources;
@@ -2876,18 +2897,25 @@ function epKeyOf(si, ei) { return si + ':' + ei; }
 function curFid() {
   try { return String((S.cur && S.cur.id) || S.fullId || ''); } catch (e) { return ''; }
 }
-function pushNextToNative(ei, s, v) {
+function pushNextToNative(ei, s, v, fidIn) {
   try {
     if (!v || v.kind !== 'local' || !window.HG || !window.HG.hgSetNext) return;
+    // ★ 用「预取发起时」记下的剧 id，不要在推送时才 curFid()：
+    //   预取是异步的，用户换剧后旧任务才回来，临时取 curFid() 会把旧剧的地址
+    //   贴上新的剧 id，原生校验通过 —— 这就是「点 A 播成 B」的根源。
+    const fid = String(fidIn || v.fid || (s && s.__fid) || '');
+    if (!fid || fid !== String(curFid() || '')) return;
     window.HG.hgSetNext(v.m3u8, ei, s.episodes.length,
-      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', String((s && s.__fid) || curFid()));
+      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', fid);
   } catch (e) {}
 }
-function pushPrevToNative(ei, s, v) {
+function pushPrevToNative(ei, s, v, fidIn) {
   try {
     if (!v || v.kind !== 'local' || !window.HG || !window.HG.hgSetPrev) return;
+    const fid = String(fidIn || v.fid || (s && s.__fid) || '');
+    if (!fid || fid !== String(curFid() || '')) return;
     window.HG.hgSetPrev(v.m3u8, ei, s.episodes.length,
-      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', String((s && s.__fid) || curFid()));
+      '第 ' + (ei + 1) + ' / ' + s.episodes.length + ' 集', fid);
   } catch (e) {}
 }
 
@@ -2895,9 +2923,11 @@ function pushPrevToNative(ei, s, v) {
 window.__vodRetryCur = function (ei) {
   const n = Number(ei);
   if (!isFinite(n)) return false;
+  const fid0 = String(curFid() || '');
   const doIt = function () {
     const s2 = S.detail && S.detail.sources && S.detail.sources[S.srcIdx];
     if (!s2 || !s2.episodes || !s2.episodes[n]) return;
+    if (String(s2.__fid || curFid() || '') !== fid0) return;
     try { PREF.delete(epKeyOf(S.srcIdx, n)); } catch (e) {}
     const ep = s2.episodes[n];
     const hg = window.__hgSource;
@@ -2910,7 +2940,8 @@ window.__vodRetryCur = function (ei) {
     }
     p.then(function (u) {
       if (!u || !window.HG || !window.HG.hgSetCur) return;
-      try { window.HG.hgSetCur(u, n, curFid()); } catch (e) {}
+      if (String(curFid() || '') !== fid0) return;   // 已经换剧，旧地址不许顶上来
+      try { window.HG.hgSetCur(u, n, fid0); } catch (e) {}
     }).catch(function () {});
   };
   if (!vodFullReady()) {
@@ -2928,11 +2959,13 @@ function prefetchOne(si0, ei0) {
   const si = si0, ei = ei0;
   if (ei < 0 || ei >= s.episodes.length) return null;
   const k = epKeyOf(si, ei);
+  const fid = String(s.__fid || curFid() || '');   // 发起时锁定剧 id
+  const detailRef = S.detail;
   const old = PREF.get(k);
   if (old) {
     // 已经有备好的：原生正等着就再送一遍（点「下一集」时命中的就是这条缓存）
     old.then(function (v) {
-      pushNextToNative(ei, s, v);
+      pushNextToNative(ei, s, v, fid);
       if (!v || Date.now() - (v.at || 0) > 480000) { PREF.delete(k); prefetchOne(si, ei); }
     });
     return old;
@@ -2942,16 +2975,22 @@ function prefetchOne(si0, ei0) {
   let p;
   if (hg && hg.owns(ep.url)) {
     p = hg.prepare(hg.vidOf(ep.url)).then(function (r) {
-      return { label: '红果 ' + (r.quality || ''), m3u8: r.playUrl, kind: 'local', codec: r.codec || '' };
+      return { label: '红果 ' + (r.quality || ''), m3u8: r.playUrl, kind: 'local', codec: r.codec || '', fid: fid };
     });
   } else {
     p = api('/api/resolve', { u: b64u(ep.url) }, { timeout: 60000, what: '预取下一集' })
       .then(function (j) {
         if (!j || !j.m3u8) throw new Error('没取到地址');
-        return { label: (j.kind === 'share' ? '短链已展开' : '直链'), m3u8: j.m3u8, kind: j.kind, codec: j.codec || '' };
+        return { label: (j.kind === 'share' ? '短链已展开' : '直链'), m3u8: j.m3u8, kind: j.kind, codec: j.codec || '', fid: fid };
       });
   }
-  const task = p.then(function (v) { if (v) { v.at = Date.now(); pushNextToNative(ei, s, v); } return v; })
+  const task = p.then(function (v) {
+    // 回来时已经换剧了：这份结果作废，既不推给原生也不留在缓存里
+    if (!v || detailRef !== S.detail || String(curFid() || '') !== fid) return null;
+    v.at = Date.now();
+    pushNextToNative(ei, s, v, fid);
+    return v;
+  })
     .catch(function () { PREF.delete(k); return null; });
   PREF.set(k, task);
   while (PREF.size > 8) PREF.delete(PREF.keys().next().value);
@@ -3124,6 +3163,12 @@ async function playEpisode(si, ei, btn) {
   const s = S.detail && S.detail.sources[si];
   if (!s || !s.episodes[ei]) return;
 
+  // ★ 本次点播的身份：剧 id + 详情对象 + 自增 seq。
+  //   异步解析回来时只要这三样有一个变了，就说明用户已经切走，结果直接丢。
+  const fid = String(s.__fid || curFid() || '');
+  const detailRef = S.detail;
+  const stale = () => seq !== S.seq || S.detail !== detailRef || String(curFid() || '') !== fid;
+
   saveProgress(true);
   stopPlayback();
   const seq = ++S.seq;
@@ -3172,9 +3217,11 @@ async function playEpisode(si, ei, btn) {
       // 上一集播到剩 30 秒时就已经备好了：直接用，省掉解析 + 探测的几秒
       if (prefP) {
         const j = await prefP;
-        // 90 秒内才算新鲜：片源地址带时效签名，放久的预取会「能打开、拉不动」
-        if (j && j.m3u8 && (Date.now() - (j.at || 0) < 90000)) {
-          const ok = await probe(j.m3u8);
+        // 90 秒内才算新鲜：片源地址带时效签名，放久的预取会「能打开、拉不动」；
+        // 还必须是同一部剧的预取，否则就是串剧的源头
+        if (j && j.m3u8 && (Date.now() - (j.at || 0) < 90000) && String(j.fid || '') === fid) {
+          // 本机流不用探：文件就在手机上，probe 只是白白多一次 HTTP 往返
+          const ok = j.kind === 'local' || await probe(j.m3u8);
           if (ok) {
             S.usedPref = true;
             return { label: (j.label || '直链') + ' · 已预载', m3u8: j.m3u8, kind: j.kind, codec: j.codec || '' };
@@ -3186,7 +3233,7 @@ async function playEpisode(si, ei, btn) {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const j = await api('/api/resolve', { u: b64u(ep.url) }, { timeout: 60000, what: '单条地址解析' });
-          const ok = await probe(j.m3u8);
+          const ok = j.kind === 'local' || await probe(j.m3u8);
           if (ok) {
             // 红果返回 kind:'local'：原生已解好密文，本机端口供给，标签写清楚
             const label = j.kind === 'local'
@@ -3227,7 +3274,7 @@ async function playEpisode(si, ei, btn) {
     ]).catch(() => null);
   }
 
-  if (seq !== S.seq) { stopTick(); return; }
+  if (stale()) { stopTick(); return; }
   stopTick();
 
   // 真拿到可播片源才算「看过这一季」：只开详情页/预取不算
@@ -5098,6 +5145,10 @@ async function feedUrlOf(it, keep) {
         // 选集/预取/完整剧情都要详情：后台补，补到再预取第 2 集
         sfDetailApi(it).then(function (d) {
           if (S.cur && String(S.cur.id) === String(it.id) && !S.detail) {
+            try {
+              d.__fid = String(it.id);
+              (d.sources || []).forEach(function (x) { x.__fid = String(it.id); });
+            } catch (e) { }
             S.detail = d;
             try { prefetchAhead(1); } catch (e) { }
           }
@@ -5109,6 +5160,11 @@ async function feedUrlOf(it, keep) {
   const d = await sfDetailApi(it);
   const s0 = d.sources && d.sources[0];
   if (!s0 || !s0.episodes || !s0.episodes.length) throw new Error('这部剧没有分集');
+  // 盖剧 id：后面预取/推下一集都按它校验
+  try {
+    d.__fid = String(it.id);
+    (d.sources || []).forEach(function (x) { x.__fid = String(it.id); });
+  } catch (e) { }
   const ep = s0.episodes[0];
   const r = await window.__hgSource.prepare(window.__hgSource.vidOf(ep.url));
   sfStartWrite(it.id, window.__hgSource.vidOf(ep.url), s0.episodes.length);
@@ -5392,7 +5448,8 @@ async function sfPlayFeed() {
    先把标题/封面推过去（翻页立刻有占位页），解好地址再补一条 —
    所以滑得再快也只会看到封面，不会卡在「下一部马上来…」。 */
 const SFQ = { run: new Set(), done: new Set(), url: new Map(), filling: false };
-const SFQ_AHEAD = 4;
+const SFQ_AHEAD = 6;          // 备 6 部：手指连滑三下也还在窗口里
+const SFQ_PAR = 3;            // 同时解 3 部（原来 2 部，快滑到第 4 部时有空档）
 
 /** 搜索池里的名字常是「#女频 #甜宠 …《岁岁年年等你》」，标题只留剧名。 */
 function sfCleanTitle(s) {
@@ -5442,7 +5499,7 @@ async function sfFeedFill(ahead) {
     // 元数据 + 已知地址一起推（翻页时优先用缓存，没解好就是占位页）
     sfPushCard(i, known ? { url: known.url, total: known.total } : null);
     if (SFQ.done.has(key) || SFQ.run.has(key)) continue;
-    if (SFQ.run.size >= 2) continue;
+    if (SFQ.run.size >= SFQ_PAR) continue;
     SFQ.run.add(key);
     (async function () {
       try {
@@ -5612,6 +5669,8 @@ async function vodEnterFullRun(sid) {
       (S.cur && String(S.cur.id) === sid ? S.cur : null);
     const j = await api('/api/detail', { id: sid, source: 'hg' },
       { timeout: 12000, what: '线路详情' });
+    // 取详情这几秒里用户可能已经翻到别的剧了：这份结果不再属于当前剧，整包丢掉
+    if (String(S.fullId || '') !== sid) return false;
     if (!j || !j.sources || !j.sources.length) return false;
     // 列表被刷新过 / 直接从原生进来时也能拿到这一部，不再依赖 SF.list 里还有它
     if (!it) it = j.item || { id: sid, name: S.cur && String(S.cur.id) === sid ? S.cur.name : '' };
@@ -6409,6 +6468,68 @@ async function vodHomeStart() {
 window.__dfzHomeStart = vodHomeStart;
 window.__dfzSearchOpen = function () { try { vodSearchOpen(); } catch (e) { } };
 window.__dfzMineOpen = function () { try { sfMineOpen('res'); } catch (e) { } };
+
+/* ============ 原生播放器里的「搜红果」（播放器里的搜索框走这里） ============
+   不走 /api/search：那套返回的是采集站 m3u8，原生 MediaPlayer 放不了。
+   只搜红果自有源，选中的剧由原生直接开播，整条链路都能原生播。 */
+window.__dfzHgSearch = async function (kw) {
+  const key = String(kw == null ? '' : kw).trim();
+  const send = function (o) { try { window.HG.hgSearchDone(JSON.stringify(o)); } catch (e) { } };
+  if (!key) { send({ ok: true, kw: '', items: [] }); return true; }
+  try {
+    const r = await window.__hgSource.search(key, { pages: 1 });
+    if (r && r.ok === false) { send({ ok: false, kw: key, error: String(r.error || '红果没响应') }); return false; }
+    const items = [];
+    const seen = {};
+    (r && r.list ? r.list : []).forEach(function (x) {
+      if (!x || !x.id || !x.name) return;
+      const id = String(x.id);
+      if (seen[id]) return;
+      seen[id] = 1;
+      items.push({
+        id: id,
+        name: String(x.name),
+        pic: String(x.pic || ''),
+        remarks: String(x.remarks || ''),
+        total: Number(x.total || x.episodes || 0)
+      });
+    });
+    send({ ok: true, kw: key, items: items.slice(0, 30), ms: Number(r && r.ms || 0) });
+  } catch (e) {
+    send({ ok: false, kw: key, error: String((e && e.message) || e) });
+  }
+  return true;
+};
+
+/* 选中一部：解出第 1 集地址，交给原生开一个新播放器（不留在网页里跳来跳去）。 */
+window.__dfzHgPick = async function (id, title, total) {
+  const sid = String(id == null ? '' : id);
+  const name = String(title == null ? '' : title);
+  const send = function (o) { try { window.HG.hgSearchPick(JSON.stringify(o)); } catch (e) { } };
+  try {
+    const d = await window.__hgSource.detail(sid);
+    // detail() 给的是 { item, sources:[{ episodes:[...] }] }，分集在 sources[0] 里
+    const s0 = (d && d.sources && d.sources[0]) || {};
+    const eps = s0.episodes || [];
+    if (!eps.length) throw new Error('这部还没出分集');
+    const url0 = String(eps[0].url || '');
+    const vid = window.__hgSource.vidOf ? window.__hgSource.vidOf(url0) : url0.replace(/^hg:\/\//, '');
+    const r = await window.__hgSource.prepare(vid);
+    const play = String((r && r.playUrl) || '');
+    if (!play) throw new Error('没拿到播放地址');
+    const n = Number(total || eps.length || 0);
+    try {
+      window.HG.hgSearchStart(play, name || String((d.item && d.item.name) || ''), n, sid);
+      send({ ok: true, id: sid, total: n });
+    } catch (e) {
+      send({ ok: false, id: sid, error: String((e && e.message) || e) });
+    }
+  } catch (e) {
+    send({ ok: false, id: sid, error: String((e && e.message) || e) });
+  }
+  return true;
+};
+
 window.__sfvWarmTop = function () {
   if (!SF.list.length) return;
   [0, 1, 2].forEach(i => { if (SF.list[i]) sfvWarmDrama(i); });

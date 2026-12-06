@@ -24,6 +24,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.util.Log;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -347,6 +348,11 @@ public class VideoActivity extends Activity {
         getWindow().setWindowAnimations(0);
         overridePendingTransition(0, 0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // 从网页搜索框/播放器搜索框点进来的，键盘常常还挂在屏幕上：进播放器先收掉
+        try {
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        } catch (Throwable ignored) { }
         hideBars();
         // 别让下面的网页被系统冻住：刷剧要一直备下一集，详情页也要能接着划
         RoomWebActivity.thaw();
@@ -509,6 +515,11 @@ public class VideoActivity extends Activity {
         rateBar = new android.widget.SeekBar(this);
         rateBar.setMax(18);           // 0.5 + 18*0.25 = 5.0
         rateBar.setProgress(2);       // 1.0×
+        // 倍速跟人不跟进程：杀过 App 再进来，还是上次调的那一档
+        try {
+            float saved = getSharedPreferences("dfz", 0).getFloat("vod_rate", LAST_RATE);
+            if (saved >= 0.25f && saved <= 5f) LAST_RATE = saved;
+        } catch (Throwable ignored) { }
         rate = LAST_RATE;             // 上一次调到几倍，这次接着用
         rateBar.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFFFF7A45));
         rateBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFFF7A45));
@@ -607,8 +618,27 @@ public class VideoActivity extends Activity {
             barBox.setVisibility(View.GONE);
         }
 
+        buildQuickSearch(root);
         setContentView(root);
         refreshPortrait();
+        // 从网页搜索框点进来的，键盘常常粘在屏幕上：起播后主动收一次
+        ui.postDelayed(new Runnable() {
+            public void run() { hideImeNow(); }
+        }, 260);
+        // 带 qkw 进来的（深链/Agent 调起）直接打开搜索浮层并把词填好搜一遍
+        final String qkwSeed = getIntent().getStringExtra("qkw");
+        if (qkwSeed != null && !qkwSeed.trim().isEmpty()) {
+            ui.postDelayed(new Runnable() {
+                public void run() {
+                    openQuickSearch();
+                    if (qsInput != null) {
+                        qsInput.setText(qkwSeed);
+                        try { qsInput.setSelection(qsInput.getText().length()); } catch (Throwable ignored) { }
+                    }
+                    ui.postDelayed(VideoActivity.this::doQuickSearch, 300);
+                }
+            }, 600);
+        }
 
         // 系统 MediaController 又宽又粗（一条黑色大底 + 大按钮），换成自己画的细控制条
         buildCtl(root);
@@ -1183,8 +1213,7 @@ public class VideoActivity extends Activity {
             RoomWebActivity.js("window.__dfzHomeStart&&window.__dfzHomeStart()");
             finish();
         } else if (idx == 1) {
-            finish();
-            RoomWebActivity.js("window.__dfzSearchOpen&&window.__dfzSearchOpen()");
+            openQuickSearch();
         } else {
             finish();
             RoomWebActivity.js("window.__vodMine&&window.__vodMine()");
@@ -1315,10 +1344,7 @@ public class VideoActivity extends Activity {
         mbg.setCornerRadius(Ui.dp(this, 16));
         mbg.setStroke(Ui.dp(this, 1), 0x33FFFFFF);
         mineBtn.setBackground(mbg);
-        mineBtn.setOnClickListener(v -> {
-            RoomWebActivity.js("window.__dfzSearchOpen&&window.__dfzSearchOpen()");
-            finish();
-        });
+        mineBtn.setOnClickListener(v -> openQuickSearch());
         fbMine = mineBtn;
         // 顶部「搜索」在任何一屏都留着：刷剧页也要能直接从这儿搜，
         // 不用先退回去再找搜索。
@@ -2840,6 +2866,327 @@ public class VideoActivity extends Activity {
         }
     }
 
+    // ==================== 播放器里的「搜红果」 ====================
+    // 只搜红果自有源：网页 /api/search 出来的是采集站 m3u8，原生 MediaPlayer 播不了。
+    // 搜索框是原生浮层，不跳走；选中一部直接开新播放器接着播。
+    private View qsMask = null;
+    private EditText qsInput = null;
+    private LinearLayout qsList = null;
+    private TextView qsTip = null;
+    private boolean qsBusy = false;
+    private boolean qsPickPending = false;
+
+    static void pushSearchDone(final String json) {
+        final VideoActivity a = CUR == null ? null : CUR.get();
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() {
+            public void run() { a.onSearchDone(json); }
+        });
+    }
+
+    static void pushSearchPick(final String json) {
+        final VideoActivity a = CUR == null ? null : CUR.get();
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() {
+            public void run() { a.onSearchPick(json); }
+        });
+    }
+
+    private void buildQuickSearch(FrameLayout root) {
+        FrameLayout mask = new FrameLayout(this);
+        mask.setBackgroundColor(0xF20A0908);
+        mask.setVisibility(View.GONE);
+        mask.setClickable(true);
+        mask.setOnClickListener(v -> closeQuickSearch());
+        // 播放器里还有一层全屏手势/控制层，是 setContentView 之后才加的；
+        // 不抬高 z 的话浮层虽然画在上面，触摸却全被那层吃掉（按钮点不动）。
+        mask.setElevation(Ui.dp(this, 40));
+        qsMask = mask;
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClickable(true);
+        GradientDrawable pg = new GradientDrawable();
+        pg.setColor(0xFF14120F);
+        pg.setCornerRadius(Ui.dp(this, 20));
+        pg.setStroke(Ui.dp(this, 1), 0x26FFFFFF);
+        panel.setBackground(pg);
+        panel.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 10));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ttl = new TextView(this);
+        ttl.setText("搜红果");
+        ttl.setTextSize(15f);
+        ttl.setTextColor(0xFFF4EEE2);
+        ttl.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        head.addView(ttl, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView cancel = new TextView(this);
+        cancel.setText("关闭");
+        cancel.setTextSize(13f);
+        cancel.setTextColor(0xFFB9AE9C);
+        // 文字太小时手指很难点中，撑到 44dp 高、够宽的一块再挂点击
+        cancel.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10));
+        cancel.setMinHeight(Ui.dp(this, 44));
+        cancel.setMinWidth(Ui.dp(this, 48));
+        cancel.setGravity(Gravity.CENTER_VERTICAL);
+        cancel.setOnClickListener(v -> closeQuickSearch());
+        head.addView(cancel);
+        panel.addView(head);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));
+        rlp.topMargin = Ui.dp(this, 10);
+
+        EditText in = new EditText(this);
+        in.setSingleLine(true);
+        in.setTextSize(14f);
+        in.setTextColor(0xFFF4EEE2);
+        in.setHintTextColor(0xFF7C746A);
+        in.setHint("剧名，比如「赘婿」「鬼吹灯」");
+        in.setBackgroundColor(0x00000000);
+        in.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 8), 0);
+        in.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        in.setOnEditorActionListener((v, actionId, ev) -> {
+            doQuickSearch();
+            return true;
+        });
+        qsInput = in;
+        GradientDrawable ibg = new GradientDrawable();
+        ibg.setColor(0xFF221F1B);
+        ibg.setCornerRadius(Ui.dp(this, 22));
+        ibg.setStroke(Ui.dp(this, 1), 0x1FFFFFFF);
+        in.setBackground(ibg);
+        row.addView(in, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        TextView go = new TextView(this);
+        go.setText("搜索");
+        go.setTextSize(14f);
+        go.setTextColor(0xFF1A1712);
+        go.setGravity(Gravity.CENTER);
+        GradientDrawable gbg = new GradientDrawable();
+        gbg.setColor(0xFFE8B44A);
+        gbg.setCornerRadius(Ui.dp(this, 22));
+        go.setBackground(gbg);
+        go.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+        go.setOnClickListener(v -> doQuickSearch());
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        glp.leftMargin = Ui.dp(this, 8);
+        row.addView(go, glp);
+        panel.addView(row, rlp);
+
+        TextView tip = new TextView(this);
+        tip.setText("只搜红果，搜到点一下就在这儿播");
+        tip.setTextSize(12f);
+        tip.setTextColor(0xFF8F867A);
+        tip.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 6));
+        qsTip = tip;
+        panel.addView(tip);
+
+        ScrollView sc = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sc.addView(list, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        qsList = list;
+        panel.addView(sc, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        plp.leftMargin = Ui.dp(this, 12);
+        plp.rightMargin = Ui.dp(this, 12);
+        plp.topMargin = Ui.dp(this, 54);
+        plp.bottomMargin = Ui.dp(this, 40);
+        mask.addView(panel, plp);
+        root.addView(mask, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    void openQuickSearch() {
+        if (qsMask == null) return;
+        // 重新挂到最后：保证在控制条/手势层之上，触摸才落得到浮层里
+        android.view.ViewParent par = qsMask.getParent();
+        if (par instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) par;
+            g.removeView(qsMask);
+            g.addView(qsMask, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            qsMask.setElevation(Ui.dp(this, 40));
+        }
+        qsMask.setVisibility(View.VISIBLE);
+        qsMask.bringToFront();
+        qsBusy = false;
+        qsTip.setText("只搜红果，搜到点一下就在这儿播");
+        qsMask.postDelayed(() -> {
+            if (qsInput == null) return;
+            qsInput.requestFocus();
+            try {
+                android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager)
+                                getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(qsInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            } catch (Throwable ignored) { }
+        }, 160);
+    }
+
+    private void hideImeNow() {
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm == null) return;
+            android.view.View v = getCurrentFocus();
+            if (v != null) {
+                imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+            } else {
+                imm.hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    void closeQuickSearch() {
+        if (qsMask == null) return;
+        qsMask.setVisibility(View.GONE);
+        qsBusy = false;
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null && qsInput != null) imm.hideSoftInputFromWindow(qsInput.getWindowToken(), 0);
+        } catch (Throwable ignored) { }
+        if (qsInput != null) qsInput.clearFocus();
+    }
+
+    private void doQuickSearch() {
+        if (qsInput == null || qsBusy) return;
+        String kw = qsInput.getText() == null ? "" : qsInput.getText().toString().trim();
+        if (kw.isEmpty()) {
+            qsTip.setText("先打个剧名");
+            return;
+        }
+        qsBusy = true;
+        qsList.removeAllViews();
+        qsTip.setText("正在红果里搜「" + kw + "」…");
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(qsInput.getWindowToken(), 0);
+        } catch (Throwable ignored) { }
+        RoomWebActivity.js("window.__dfzHgSearch&&window.__dfzHgSearch('" + jsq(kw) + "')");
+    }
+
+    void onSearchDone(String json) {
+        if (qsMask == null) return;
+        qsBusy = false;
+        boolean ok = false;
+        String kw = "", err = "";
+        JSONArray items = null;
+        try {
+            JSONObject o = new JSONObject(json == null ? "{}" : json);
+            ok = o.optBoolean("ok", false);
+            kw = o.optString("kw", "");
+            err = o.optString("error", "");
+            items = o.optJSONArray("items");
+        } catch (Exception ignored) { }
+        Log.d("DFZPLAY", "hgSearch done ok=" + ok + " n=" + (items == null ? 0 : items.length()) + " err=" + err);
+        qsList.removeAllViews();
+        if (!ok) {
+            qsTip.setText("没搜成：" + (err.isEmpty() ? "红果没响应" : err));
+            return;
+        }
+        int n = items == null ? 0 : items.length();
+        if (n == 0) {
+            qsTip.setText("红果里没有「" + kw + "」，换个词试试");
+            return;
+        }
+        qsTip.setText("红果 " + n + " 部 · 点一部直接在这播");
+        for (int i = 0; i < n; i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it != null) addQuickRow(it);
+        }
+    }
+
+    private void addQuickRow(final JSONObject it) {
+        final String id = it.optString("id", "");
+        final String name = it.optString("name", "");
+        final int total = it.optInt("total", 0);
+        final String remarks = it.optString("remarks", "");
+        if (id.isEmpty() || name.isEmpty()) return;
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 11), Ui.dp(this, 12), Ui.dp(this, 11));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x0FFFFFFF);
+        bg.setCornerRadius(Ui.dp(this, 12));
+        row.setBackground(bg);
+        row.setClickable(true);
+
+        TextView t = new TextView(this);
+        t.setText(name);
+        t.setTextSize(14f);
+        t.setTextColor(0xFFF4EEE2);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(t);
+
+        TextView sub = new TextView(this);
+        StringBuilder sb = new StringBuilder();
+        if (total > 0) sb.append("全").append(total).append("集");
+        if (!remarks.isEmpty()) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(remarks);
+        }
+        if (sb.length() == 0) sb.append("红果短剧");
+        sub.setText(sb.toString());
+        sub.setTextSize(11f);
+        sub.setTextColor(0xFF8F867A);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+        sub.setSingleLine(true);
+        row.addView(sub);
+
+        row.setOnClickListener(v -> startQuickPick(id, name, Math.max(total, 0)));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = Ui.dp(this, 8);
+        qsList.addView(row, rlp);
+    }
+
+    private void startQuickPick(String id, String name, int total) {
+        if (qsBusy) return;
+        qsBusy = true;
+        qsPickPending = true;
+        qsTip.setText("正在接入《" + name + "》…");
+        Log.d("DFZPLAY", "hgSearch pick id=" + id);
+        RoomWebActivity.js("window.__dfzHgPick&&window.__dfzHgPick('" + jsq(id) + "','"
+                + jsq(name) + "'," + total + ")");
+    }
+
+    void onSearchPick(String json) {
+        boolean ok = false;
+        String err = "";
+        try {
+            JSONObject o = new JSONObject(json == null ? "{}" : json);
+            ok = o.optBoolean("ok", false);
+            err = o.optString("error", "");
+        } catch (Exception ignored) { }
+        Log.d("DFZPLAY", "hgSearch pickBack ok=" + ok + " err=" + err);
+        if (ok) {
+            if (qsTip != null) qsTip.setText("开播…");
+            return;
+        }
+        qsBusy = false;
+        qsPickPending = false;
+        if (qsTip != null) qsTip.setText("这部接不上：" + (err.isEmpty() ? "换个片试试" : err));
+    }
+
     static void pushFeedCard(final int idx, final String json) {
         final VideoActivity a = CUR == null ? null : CUR.get();
         if (a == null) return;
@@ -3265,6 +3612,7 @@ public class VideoActivity extends Activity {
         if (r > 5f) r = 5f;
         rate = r;
         LAST_RATE = r;
+        try { getSharedPreferences("dfz", 0).edit().putFloat("vod_rate", r).apply(); } catch (Throwable ignored) { }
         if (rateBtn != null) rateBtn.setText(fmtRate(r));
         if (rateLabel != null) rateLabel.setText("倍速 " + fmtRate(r));
         if (fbRateIcon != null) fbRateIcon.setText(fmtRateShort(r));
@@ -3380,6 +3728,9 @@ public class VideoActivity extends Activity {
     public boolean dispatchTouchEvent(MotionEvent ev) {
         // 评论面板开着：整块交给面板自己处理（列表滚动、点条目跳转、点空白关闭），
         // 别让播放器那套上滑换剧/单击暂停把事件吃掉
+        // 搜索浮层开着：整块交给浮层自己处理（输入框、结果列表、关闭），
+        // 别让播放器那套「上滑换剧/单击暂停」把 DOWN 抢走（抢走就等于点不动）
+        if (qsMask != null && qsMask.getVisibility() == View.VISIBLE) return super.dispatchTouchEvent(ev);
         if (cmPanel != null) return super.dispatchTouchEvent(ev);
         if (seriesSheet != null) return super.dispatchTouchEvent(ev);
         int act = ev.getActionMasked();
@@ -4209,7 +4560,8 @@ public class VideoActivity extends Activity {
      */
     @Override
     public void onBackPressed() {
-        // 一层一层退：弹层 → 全屏 → 横屏 → 完整剧情 → 刷剧 → 关闭
+        // 一层一层退：搜索浮层 → 弹层 → 全屏 → 横屏 → 完整剧情 → 刷剧 → 关闭
+        if (qsMask != null && qsMask.getVisibility() == View.VISIBLE) { closeQuickSearch(); return; }
         if (cmPanel != null) { closeComments(); return; }
         if (seriesSheet != null) { closeSeriesSheet(); return; }
         if (bareFull) { exitFullBare(); return; }
@@ -4254,6 +4606,11 @@ public class VideoActivity extends Activity {
 
     @Override
     protected void onPause() {
+        // 搜红果里选了一部：新播放器已经盖上来，这个就别留在返回栈里了
+        if (qsPickPending) {
+            qsPickPending = false;
+            finish();
+        }
         // 看片中途切去别的 App（比如进游戏），把桌宠放出来
         if (hongguo) PetService.setHidden(false);
         super.onPause();

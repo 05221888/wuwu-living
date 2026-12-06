@@ -29,6 +29,7 @@ import java.net.URLDecoder;
 
 /** 网页房间：音乐 / 视频 / 磁力，直接用电脑端那套页面，数据靠 WebBridge 走原生。 */
 public class RoomWebActivity extends Activity {
+    static final String ACTION_ROOM_DSH = "com.wuwu.dafeizhu.action.ROOM_DSH";
     private static final String TAPFIX = "(function(){\nif(window.__tapFix)return;window.__tapFix=1;\nvar sel='.item,.room-row,.song,.track,.ep,.ep-item,.card,.list-row,.result,[data-href]';\nvar sx=0,sy=0,st=0,el=null;\ndocument.addEventListener('touchstart',function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();el=e.target;console.log('TS '+(el.className||el.tagName));},true);\ndocument.addEventListener('click',function(){window.__lastClick=Date.now();},true);\ndocument.addEventListener('touchend',function(e){\nvar t=e.changedTouches[0];\nif(!el)return;\nconsole.log('TE dx='+Math.abs(t.clientX-sx)+' dy='+Math.abs(t.clientY-sy)+' t='+(Date.now()-st));\nif(Math.abs(t.clientX-sx)>12||Math.abs(t.clientY-sy)>12||Date.now()-st>900)return;\nvar hit=el,target=null;\nwhile(hit&&hit!==document.body){\nvar tag=hit.tagName;\nif(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='A'||tag==='VIDEO'||tag==='AUDIO')return;\nif(hit.classList&&hit.classList.length&&hit.matches(sel)){target=hit;break;}\nhit=hit.parentElement;\n}\nif(!target)return;\nsetTimeout(function(){\nif(window.__lastClick&&Date.now()-window.__lastClick<600)return;\nconsole.log('CLK '+(target.className||''));\ntry{target.click();}catch(x){}\n},280);\n},true);\n})();";
 
     private static final String VOD_FS = "(function(){\nif(window.__vodFsCss)return;window.__vodFsCss=1;\nvar c='body.dfz-fs{overflow:hidden!important;background:#000!important}'\n+'body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;margin:0!important;z-index:2147482000!important;background:#000!important;border-radius:0!important;max-width:none!important}'\n+'body.dfz-fs #videoWrap{width:100vw!important;height:100vh!important;border-radius:0!important}'\n+'body.dfz-fs #video{width:100vw!important;height:100vh!important;object-fit:cover!important}'\n+'body.dfz-fs.is-video-vertical #video{object-fit:contain!important;background:#000!important}'\n+'body.dfz-fs .v-head{opacity:0!important;pointer-events:none!important}'\n+'body.dfz-fs .v-ctrl{bottom:0!important}';\nvar st=document.createElement('style');st.textContent=c;document.head.appendChild(st);\n})();";
@@ -84,6 +85,14 @@ public class RoomWebActivity extends Activity {
     }
 
     private String room = "home";
+    /** 根容器：DSH 房间要在所有页面之上挂一枚「回客厅」的小胶囊。 */
+    private FrameLayout shell;
+    private android.widget.TextView dshHome;
+    /** 给灵动岛/通知判断「人是不是正在 DSH 页面里」。 */
+    static volatile String roomNow = "home";
+    static volatile boolean fgNow = false;
+
+    static boolean isDshForeground() { return fgNow && "dsh".equals(roomNow); }
     /** 视频房：当前是否处于全屏（横屏或竖屏都算），返回键要用 */
     private boolean vodFs = false;
     /** 视频房：网页识别出来的画面方向 v/h/sq */
@@ -95,15 +104,39 @@ public class RoomWebActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         System.setProperty("java.net.preferIPv4Stack", "true");
-        if (getIntent() != null && getIntent().getStringExtra("room") != null) {
+        if (getIntent() != null && ACTION_ROOM_DSH.equals(getIntent().getAction())) {
+            room = "dsh";
+            DshNotify.cancel(this);
+        } else if (getIntent() != null && getIntent().getStringExtra("room") != null) {
             room = getIntent().getStringExtra("room");
+        } else if (getIntent() != null && getIntent().getStringExtra("dfzRoom") != null) {
+            room = getIntent().getStringExtra("dfzRoom");
         } else {
             // 桌面图标冷启动：直接进「看视频」刷剧流起播，不再先摆一层客厅首页。
             // 客厅仍可达：vod 顶栏「客厅」入口 / 返回键退到底。
             room = "vod";
         }
-        int bg = Color.parseColor("#F7F3EC");
+        // 带 qkw 进来 = 直接用播放器的「搜红果」搜这个词（深链/Agent 用得上）
+        roomNow = room;
+        final String qkw = getIntent() == null ? null : getIntent().getStringExtra("qkw");
+        if (qkw != null && !qkw.trim().isEmpty()) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                public void run() {
+                    try {
+                        android.content.Intent it = new android.content.Intent(RoomWebActivity.this, VideoActivity.class);
+                        it.putExtra("qkw", qkw);
+                        it.putExtra("portrait", true);
+                        it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                        startActivity(it);
+                    } catch (Throwable e) {
+                        android.util.Log.e("dafeizhu", "qkw start fail " + e.getMessage(), e);
+                    }
+                }
+            }, 400);
+        }
+        int bg = barColor();
         FrameLayout root = new FrameLayout(this);
+        shell = root;
         root.setBackgroundColor(bg);
         WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
@@ -111,15 +144,7 @@ public class RoomWebActivity extends Activity {
         web.setBackgroundColor(bg);
         topInset = sysRes("status_bar_height");
         navInset = sysRes("navigation_bar_height");
-        getWindow().setStatusBarColor(bg);
-        getWindow().setNavigationBarColor(bg);
-        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        int vis = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-                | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            vis |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        }
-        getWindow().getDecorView().setSystemUiVisibility(vis);
+        applyBarTheme();
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -168,6 +193,7 @@ public class RoomWebActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
+                android.util.Log.i("dafeizhu", "finished " + url);
                 // 房间以实际 URL 为准：首页卡片走 location.href 跳转，room 字段不会跟着变，
                 // 不校正的话从客厅进音乐房拿不到 LEGACY_CSS、进视频房拿不到 VOD_FS。
                 if (url != null && url.startsWith("https://app.local")) {
@@ -177,6 +203,9 @@ public class RoomWebActivity extends Activity {
                     else if (p.startsWith("/music/")) room = "music";
                     else if (p.startsWith("/magnet/")) room = "magnet";
                     else if (p.startsWith("/book/")) room = "book";
+                    roomNow = room;
+                    // 只有 DSH 房间需要这枚「回客厅」胶囊，回到别的房间就收起
+                    showDshHome("dsh".equals(room));
                 }
                 // TAPFIX 已停用：div 点击本身正常，转发会造成双触发
                 v.evaluateJavascript(SWIPE, null);
@@ -188,6 +217,10 @@ public class RoomWebActivity extends Activity {
                 if ("music".equals(room)) {
                     v.evaluateJavascript(LEGACY_CSS, null);
                     v.evaluateJavascript("(function(){if(window.__openFix)return;window.__openFix=1;document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act=\"play-row\"],[data-act=\"play-list-all\"],[data-act=\"hero-play\"]'):null;if(!el)return;setTimeout(function(){try{var p=document.getElementById('player');if(p&&!p.classList.contains('open')&&typeof openPlayer==='function')openPlayer();}catch(x){}},900);},true);})()", null);
+                }
+                // DSH 落地页自己那枚「‹ 客厅」和原生胶囊重叠，藏掉网页里那枚
+                if ("dsh".equals(room)) {
+                    v.evaluateJavascript("(function(){var b=document.querySelector('.back');if(b)b.style.display='none';})()", null);
                 }
                 v.evaluateJavascript("(function(){return typeof window.__musicApi + '|' + typeof window.__vodApi + '|' + typeof window.__magnetApi + '|' + typeof window.DFZ + '|http:' + (window.DFZ && typeof window.DFZ.http) + '|hgApp:' + typeof window.HongguoApp + '|hgSrc:' + typeof window.__hgSource + '|HG:' + typeof window.HG})()", value -> android.util.Log.i("dafeizhu", "probe " + value));
 
@@ -268,6 +301,7 @@ public class RoomWebActivity extends Activity {
         askOverlayOnce();
         Ui.fitSystemBars(root, 0, 0, 0, 0, false);
         Ui.lightBars(this);
+        if ("dsh".equals(room)) showDshHome(true);
         String extraQ = getIntent() != null ? getIntent().getStringExtra("q") : null;
         String startUrl = "home".equals(room) ? "https://app.local/" : "https://app.local/" + room + "/index.html";
         if (extraQ != null) startUrl += "?q=" + Uri.encode(extraQ);
@@ -281,8 +315,14 @@ public class RoomWebActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         String r = intent == null ? null : intent.getStringExtra("room");
+        if (r == null && intent != null && ACTION_ROOM_DSH.equals(intent.getAction())) {
+            r = "dsh";
+            DshNotify.cancel(this);
+        }
         if (r == null || r.isEmpty()) return;
         room = r;
+        roomNow = r;
+        showDshHome("dsh".equals(r));
         String url = "home".equals(r) ? "https://app.local/" : "https://app.local/" + r + "/index.html";
         if (web != null && !url.equals(web.getUrl())) web.loadUrl(url);
     }
@@ -939,6 +979,51 @@ private byte[][] fetchImage(String full, String h) {
         setHomeVideoVolume();
     }
 
+    /** DSH 里没有「回客厅」的入口：原生挂一枚小胶囊，DSH 自己的页面怎么跳都在。 */
+    private void showDshHome(boolean on) {
+        try {
+            if (!on) {
+                if (dshHome != null) dshHome.setVisibility(View.GONE);
+                return;
+            }
+            if (dshHome == null) {
+                final android.widget.TextView t = new android.widget.TextView(this);
+                t.setText("‹ 客厅");
+                t.setTextSize(12.5f);
+                t.setTextColor(0xFFF3EDE3);
+                t.setGravity(Gravity.CENTER);
+                t.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 13), Ui.dp(this, 7));
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setColor(0xD9161719);
+                g.setCornerRadius(Ui.dp(this, 99));
+                g.setStroke(Ui.dp(this, 1), 0x40C9A26B);
+                t.setBackground(g);
+                t.setElevation(Ui.dp(this, 24));
+                t.setClickable(true);
+                t.setOnClickListener(v -> goLivingRoom());
+                dshHome = t;
+            }
+            if (dshHome.getParent() == null && shell != null) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.gravity = Gravity.TOP | Gravity.END;
+                lp.rightMargin = Ui.dp(this, 10);
+                lp.topMargin = topInset + Ui.dp(this, 8);
+                shell.addView(dshHome, lp);
+            }
+            dshHome.setVisibility(View.VISIBLE);
+            dshHome.bringToFront();
+        } catch (Throwable ignored) { }
+    }
+
+    private void goLivingRoom() {
+        room = "home";
+        roomNow = "home";
+        showDshHome(false);
+        applyBarTheme();
+        if (web != null) web.loadUrl("https://app.local/");
+    }
+
     @Override
     public void onBackPressed() {
         if (vodFs || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -955,27 +1040,42 @@ private byte[][] fetchImage(String full, String h) {
         closeRoom();
     }
 
+    /** DSH 是纯黑界面，系统栏跟着黑，别留一条刺眼白条。 */
+    private int barColor() {
+        return Color.parseColor("dsh".equals(room) ? "#151517" : "#F7F3EC");
+    }
+
+    private void applyBarTheme() {
+        boolean dark = "dsh".equals(room);
+        int bg = barColor();
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        int vis = View.SYSTEM_UI_FLAG_VISIBLE;
+        if (!dark) {
+            vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= 26) vis |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(vis);
+    }
+
     /** 灵动岛是系统悬浮窗，第一次要用户给「显示在其他应用上层」权限。 */
     @Override protected void onResume() {
         super.onResume();
-        // 从原生刷剧播放器回来时，它把状态栏染黑了；回到浅色房间要恢复
+        // 从原生刷剧播放器回来时，它把状态栏染黑了；按当前房间重新贴一次
         if (!vodFs) {
-            try {
-                int bg = Color.parseColor("#F7F3EC");
-                getWindow().setStatusBarColor(bg);
-                getWindow().setNavigationBarColor(bg);
-                int vis = View.SYSTEM_UI_FLAG_VISIBLE | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                if (android.os.Build.VERSION.SDK_INT >= 26) vis |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                getWindow().getDecorView().setSystemUiVisibility(vis);
-            } catch (Throwable ignored) { }
+            try { applyBarTheme(); } catch (Throwable ignored) { }
         }
         NowPlaying.fg = true;
+        fgNow = true;
+        roomNow = room;
         IslandService.ensure(this);
         if (vodFs) PetService.setHidden(true);
     }
 
     @Override protected void onPause() {
         NowPlaying.fg = false;
+        fgNow = false;
         // 全屏/抽屉里切去别的 App（比如进游戏），别让桌宠一直藏着
         PetService.setHidden(false);
         try { if (homeVideoMp != null && homeVideoMp.isPlaying()) homeVideoMp.pause(); } catch (Throwable ignored) { }
@@ -1000,7 +1100,14 @@ private byte[][] fetchImage(String full, String h) {
         // 房间页边缘返回：先回客厅，客厅里再返回才真的退出 App
         if (web != null) {
             String u = web.getUrl();
+            // DSH 工作台跑在本地代理（http://127.0.0.1:port），返回键不该把 App 整个退掉
+            if (u != null && u.startsWith("http://127.0.0.1:")) {
+                roomNow = "home";
+                web.loadUrl("https://app.local/");
+                return;
+            }
             if (u != null && u.startsWith("https://app.local") && !u.equals("https://app.local/")) {
+                roomNow = "home";
                 web.loadUrl("https://app.local/");
                 return;
             }
