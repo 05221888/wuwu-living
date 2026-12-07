@@ -20,6 +20,12 @@ OUT = PHONE
 
 TOC_MAP = {"chapterList": "list", "chapterName": "name", "chapterUrl": "url"}
 
+# 这几条是「阅读 App」专用的 JS 协议源（番茄酱 / 大灰狼融合 / 木里），
+# 规则里靠 source.getVariable、data:;base64 自定义协议取书，手机端的轻量规则引擎
+# 不执行 JS。它们仍然并入清单（用户点名要），但打 x 标记、不参与搜索，
+# 免得每次搜索都浪费并发去跑必然失败的源。
+EXTRA_NAMES = ["🌙 番茄酱", "🍅大灰狼融合4.11.25(完全版)", "🍅木里聚合s2.11[公益正式]"]
+
 
 def clean(v):
     if isinstance(v, str):
@@ -120,7 +126,38 @@ def main():
         out.append(y)
         added += 1
 
-    # 3) 番茄：电脑书源库里带番茄字样的源保留在池子里（目前大多是套壳站，
+    # 3) 用户点名的番茄酱 / 大灰狼融合 / 木里：原样并入，打实验标记
+    extra = 0
+    by_name = {x.get("name"): x for x in full}
+    for nm in EXTRA_NAMES:
+        x = by_name.get(nm)
+        if not x:
+            continue
+        k = key({"u": x.get("url"), "n": nm})
+        if k in seen:
+            continue
+        seen.add(k)
+        r = x.get("rules") or {}
+        tt = {}
+        for src_key, dst_key in TOC_MAP.items():
+            v = (r.get("toc") or {}).get(src_key)
+            if v:
+                tt[dst_key] = v
+        out.append({
+            "n": nm,
+            "u": (x.get("url") or "").strip(),
+            "s": (x.get("searchUrl") or "").strip(),
+            "r": {
+                "s": slim(r.get("search") or {}),
+                "b": slim(r.get("bookInfo") or {}),
+                "t": tt,
+                "c": slim(r.get("content") or {}),
+            },
+            "x": 1,
+        })
+        extra += 1
+
+    # 4) 番茄：电脑书源库里带番茄字样的源保留在池子里（目前大多是套壳站，
     #    官方正文有字体加密，普通书源读不了）；书房的番茄榜单是另一条可用路径。
     fq = [x for x in out if "番茄" in (x.get("n") or "")]
 
@@ -129,7 +166,7 @@ def main():
         json.dump({"v": 1, "n": len(out), "sources": out}, f,
                   ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp, OUT)
-    print("phone old=%d full added=%d total=%d  fq=%d" % (len(old), added, len(out), len(fq)))
+    print("phone old=%d full added=%d extra=%d total=%d  fq=%d" % (len(old), added, extra, len(out), len(fq)))
     print("size=%.1fMB" % (os.path.getsize(OUT) / 1048576.0))
 
 

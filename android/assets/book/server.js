@@ -83,6 +83,9 @@
     var pending = 0;
 
     return loadSources().then(function (all) {
+      // x=1 是「阅读 App 专用 JS 源」（番茄酱/大灰狼融合/木里），手机端跑不了，
+      // 只在清单里留着，不参与搜索，避免每次都浪费并发去跑必然失败的源
+      all = (all || []).filter(function (s) { return !s.x; });
       return new Promise(function (resolve) {
         if (!all.length) return resolve({ ok: true, items: [] });
         // 书源并到 2800+ 之后，只按成功率取前 96 会让新并进来的源永远轮不到。
@@ -246,7 +249,9 @@
      这样既清干净，又不会把剧情里正常的「第 3 章」「他打开手机」误删。 */
   var AD_TEXT = /(笔趣阁|顶点小说|无弹窗|全文阅读|最新章节|更新最快|最快更新|请记住|记住本站|本站网址|本站域名|手机版阅读|手机用户请|百度搜索|一秒记住|收藏本站|加入书签|返回书架|章节目录|投推荐票|求月票|求推荐|求收藏|QQ群|书友群|微信公众号|免责声明|版权归|首发地址|番茄小说|笔趣|顶点|新笔趣|读零|书迷楼|色情|成人内容|本章未完|点击下一页|下一页继续)/i;
   var AD_START = /^(请|本站|最新|记住|手机|百度|搜索|加入|收藏|返回|更多|章节|更新|声明|版权|友情|（?未完待续|\(?未完待续|第?\s*\d+\s*页)/;
-  var URL_RE = /((?:https?|ftp):\/\/|www\.)[^\s，。！？；：、"'“”‘’（）()【】\[\]《》]+/gi;
+  // 黏在正文里的推广词：整行丢弃抓不到时就地删除
+  var AD_TOKEN = /(最新网址|最新域名|最新地址|本站网址|本站域名|请记住本站|记住本站|一秒记住|全文阅读|无弹窗|更新最快|最快更新|手机用户请|手机版阅读|加入书签|返回书架|首发地址|笔趣阁|顶点小说|本章未完|点击下一页|下一页继续|番茄小说|书迷楼|顶点文学)/g;
+  var URL_RE = /((?:https?|ftp):\/\/|www\.)[^\s，。！？；：、"'“”‘’（）()【】\[\]《》\u4e00-\u9fa5]+/gi;
   var BARE_DOMAIN = /\b[a-z0-9][a-z0-9-]{0,30}\.(?:com|net|org|cc|la|tv|info|xyz|top|me|co|vip|cn|so|tw|us|in|io|app|site|online)\b(?:\/[^\s，。！？；：、"'“”（）()【】]*)?/gi;
 
   function cleanLine(line) {
@@ -259,16 +264,22 @@
     if (!/[\u4e00-\u9fa5A-Za-z0-9]/.test(s)) return '';
     var hasUrl = URL_RE.test(s) || BARE_DOMAIN.test(s);
     URL_RE.lastIndex = 0; BARE_DOMAIN.lastIndex = 0;
-    var hitAd = AD_TEXT.test(s);
-    var shortLine = s.length <= 60;
-    if (hitAd && (shortLine || AD_START.test(s) || hasUrl)) return '';
-    // 正文里的网址：只剪链接，保留句子
+    var hasAd = AD_TEXT.test(s) || hasUrl;
+    if (!hasAd) {
+      return s.replace(/\s{2,}/g, ' ').trim();
+    }
+    // 有推广词/网址：先剪掉，再判断这行还剩多少真内容。
+    // 只删「网址 + 推广词」，不像原来那样整行丢，免得把夹了广告的正文一起扔掉。
     s = s.replace(URL_RE, '').replace(BARE_DOMAIN, '');
+    s = s.replace(AD_TOKEN, '');
     s = s.replace(/[（(]\s*[）)]/g, '');
-    // 剪掉网址后常留下「：，」「。，」这种标点残渣
-    s = s.replace(/[：:]\s*([，,、])/g, '$1').replace(/([，,、])\s*([。！？])/g, '$2');
-    s = s.replace(/\s{2,}/g, ' ').replace(/^[，、；：\s]+/, '').replace(/\s+$/, '').trim();
-    if (!s || !/[\u4e00-\u9fa5A-Za-z0-9]/.test(s)) return '';
+    // 剪完常留下「， ，」「。，」这类标点残渣，收两遍
+    for (var pass = 0; pass < 2; pass++) {
+      s = s.replace(/([，,、；：])\s*([，,、；：。！？])/g, '$2');
+    }
+    s = s.replace(/\s{2,}/g, ' ').replace(/^[，、；：\s]+/, '').replace(/[，、；：\s]+$/, '').trim();
+    var core = s.replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '');
+    if (core.length < 6) return '';
     return s;
   }
 
