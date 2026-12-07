@@ -22,15 +22,40 @@
   }
   function abs(u, base) {
     if (!u) return '';
-    try { return new URL(String(u).trim(), base || undefined).href; } catch (e) { return String(u).trim(); }
+    var s = String(u).trim();
+    if (/^data:/i.test(s)) return s;          // data: 中转地址不能当普通 URL 解析
+    try { return new URL(s, base || undefined).href; } catch (e) { return s; }
   }
   function baseOf(u) { return String(u || '').split('#')[0]; }
 
+  function headerOf(src) {
+    try { return src && src.h ? JSON.parse(src.h) : null; } catch (e) { return null; }
+  }
+
   function fetchText(url, opts) {
     opts = opts || {};
+    // data: 中转地址：直接解 base64，别发给代理
+    if (window.LEGADO_JS && LEGADO_JS.isData(url)) {
+      return Promise.resolve({ status: 200, text: LEGADO_JS.dataText(url) });
+    }
+    var body = opts.body == null ? null : String(opts.body);
+    var headers = opts.headers || null;
+    var method = (opts.method || (body != null ? 'POST' : 'GET')).toUpperCase();
+    // 带自定义头 / POST 的请求走 JS 桥：/api-proxy 只透传 cookie，签名头会被丢
+    if (window.DFZ && window.DFZ.httpSync && (body != null || headers)) {
+      try {
+        var txt = window.DFZ.httpSync(url, method, body == null ? '' : body,
+          JSON.stringify(headers || {}), opts.timeout || 8000);
+        txt = String(txt == null ? '' : txt);
+        if (txt.indexOf('\u0001ERR:') === 0) throw new Error(txt.slice(5));
+        return Promise.resolve({ status: 200, text: txt });
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    }
     var q = '/api-proxy?u=' + b64u(url);
-    if (opts.body != null) q += '&m=POST&d=' + b64u(opts.body);
-    if (opts.headers && opts.headers.cookie) q += '&hc=' + encodeURIComponent(opts.headers.cookie);
+    if (body != null) q += '&m=POST&d=' + b64u(body);
+    if (headers && headers.cookie) q += '&hc=' + encodeURIComponent(headers.cookie);
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctl) ctl.abort(); }, opts.timeout || 7000);
     return fetch(q, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
@@ -277,12 +302,23 @@
   /* ───────── 规则求值 ───────── */
   function evaluate(rule, ctx) {
     if (rule == null || rule === '') return '';
-    var text = String(rule);
-    if (text.indexOf('@js') >= 0 || text.indexOf('<js>') >= 0) {
-      // 拿不到 JS 规则就退掉脚本部分
-      text = text.replace(/<js>[\s\S]*?<\/js>/gi, '').replace(/@js:[\s\S]*$/, '');
-      if (!text) return '';
+    // JS 规则：整条交给兼容层，前缀规则（如 $.book_id）先求值当 result
+    if (window.LEGADO_JS && LEGADO_JS.isJs(rule)) {
+      try {
+        var out = LEGADO_JS.eval(ctx.src, rule, {
+          key: ctx.key, page: ctx.page, baseUrl: ctx.baseUrl,
+          result: ctx.result, book: ctx.book,
+          headEval: function (h) { return evaluate(h, ctx); }
+        });
+        if (out == null) return '';
+        if (typeof out === 'object') return JSON.stringify(out);
+        return collapse(out);
+      } catch (e) {
+        console.warn('书源 JS 规则失败', e && e.message);
+        return '';
+      }
     }
+    var text = String(rule);
     var alternatives = text.split('||').map(function (s) { return s.trim(); }).filter(Boolean);
     var value = '';
     for (var i = 0; i < alternatives.length; i++) {
@@ -346,22 +382,46 @@
     extra = extra || {};
     return {
       key: key || '', page: page || 1, baseUrl: baseOf(src.u),
-      rootNodes: extra.rootNodes || [], json: extra.json || null
+      rootNodes: extra.rootNodes || [], json: extra.json || null,
+      src: src, book: extra.book || null, result: extra.result
     };
   }
 
   function searchUrlOf(src, key, page) {
     var su = String(src.s || '');
-    // 形如 url,{...} 的请求描述符暂不支持
-    if (/^https?:\/\/[^,]+,\s*\{/.test(su)) return '';
-    return renderTpl(su, makeCtx(src, key, page), true);
+    var raw = '';
+    if (window.LEGADO_JS && LEGADO_JS.isJs(su)) {
+      try {
+        raw = LEGADO_JS.eval(src, su, {
+          key: key, page: page, baseUrl: baseOf(src.u),
+          headEval: function (h) { return renderTpl(h, makeCtx(src, key, page), true); }
+        });
+        raw = raw == null ? '' : String(raw);
+      } catch (e) {
+        console.warn('搜索地址 JS 失败', src.n, e && e.message);
+        return null;
+      }
+    } else {
+      raw = renderTpl(su, makeCtx(src, key, page), true);
+    }
+    // 形如 url,{"method":"POST",...} 的请求描述符
+    var r = window.LEGADO_JS ? LEGADO_JS.splitReq(raw) : { url: raw, opt: {} };
+    if (!r.url) return null;
+    return { url: r.url, opt: r.opt || {} };
   }
 
   function searchSource(src, key, timeout) {
-    var url = searchUrlOf(src, key, 1);
-    if (!url) return Promise.reject(new Error('no search url'));
-    var full = abs(url, baseOf(src.u));
-    return fetchText(full, { timeout: timeout || 7000 }).then(function (res) {
+    var desc = searchUrlOf(src, key, 1);
+    if (!desc) return Promise.reject(new Error('no search url'));
+    var full = abs(desc.url, baseOf(src.u));
+    var opt = desc.opt || {};
+    var headers = opt.headers || (function () {
+      try { return src.h ? JSON.parse(src.h) : null; } catch (e) { return null; }
+    })();
+    return fetchText(full, {
+      timeout: timeout || Number(opt.timeout) || 7000,
+      method: opt.method, body: opt.body, headers: headers
+    }).then(function (res) {
       if (!res || res.status >= 400) throw new Error('http ' + (res && res.status));
       var body = res.text;
       var list = [];
@@ -411,11 +471,44 @@
     });
   }
 
-  function bookInfo(src, bookUrl, timeout) {
+  function bookInfo(src, bookUrl, timeout, bookHint) {
     var r = src.r.b || {};
-    return fetchText(bookUrl, { timeout: timeout || 8000 }).then(function (res) {
-      var doc = parseDoc(res.text);
-      var ctx = makeCtx(src, '', 1, { rootNodes: [doc] });
+    var book = { bookUrl: bookUrl, name: (bookHint && bookHint.name) || '', author: (bookHint && bookHint.author) || '' };
+
+    // init 预处理：番茄酱这类源在 init 里先 ajax 拿 JSON，再按 JSONPath 取字段
+    var preText = '', preJson = null, preDone = false;
+    if (r.init && window.LEGADO_JS && LEGADO_JS.isJs(r.init)) {
+      try {
+        var pre = LEGADO_JS.eval(src, r.init, { result: bookUrl, baseUrl: bookUrl, book: book });
+        preDone = true;
+        if (pre && typeof pre === 'object') preJson = pre;
+        else if (pre != null) {
+          preText = String(pre);
+          try { preJson = JSON.parse(preText); } catch (e) { preJson = null; }
+        }
+      } catch (e) {
+        console.warn('书源 init 失败', e && e.message);
+      }
+    }
+
+    var bodyP;
+    if (preJson) bodyP = Promise.resolve(null);
+    else if (preDone && preText) bodyP = Promise.resolve({ status: 200, text: preText });
+    else bodyP = fetchText(bookUrl, { timeout: timeout || 8000, headers: headerOf(src) });
+
+    return bodyP.catch(function () { return { status: 0, text: '' }; }).then(function (res) {
+      var text = res ? res.text : '';
+      var doc = parseDoc(text);
+      var payload = preJson;
+      if (!payload) {
+        // 番閱这类源详情直接返回 JSON，字段规则是 $.data.xxx
+        try { payload = JSON.parse(String(text || '').trim()); } catch (e) { payload = null; }
+      }
+      var ctx = makeCtx(src, '', 1, {
+        rootNodes: [doc.documentElement || doc],
+        json: payload,
+        book: book
+      });
       var out = {
         name: collapse(evaluate(r.name, ctx)),
         author: collapse(evaluate(r.author, ctx)),
@@ -430,10 +523,39 @@
     });
   }
 
-  function chapterList(src, tocUrl, timeout) {
+  function chapterList(src, tocUrl, timeout, book) {
     var r = src.r.t || {};
-    return fetchText(tocUrl, { timeout: timeout || 9000 }).then(function (res) {
+    return fetchText(tocUrl, { timeout: timeout || 9000, headers: headerOf(src) }).then(function (res) {
       var seen0 = {}, out0 = [];
+      // 目录规则整段是 JS（番茄酱/年梦这类）：把响应交给脚本，返回 [{title,url}]
+      if (window.LEGADO_JS && LEGADO_JS.isJs(r.list)) {
+        var arr0 = [];
+        try {
+          arr0 = LEGADO_JS.eval(src, r.list, {
+            result: res.text, baseUrl: tocUrl, book: book || {}
+          }) || [];
+        } catch (e) {
+          console.warn('目录 JS 失败', e && e.message);
+          return [];
+        }
+        if (typeof arr0 === 'string') {
+          try { arr0 = JSON.parse(arr0); } catch (e) { arr0 = []; }
+        }
+        if (!Array.isArray(arr0)) return [];
+        for (var z = 0; z < arr0.length; z++) {
+          var o = arr0[z];
+          if (!o || typeof o !== 'object') continue;
+          var t0 = collapse(o.title != null ? o.title : o.t);
+          var u0 = abs(o.url != null ? o.url : o.u, tocUrl);
+          if (!t0 || !u0) continue;
+          if (o.vo) { out0.push({ t: t0, u: '', v: 1, i: out0.length }); continue; }
+          var k0 = u0 + '|' + t0;
+          if (seen0[k0]) continue;
+          seen0[k0] = 1;
+          out0.push({ t: t0, u: u0, i: out0.length });
+        }
+        return out0;
+      }
       if (isJsonPath(r.list)) {
         var payload = null;
         try { payload = JSON.parse(res.text); } catch (e) { return []; }
@@ -442,7 +564,7 @@
         for (var q = 0; q < items.length; q++) {
           var obj = items[q];
           if (!obj || typeof obj !== 'object') continue;
-          var cj = makeCtx(src, '', 1, { json: obj });
+          var cj = makeCtx(src, '', 1, { json: obj, book: book || {} });
           var tj = collapse(evaluate(r.name, cj));
           var uj = abs(evaluate(r.url, cj), tocUrl);
           if (!tj || !uj) continue;
@@ -459,7 +581,7 @@
       var out = [];
       var seen = {};
       for (var i = 0; i < nodes.length; i++) {
-        var ctx = makeCtx(src, '', 1, { rootNodes: [nodes[i]] });
+        var ctx = makeCtx(src, '', 1, { rootNodes: [nodes[i]], book: book || {} });
         var t = collapse(evaluate(r.name, ctx));
         var u = abs(evaluate(r.url, ctx), tocUrl);
         if (!t || !u) continue;
@@ -472,27 +594,45 @@
     });
   }
 
-  function chapterContent(src, chapUrl, timeout) {
+  function chapterContent(src, chapUrl, timeout, book) {
     var r = src.r.c || {};
-    return fetchText(chapUrl, { timeout: timeout || 9000 }).then(function (res) {
+    return fetchText(chapUrl, { timeout: timeout || 9000, headers: headerOf(src) }).then(function (res) {
       var body = res.text;
       var doc = parseDoc(body);
-      var nodes = chainOf(r.content, [doc.documentElement || doc]);
-      if (!nodes.length) nodes = chainOf(r.content, [doc]);
       var text = '';
-      if (nodes.length) {
-        var acc = ACCESSORS[String(r.content).split('@').pop()] ? String(r.content).split('@').pop() : 'text';
-        if (acc === 'html' || acc === 'text') {
-          var buf = '';
-          for (var i = 0; i < nodes.length; i++) {
-            var n = nodes[i];
-            var seg = n.innerHTML || '';
-            seg = seg.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div)>/gi, '\n');
-            buf += seg + '\n';
+      // 正文规则整段是 JS：直接吃响应体，返回文本或段落数组
+      if (window.LEGADO_JS && LEGADO_JS.isJs(r.content)) {
+        var jsOut;
+        try {
+          jsOut = LEGADO_JS.eval(src, r.content, { result: body, baseUrl: chapUrl, book: book || {} });
+        } catch (e) {
+          console.warn('正文 JS 失败', e && e.message);
+          jsOut = '';
+        }
+        text = Array.isArray(jsOut) ? jsOut.join('\n') : (jsOut == null ? '' : String(jsOut));
+        text = text.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div)>/gi, '\n').replace(/<[^>]+>/g, '');
+      } else if (isJsonPath(r.content)) {
+        // 正文走 JSON 接口：$.data.content
+        var cj = null;
+        try { cj = JSON.parse(body); } catch (e) { cj = null; }
+        text = cj == null ? '' : String(scalarFromJson(jsonPath(cj, r.content)) || '');
+      } else {
+        var nodes = chainOf(r.content, [doc.documentElement || doc]);
+        if (!nodes.length) nodes = chainOf(r.content, [doc]);
+        if (nodes.length) {
+          var acc = ACCESSORS[String(r.content).split('@').pop()] ? String(r.content).split('@').pop() : 'text';
+          if (acc === 'html' || acc === 'text') {
+            var buf = '';
+            for (var i = 0; i < nodes.length; i++) {
+              var n = nodes[i];
+              var seg = n.innerHTML || '';
+              seg = seg.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div)>/gi, '\n');
+              buf += seg + '\n';
+            }
+            text = buf.replace(/<[^>]+>/g, '');
+          } else {
+            text = extractNodes(nodes, acc);
           }
-          text = buf.replace(/<[^>]+>/g, '');
-        } else {
-          text = extractNodes(nodes, acc);
         }
       }
       text = String(text)

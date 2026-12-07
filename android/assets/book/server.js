@@ -8,6 +8,8 @@
   var SRC_P = null;
   var HEALTH = loadHealth();
   var CHAPS = {};
+  var BOOKMETA = {};    // 详情时的书名/作者，正文里 JS 规则要用
+  var SEARCHMETA = {};   // 搜索结果的简介/作者：详情接口抽风时兜底
 
   function b64u(s) {
     return btoa(unescape(encodeURIComponent(String(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -93,11 +95,17 @@
         // 成功了健康度会把它抬上来，失败的沉下去，跑一阵子自己就收敛了。
         var head = all.slice(0, 24);
         var tail = all.slice(24);
+        // 番閱三条是用户点名要试的番茄源，每次搜索都带上（放最前面先跑）
+        var pin = all.filter(function (s) { return /番閱/.test((s.s && s.s.n) || ''); });
+        if (pin.length) {
+          head = pin.concat(head.filter(function (s) { return pin.indexOf(s) < 0; })).slice(0, 28);
+          tail = tail.filter(function (s) { return pin.indexOf(s) < 0; });
+        }
         for (var si = tail.length - 1; si > 0; si--) {
           var sj = (Math.random() * (si + 1)) | 0;
           var tmp = tail[si]; tail[si] = tail[sj]; tail[sj] = tmp;
         }
-        var picked = head.concat(tail.slice(0, 72));
+        var picked = head.concat(tail.slice(0, 96 - head.length));
         var first = picked.slice(0, 30);
         var second = picked.slice(30, 62);
         var third = picked.slice(62, 96);
@@ -135,6 +143,9 @@
                 var key = normKey(r.name) + '|' + normKey(r.author);
                 if (seen[key]) continue;
                 seen[key] = 1;
+                SEARCHMETA[r.url] = {
+                  name: r.name, author: r.author, intro: r.intro, cover: r.cover || ''
+                };
                 items.push({
                   id: 'k~' + pair.i + '~' + r.url,
                   name: cleanMeta(r.name),
@@ -194,8 +205,15 @@
       var src = srcByIndex(idx);
       if (!src) throw new Error('书源不在清单里');
       return window.LEGADO.bookInfo(src, url, 8000).then(function (info) {
+        var meta = SEARCHMETA[url];
+        if (meta && !info.name) {
+          info.name = meta.name; info.author = meta.author;
+          info.intro = meta.intro; info.cover = info.cover || meta.cover;
+        }
         var tocUrl = info.tocUrl || url;
-        return window.LEGADO.chapterList(src, tocUrl, 9000).then(function (chaps) {
+        var book = { bookUrl: url, name: info.name || '', author: info.author || '', tocUrl: tocUrl };
+        BOOKMETA[id] = book;
+        return window.LEGADO.chapterList(src, tocUrl, 15000, book).then(function (chaps) {
           chaps = orderChaps(chaps);
           CHAPS[id] = chaps;
           saveChaps(id, chaps);
@@ -319,7 +337,7 @@
       var parts = String(id).split('~');
       if (parts.length < 3) return legacyContent(id, i);
       var src = srcByIndex(Number(parts[1]));
-      return window.LEGADO.chapterContent(src, c.u, 9000).then(function (r) {
+      return window.LEGADO.chapterContent(src, c.u, 9000, BOOKMETA[id] || { bookUrl: id }).then(function (r) {
         var ps = [];
         (r.paras || []).forEach(function (x) {
           String(cleanPara(x)).split('\n').forEach(function (y) { if (y) ps.push(y); });

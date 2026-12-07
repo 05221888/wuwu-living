@@ -5,8 +5,10 @@
 - 保留：手机现有的 sources.json（历史成功率在手机本地，键是 url，不能丢）
 - 输出：android/assets/book/sources.json（紧凑格式 {n,u,s,r:{s,b,t,c}}）
 
-只收「真能跑」的源：搜索规则 + 详情 + 目录 + 正文齐全，且搜索地址里没有
-<js>（手机端规则引擎不执行自定义 JS）。这样清单变大但不会塞一堆点了没反应的源。
+只收「真能跑」的源：搜索规则 + 详情 + 目录 + 正文齐全。
+搜索/目录/正文里带 <js>、@js 的源也收——手机端的 jscompat.js 兼容层会执行
+Legado JS（java.ajax / data: 协议 / JSONPath / source.getVariable 等子集），
+jsLib 与 header 一起带过去（jl / h 字段）。
 """
 import json
 import os
@@ -53,14 +55,13 @@ def slim(d):
     return out
 
 
+def is_js(u):
+    low = (u or "").lower()
+    return "<js>" in low or "@js:" in low
+
+
 def search_url_ok(u):
-    if not u:
-        return False
-    low = u.lower()
-    if "<js>" in low or "@js:" in low:
-        return False
-    # 去掉 Legado 的请求选项尾巴 ,{"method":...}
-    return True
+    return bool(u)
 
 
 def strip_opts(u):
@@ -83,14 +84,23 @@ def convert(x):
             tt[nk] = t[k]
     if not (s.get("bookList") and b.get("name") and tt.get("list") and c.get("content")):
         return None
-    url = strip_opts(x.get("searchUrl") or "")
+    raw = (x.get("searchUrl") or "").strip()
+    # JS 搜索地址里可能就带 ,{...}，别按请求选项裁掉
+    url = raw if is_js(raw) else strip_opts(raw)
     if not search_url_ok(url):
         return None
     name = (x.get("name") or "").strip()
     base = (x.get("url") or "").strip()
     if not name or not base or not url:
         return None
-    return {"n": name, "u": base, "s": url, "r": {"s": s, "b": b, "t": tt, "c": c}}
+    y = {"n": name, "u": base, "s": url, "r": {"s": s, "b": b, "t": tt, "c": c}}
+    if x.get("jsLib"):
+        y["jl"] = x["jsLib"]
+    if x.get("header"):
+        y["h"] = x["header"]
+    if name in EXTRA_NAMES:
+        y["x"] = 1          # 后端已死的实验源，先别参与搜索
+    return y
 
 
 def main():
@@ -143,7 +153,7 @@ def main():
             v = (r.get("toc") or {}).get(src_key)
             if v:
                 tt[dst_key] = v
-        out.append({
+        item = {
             "n": nm,
             "u": (x.get("url") or "").strip(),
             "s": (x.get("searchUrl") or "").strip(),
@@ -154,7 +164,12 @@ def main():
                 "c": slim(r.get("content") or {}),
             },
             "x": 1,
-        })
+        }
+        if x.get("jsLib"):
+            item["jl"] = x["jsLib"]
+        if x.get("header"):
+            item["h"] = x["header"]
+        out.append(item)
         extra += 1
 
     # 4) 番茄：电脑书源库里带番茄字样的源保留在池子里（目前大多是套壳站，
