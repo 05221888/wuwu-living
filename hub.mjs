@@ -2624,15 +2624,17 @@ async function proxy(req, res, id, app, prefix) {
         finalText = injectMagnetDownload(finalText);
         finalText = injectMagnetAutoParse(finalText);
       }
+      // 三个旧前端统一外壳：顶栏「← 回客厅」、房名、页脚（内部 DOM 与脚本一律不动）
+      finalText = await applyShellSafe(finalText, id);
       if (id === 'vod') {
         /* 2026-12-03 起不再往视频页塞「记一笔」：播放器自己已经有倍速、
            预载这些正事，右下角那块浮层贴着控制条，纯占地方。
            injectVodNote 先留着（备份里有），要回滚就把下面一行放回来。 */
         // finalText = injectVodNote(finalText);
+        /* 必须在 applyShellSafe 之后：外壳的稳定样式带 !important 且写死了
+           暖黑底，暖瓷皮肤要压过它就只能排在它后面。 */
         finalText = injectVodRecs(finalText);
       }
-      // 三个旧前端统一外壳：顶栏「← 回客厅」、房名、页脚（内部 DOM 与脚本一律不动）
-      finalText = await applyShellSafe(finalText, id);
     }
     const buf = Buffer.from(finalText, 'utf8');
     outHeaders['content-length'] = String(buf.length);
