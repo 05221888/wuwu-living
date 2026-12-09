@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<script>(function(){try{var q=(location.search.match(/[?&]theme=(aurora|bento|classic)/)||[])[1];if(q){window.__wwThemeForce=q;}var t=q||localStorage.getItem("ww-theme");if(!t||(t==="classic"&&!localStorage.getItem("ww-porcelain"))){t="bento";localStorage.setItem("ww-theme",t);localStorage.setItem("ww-porcelain","1");}if(t==="aurora"||t==="bento"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>影库 · 大肥猪</title>
@@ -56,6 +56,7 @@
   }
 </style>
 <link rel="stylesheet" href="/assets/themes.css?v=2">
+<link rel="stylesheet" href="/assets/porcelain.css?v=20261209a">
 </head>
 <body data-room="media">
 <div class="wrap">
@@ -108,11 +109,13 @@
     '.foot{display:none!important}',
     '.grain{display:none!important}',
     '#ww-notify-entry,#ww-notify-panel{display:none!important}',
+    /* 嵌在影库里：让外层那张纸一直连到边上，别再糊一块平色 */
+    'html{background:transparent!important}',
     'body{background:transparent!important;overflow-y:auto}',
-    '.wrap{max-width:none!important;padding:14px 0 18px!important}',
+    '.wrap{max-width:none!important;padding:16px 2px 20px!important}',
     '.wrap::before{display:none!important}',
-    '.lede{padding:6px 0 14px!important}',
-    'body{--a:#8FA9C4!important;--soft:rgba(143,169,196,.13)!important;--edge:rgba(143,169,196,.36)!important;--glow:rgba(143,169,196,.40)!important}'
+    /* 这一格跟外层同一抹蓝：--media 会跟着皮肤走 */
+    'body{--a:var(--media)!important;--soft:rgba(51,98,143,.10)!important;--edge:rgba(51,98,143,.28)!important;--glow:rgba(51,98,143,.12)!important}'
   ].join('\n');
 
   function dress(frame) {

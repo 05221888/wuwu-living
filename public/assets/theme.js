@@ -2,7 +2,7 @@
    大肥猪 · 主题切换器  theme.js
    2026-12-02
 
-   · 三段色点：卷（原版）/ 夜（暗夜极光）/ 昼（奶油便当盒）
+   · 三段色点：瓷（暖瓷纸底，默认）/ 夜（暗夜极光）/ 卷（原版）
    · 选择写 localStorage，全站与多标签同步
    · 只动 <html data-theme>，不碰业务与路由
    · 舞台 iframe 内不重复注入（外层已有）
@@ -11,11 +11,11 @@
   'use strict';
 
   var KEY = 'ww-theme';
-  var META = { classic: '#0a0d0b', aurora: '#06070d', bento: '#f3eee4' };
+  var META = { classic: '#0a0d0b', aurora: '#06070d', bento: '#f7f2e9' };
   var LIST = [
-    { k: 'classic', c: '#c9a26b', n: '卷 · 原版（暖黑象牙）' },
+    { k: 'bento',   c: '#c2552a', n: '瓷 · 暖瓷纸底（默认）' },
     { k: 'aurora',  c: '#8b7cff', n: '夜 · 暗夜极光' },
-    { k: 'bento',   c: '#f0642f', n: '昼 · 奶油便当盒' }
+    { k: 'classic', c: '#c9a26b', n: '卷 · 原版（暖黑象牙）' }
   ];
 
   function read() {
@@ -24,7 +24,7 @@
       var v = localStorage.getItem(KEY);
       if (v === 'aurora' || v === 'bento' || v === 'classic') return v;
     } catch (e) {}
-    return 'classic';
+    return 'bento';
   }
 
   var current = read();

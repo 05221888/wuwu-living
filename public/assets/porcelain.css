@@ -1,0 +1,1236 @@
+/* ─────────────────────────────────────────────────────────────
+   大肥猪 · 暖瓷  porcelain.css
+   2026-12-09 · v1「暖瓷」
+
+   这一层是整个电脑版的最后一层皮肤：dfz.css 的 token + 各组件的
+   重塑，全部写在这里。页面自己的<style>、home-v5.css、themes.css
+   都在它前面加载，所以它压得住所有旧写法 —— 这正是手机版那一轮
+   得出的结论：不重写各房间几千行原 CSS，只在最后叠一层。
+
+   ⚠ 加载顺序：必须在 themes.css 之后、</head> 之前。
+     全站每页只出现一次，且放在最后一条 <link>。
+
+   设计语言（与手机版 dfz-2.css 同源）：
+   · 底是纸：暖米白，右上角一片日光，左下角一点青苔光
+   · 面是瓷：近白、发丝描边、顶边一道内高光、暖褐阴影（永不用纯黑）
+   · 字是墨：宋体做大标题与大数字，黑体做正文
+   · 一点落日橙：只给品牌、主按钮、房色数字，不做大面积铺色
+   · 圆角按「瓷片」给：面板 18 / 大件 24 / 小件 8-12 / 标签全胶囊
+
+   三条规矩（沿用 dfz.css）：
+   1. 只改视觉，不改结构、路由、接口。
+   2. 颜色只走 token；房色只做信号。
+   3. 暗的地方留暗：阅读区、图片灯箱、播放器、相册遮罩。
+   ───────────────────────────────────────────────────────────── */
+
+/* ══════════ 1. 共享几何与字体（三套皮肤一起升级） ══════════ */
+:root{
+  /* 宋体栈：macOS 有 Songti SC，Windows 落到 Source Han / Noto */
+  --display:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","Noto Serif SC","STSong",Georgia,"Times New Roman",serif;
+  --serif:var(--display);
+
+  /* 圆角：瓷片的手感，比 v6 的 3px 松，比手机版的大圆角收 */
+  --r-xs:8px;
+  --r-sm:12px;
+  --r-md:14px;
+  --r-lg:18px;
+  --r-xl:24px;
+  --r-pill:999px;
+
+  /* 弹簧：按下硬切、松手回弹 */
+  --ease-spring:cubic-bezier(.2,1.06,.32,1);
+
+  /* 内容宽度与留白：桌面版比手机版更舍得留空 */
+  --page-max:1360px;
+  --pad-x:46px;
+}
+
+/* ══════════ 2. 暖瓷的色板（只作用于 bento） ══════════ */
+html[data-theme="bento"]{
+  /* 圆角：themes.css 的 bento 块压过 :root，所以必须在这里重申一遍 */
+  --r-xs:8px;
+  --r-sm:12px;
+  --r-md:14px;
+  --r-lg:18px;
+  --r-xl:24px;
+
+  /* 纸与瓷 */
+  --bg:#f7f2e9;
+  --bg-2:#f3ece0;
+  --panel:#fffdf8;
+  --panel-2:#fffbf4;
+  --panel-3:#f8f2e7;
+  --sunken:#efe7d8;
+
+  /* 墨三级：不用纯黑，最深一档带一点褐 */
+  --ink:#241e17;
+  --muted:#6a6053;
+  --faint:#9a8f7e;
+  --ink-2:#443a2e;
+
+  /* 线：暖褐发丝，三级 */
+  --line:rgba(58,44,28,.15);
+  --line2:rgba(58,44,28,.085);
+  --line3:rgba(58,44,28,.045);
+
+  /* 品牌：落日橙。--brass 是「用在面」的那档，--brass-ink 是「用在字」的那档 */
+  --brass:#c2552a;
+  --brass-2:#e8794a;
+  --brass-ink:#a3431d;
+  --brass-soft:rgba(194,85,42,.10);
+  --brass-edge:rgba(194,85,42,.28);
+  --on-brass:#fffaf4;
+
+  /* 语义：浅底上一律压深，保证 4.5:1 */
+  --ok:#2f8f66;
+  --warn:#b58213;
+  --danger:#c2432f;
+  --ok-soft:rgba(47,143,102,.12);
+  --warn-soft:rgba(181,130,19,.13);
+  --danger-soft:rgba(194,67,47,.10);
+  --ok-ink:#1f6b4b;
+  --warn-ink:#7d5a08;
+  --danger-ink:#9a3222;
+  --bad:#c2432f;
+  --warn-edge:rgba(181,130,19,.34);
+  --danger-edge:rgba(194,67,47,.34);
+  --ok-edge:rgba(47,143,102,.34);
+
+  /* 阴影：暖褐、大范围负扩散，靠内高光立住「厚」 */
+  --shadow-1:0 1px 1.5px rgba(83,60,30,.055),0 10px 24px -18px rgba(83,60,30,.22),0 1px 0 rgba(255,255,255,.92) inset;
+  --shadow-2:0 2px 3px rgba(83,60,30,.06),0 20px 42px -26px rgba(83,60,30,.30),0 1px 0 rgba(255,255,255,.95) inset;
+  --shadow-3:0 4px 8px rgba(83,60,30,.06),0 40px 84px -42px rgba(83,60,30,.42),0 1px 0 rgba(255,255,255,.95) inset;
+  --glow-brass:0 10px 24px -14px rgba(194,85,42,.55);
+
+  /* 表面组：主题只改这一组，卡片/按钮/输入/弹层就一起换 */
+  --surf-card:linear-gradient(180deg,#fffefc,#fbf6ec);
+  --surf-btn:linear-gradient(180deg,#fffdfa,#f7efe3);
+  --surf-btn-hover:linear-gradient(180deg,#ffffff,#f3ead9);
+  --surf-flat:rgba(58,44,28,.042);
+  --surf-raise:rgba(58,44,28,.065);
+  --surf-raise-2:rgba(58,44,28,.095);
+  --surf-sunken:rgba(58,44,28,.05);
+  --surf-sunken-2:rgba(58,44,28,.075);
+  --surf-track:rgba(58,44,28,.08);
+  --surf-skel:linear-gradient(100deg,rgba(58,44,28,.045),rgba(58,44,28,.105),rgba(58,44,28,.045));
+  --surf-toast:#fffdf9;
+  --hair:linear-gradient(90deg,transparent,rgba(255,255,255,.96),transparent);
+  --inset-hair:rgba(255,255,255,.9);
+  --overlay:rgba(56,42,24,.40);
+
+  /* 微尘 / 遮罩 / 聚光 */
+  --mote:rgba(140,100,54,.20);
+  --mote-ring:rgba(140,100,54,.34);
+  --backdrop:linear-gradient(180deg,rgba(247,242,233,.92) 0%,rgba(247,242,233,.78) 70%,rgba(247,242,233,0) 100%);
+  --top-glow:rgba(255,252,244,.9);
+  --sel:rgba(194,85,42,.18);
+  --scroll-thumb:rgba(58,44,28,.16);
+  --scroll-thumb-hover:rgba(58,44,28,.30);
+
+  /* 兼容别名 */
+  --card:rgba(255,253,248,.96);
+  --on-accent:#fffaf4;
+  --panel2:#fbf6ec;
+  --amb:rgba(194,85,42,.07);
+
+  /* 阅读区：留一盏暖灯，仍是暗面 */
+  --read-bg:#151310;
+  --read-ink:#eee6d8;
+  --read-muted:#a49a89;
+  --read-line:rgba(238,230,216,.10);
+
+  /* 书房的两档书封金色，浅底上压深 */
+  --book:#a8701f;
+  --book-soft:rgba(168,112,31,.10);
+  --book-edge:rgba(168,112,31,.30);
+}
+
+/* 房色：浅底上一律压深一档，数字才读得清 */
+html[data-theme="bento"] [data-room="magnet"],html[data-theme="bento"] .room-row[data-id="magnet"],html[data-theme="bento"] .room-mini[data-room="magnet"]{--a:#2f63c8;--soft:rgba(47,99,200,.10);--edge:rgba(47,99,200,.28);--glow:rgba(47,99,200,.12)}
+html[data-theme="bento"] [data-room="book"],html[data-theme="bento"] .room-row[data-id="book"],html[data-theme="bento"] .room-mini[data-room="book"]{--a:#a8701f;--soft:rgba(168,112,31,.10);--edge:rgba(168,112,31,.28);--glow:rgba(168,112,31,.12)}
+html[data-theme="bento"] [data-room="music"],html[data-theme="bento"] .room-row[data-id="music"],html[data-theme="bento"] .room-mini[data-room="music"]{--a:#c4402f;--soft:rgba(196,64,47,.10);--edge:rgba(196,64,47,.28);--glow:rgba(196,64,47,.12)}
+html[data-theme="bento"] [data-room="vod"],html[data-theme="bento"] .room-row[data-id="vod"],html[data-theme="bento"] .room-mini[data-room="vod"]{--a:#6146c0;--soft:rgba(97,70,192,.10);--edge:rgba(97,70,192,.28);--glow:rgba(97,70,192,.12)}
+html[data-theme="bento"] [data-room="listen"],html[data-theme="bento"] .room-row[data-id="listen"],html[data-theme="bento"] .room-mini[data-room="listen"]{--a:#3a7c72;--soft:rgba(58,124,114,.10);--edge:rgba(58,124,114,.28);--glow:rgba(58,124,114,.12)}
+html[data-theme="bento"] [data-room="download"],html[data-theme="bento"] .room-row[data-id="download"],html[data-theme="bento"] .room-mini[data-room="download"]{--a:#14786f;--soft:rgba(20,120,111,.10);--edge:rgba(20,120,111,.28);--glow:rgba(20,120,111,.12)}
+html[data-theme="bento"] [data-room="library"],html[data-theme="bento"] .room-row[data-id="library"],html[data-theme="bento"] .room-mini[data-room="library"]{--a:#5c731f;--soft:rgba(92,115,31,.10);--edge:rgba(92,115,31,.28);--glow:rgba(92,115,31,.12)}
+html[data-theme="bento"] [data-room="media"],html[data-theme="bento"] .room-row[data-id="media"],html[data-theme="bento"] .room-mini[data-room="media"]{--a:#33628f;--soft:rgba(51,98,143,.10);--edge:rgba(51,98,143,.28);--glow:rgba(51,98,143,.12)}
+html[data-theme="bento"] [data-room="notes"],html[data-theme="bento"] .room-row[data-id="notes"],html[data-theme="bento"] .room-mini[data-room="notes"]{--a:#71603f;--soft:rgba(113,96,63,.10);--edge:rgba(113,96,63,.28);--glow:rgba(113,96,63,.12)}
+html[data-theme="bento"] [data-room="calendar"],html[data-theme="bento"] .room-row[data-id="calendar"],html[data-theme="bento"] .room-mini[data-room="calendar"]{--a:#9c4272;--soft:rgba(156,66,114,.10);--edge:rgba(156,66,114,.28);--glow:rgba(156,66,114,.12)}
+html[data-theme="bento"] [data-room="photos"],html[data-theme="bento"] .room-row[data-id="photos"],html[data-theme="bento"] .room-mini[data-room="photos"]{--a:#1f7388;--soft:rgba(31,115,136,.10);--edge:rgba(31,115,136,.28);--glow:rgba(31,115,136,.12)}
+html[data-theme="bento"] [data-room="cast"],html[data-theme="bento"] .room-row[data-id="cast"],html[data-theme="bento"] .room-mini[data-room="cast"]{--a:#b06418;--soft:rgba(176,100,24,.10);--edge:rgba(176,100,24,.28);--glow:rgba(176,100,24,.12)}
+html[data-theme="bento"] [data-room="jiexi"],html[data-theme="bento"] .room-row[data-id="jiexi"],html[data-theme="bento"] .room-mini[data-room="jiexi"]{--a:#0f7d74;--soft:rgba(15,125,116,.10);--edge:rgba(15,125,116,.28);--glow:rgba(15,125,116,.12)}
+html[data-theme="bento"] [data-room="cleanup"],html[data-theme="bento"] .room-row[data-id="cleanup"],html[data-theme="bento"] .room-mini[data-room="cleanup"]{--a:#4a6478;--soft:rgba(74,100,120,.10);--edge:rgba(74,100,120,.28);--glow:rgba(74,100,120,.12)}
+html[data-theme="bento"] [data-room="remind"],html[data-theme="bento"] .room-row[data-id="remind"],html[data-theme="bento"] .room-mini[data-room="remind"]{--a:#8a6a08;--soft:rgba(138,106,8,.10);--edge:rgba(138,106,8,.28);--glow:rgba(138,106,8,.12)}
+html[data-theme="bento"] [data-room="tools"],html[data-theme="bento"] .room-row[data-id="tools"],html[data-theme="bento"] .room-mini[data-room="tools"]{--a:#8a5a2c;--soft:rgba(138,90,44,.10);--edge:rgba(138,90,44,.28);--glow:rgba(138,90,44,.12)}
+html[data-theme="bento"] [data-room="vault"],html[data-theme="bento"] .room-row[data-id="vault"],html[data-theme="bento"] .room-mini[data-room="vault"]{--a:#6f3fae;--soft:rgba(111,63,174,.10);--edge:rgba(111,63,174,.28);--glow:rgba(111,63,174,.12)}
+html[data-theme="bento"] body:not([data-room]),html[data-theme="bento"] body[data-room="book"]{--a:var(--brass);--soft:var(--brass-soft);--edge:var(--brass-edge);--glow:rgba(194,85,42,.12)}
+
+/* ══════════ 3. 纸底与颗粒 ══════════ */
+html[data-theme="bento"] body{
+  background:
+    radial-gradient(1200px 700px at 82% -18%, rgba(255,203,150,.50), transparent 62%),
+    radial-gradient(960px 640px at -12% 10%, rgba(176,202,184,.32), transparent 68%),
+    radial-gradient(820px 520px at 42% 118%, rgba(226,176,132,.18), transparent 70%),
+    linear-gradient(180deg,#fcf8f0 0%,#f7f2e9 54%,#f0e9dc 100%);
+  background-attachment:fixed;
+}
+html[data-theme="bento"] .grain{opacity:.032;mix-blend-mode:multiply}
+html[data-theme="bento"] body::before{
+  background:radial-gradient(760px 340px at 50% -18%, rgba(255,253,246,.92), transparent 74%);
+}
+/* 顶栏那片晕开的纸：比深色皮肤更薄，别把标题压灰 */
+html[data-theme="bento"]{--backdrop:linear-gradient(180deg,rgba(250,246,238,.90) 0%,rgba(250,246,238,.72) 68%,rgba(250,246,238,0) 100%)}
+
+/* 滚动条：细一点，暖褐 */
+html[data-theme="bento"] ::-webkit-scrollbar{width:9px;height:9px}
+html[data-theme="bento"] ::-webkit-scrollbar-thumb{border:2px solid transparent;background-clip:content-box}
+
+/* ══════════ 4. 基础排版 ══════════ */
+body{font-size:14px;line-height:1.72;letter-spacing:.002em}
+h1,h2{font-family:var(--display);font-weight:600}
+a,button,.chip,.tag,.pill,time,span{text-underline-offset:3px}
+
+/* 壳：桌面版更宽的版心、更松的边 */
+.wrap{max-width:1260px;padding:26px 44px 36px}
+
+/* ══════════ 5. 顶栏 ══════════ */
+.top{padding:12px 0 14px;margin-bottom:22px;gap:16px}
+.top::before{top:-26px;bottom:-16px;
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  backdrop-filter:blur(18px) saturate(150%);
+}
+.ww-home,.back,.rooms-nav{
+  min-height:40px;padding:9px 16px;border-radius:var(--r-pill);
+  border-color:var(--line2);background:var(--surf-flat);
+  font-size:12px;letter-spacing:.05em;
+}
+.ww-home:hover,.back:hover,.rooms-nav:hover{background:var(--panel);border-color:var(--line);box-shadow:var(--shadow-1)}
+.ww-home svg,.back svg{width:13px;height:13px;opacity:.7}
+
+.titlebar{gap:14px}
+.titlebar h1{font-size:31px;font-weight:600;letter-spacing:.06em;line-height:1.15}
+.titlebar h1 i,.titlebar h1 .dot{
+  width:7px;height:7px;border-radius:2px;transform:rotate(45deg);
+  background:var(--a);box-shadow:0 0 0 3px var(--soft);
+}
+.titlebar .sub{font-size:11.5px;letter-spacing:.06em;color:var(--faint)}
+.top-act{gap:10px}
+.top-sep{background:var(--line2);height:22px}
+
+/* 主题切换器：三颗瓷珠，选中的那颗粒子外扩 */
+.ww-theme{gap:9px;padding:0 2px}
+.ww-theme button{
+  width:18px;height:18px;border-radius:50%;border:1px solid var(--line);
+  box-shadow:0 1px 2px rgba(83,60,30,.16);
+  transition:transform .22s var(--ease-spring),box-shadow .22s;
+}
+.ww-theme button:hover{transform:scale(1.18) translateY(-1px)}
+.ww-theme button[aria-pressed="true"],.ww-theme button[aria-checked="true"]{
+  box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--brass),0 2px 6px rgba(83,60,30,.2);
+}
+
+/* ══════════ 6. 题头：一句导语 + 数字 ══════════ */
+.lede{
+  padding:26px 28px 24px;border-radius:var(--r-xl);gap:34px;
+  background:
+    radial-gradient(560px 200px at 92% -30%, var(--soft), transparent 72%),
+    var(--surf-card);
+  border-color:var(--line2);
+}
+.lede::before{left:18px;right:18px;height:1px}
+.lede p{max-width:680px;font-size:14px;line-height:1.95;color:var(--muted);letter-spacing:.008em}
+.figs{gap:42px}
+.fig{min-width:66px}
+.fig b{
+  font-family:var(--display);font-size:34px;font-weight:600;line-height:1;
+  letter-spacing:-.005em;font-variant-numeric:tabular-nums;color:var(--a);
+}
+.fig span{margin-top:8px;font-size:10.5px;letter-spacing:.14em;color:var(--faint)}
+.fig b.is-dash{width:24px;height:2px;margin-bottom:10px;background:var(--line)}
+
+/* ══════════ 7. 分区头 ══════════ */
+.sec{margin-top:32px}
+.sec-h{gap:10px;margin-bottom:13px}
+.sec-h h2{font-size:12.5px;font-weight:600;letter-spacing:.16em;color:var(--ink)}
+.sec-h .dot{width:16px;height:3px;border-radius:var(--r-pill);opacity:.9}
+.sec-h .count{font-size:10.5px;letter-spacing:.1em;color:var(--faint)}
+.rowhead{margin:30px 0 13px;gap:10px}
+.rowhead h3{font-size:12.5px;letter-spacing:.16em}
+.rowhead h3::before{width:16px;height:3px;border-radius:var(--r-pill)}
+.rowhead .count{font-size:10.5px;letter-spacing:.1em}
+.grid{gap:14px}
+.grid.auto{grid-template-columns:repeat(auto-fill,minmax(196px,1fr))}
+
+/* ══════════ 8. 卡片：一片瓷 ══════════ */
+.card{
+  padding:20px 22px;border-radius:var(--r-lg);
+  border-color:var(--line2);box-shadow:var(--shadow-1);
+}
+.card::before{left:16px;right:16px;height:1px}
+.card:hover{box-shadow:var(--shadow-2);transform:translateY(-1px)}
+.card.tight{padding:15px 16px}
+.card .t{font-size:15px;font-weight:600;letter-spacing:.02em}
+.card .s{font-size:11.5px;line-height:1.7;color:var(--faint);margin-top:5px}
+
+/* ══════════ 9. 按钮 ══════════ */
+.btn{
+  min-height:40px;padding:10px 18px;border-radius:var(--r-sm);
+  font-size:12.5px;font-weight:500;letter-spacing:.04em;
+  border-color:var(--line2);background:var(--surf-btn);
+  box-shadow:0 1px 0 var(--inset-hair) inset,0 1px 1px rgba(83,60,30,.05);
+  transition:background .18s,border-color .18s,color .18s,box-shadow .18s,transform .14s var(--ease-spring);
+}
+.btn:hover{background:var(--surf-btn-hover);border-color:var(--line);transform:translateY(-1px);box-shadow:0 1px 0 var(--inset-hair) inset,0 6px 14px -10px rgba(83,60,30,.4)}
+.btn:active{transform:translateY(1px) scale(.985);box-shadow:0 1px 0 var(--inset-hair) inset}
+.btn.primary{
+  background:linear-gradient(180deg,var(--brass-2),var(--brass));
+  color:var(--on-brass);font-weight:650;letter-spacing:.05em;
+  border-color:transparent;
+  box-shadow:var(--glow-brass),0 1px 0 rgba(255,255,255,.26) inset;
+}
+.btn.primary:hover{filter:brightness(1.04);color:var(--on-brass);transform:translateY(-1px)}
+.btn.ghost{box-shadow:none;background:transparent}
+.btn.ghost:hover{background:var(--surf-flat);box-shadow:none}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:11.5px;border-radius:var(--r-xs)}
+.btn.icon{width:40px;height:40px;border-radius:50%}
+.btn.danger{color:var(--danger-ink)}
+.btn.danger:hover{color:var(--danger);border-color:var(--danger-edge);background:var(--danger-soft)}
+
+/* ══════════ 10. 输入 ══════════ */
+.input,.select,.textarea{
+  border-radius:var(--r-sm);padding:11px 14px;
+  font:13px/1.6 var(--sans);color:var(--ink);
+  background:var(--surf-sunken);border-color:var(--line2);
+}
+.input:hover,.select:hover,.textarea:hover{border-color:var(--line);background:var(--surf-raise)}
+.input:focus,.select:focus,.textarea:focus{
+  border-color:var(--brass-edge);background:var(--panel);
+  box-shadow:0 0 0 3px var(--brass-soft);
+}
+.textarea{min-height:104px;line-height:1.85}
+.search .input{padding-left:38px;border-radius:var(--r-pill)}
+.search svg{left:15px;width:15px;height:15px;color:var(--faint)}
+
+/* ══════════ 11. 标签：全胶囊 ══════════ */
+.chip{
+  min-height:30px;padding:5px 12px;border-radius:var(--r-pill);
+  font-size:11.5px;letter-spacing:.04em;color:var(--muted);
+  background:var(--surf-flat);border:1px solid transparent;
+}
+.chip.btn-ish:hover{background:var(--panel);border-color:var(--line2);box-shadow:var(--shadow-1)}
+.chip.on{background:var(--brass);border-color:var(--brass);color:var(--on-brass);font-weight:600}
+.chip.on:hover{background:var(--brass-2);border-color:var(--brass-2);color:var(--on-brass)}
+.tag{padding:3px 9px;font-size:10.5px;letter-spacing:.06em;background:var(--soft);color:var(--a)}
+.pill{font-size:10.5px;letter-spacing:.08em}
+.pill i{width:5px;height:5px}
+.pill.ok i{box-shadow:0 0 0 3px var(--ok-soft)}
+
+.seg{
+  padding:4px;gap:3px;border-radius:var(--r-pill);
+  border-color:var(--line2);background:var(--surf-sunken);
+  box-shadow:0 1px 0 var(--inset-hair) inset;
+}
+.seg button{
+  padding:8px 15px;border-radius:var(--r-pill);font-size:12px;letter-spacing:.04em;
+  transition:background .18s,color .18s,box-shadow .18s;
+}
+.seg button.on,.seg button[aria-selected="true"]{
+  background:var(--panel);color:var(--ink);
+  box-shadow:0 1px 2px rgba(83,60,30,.10),inset 0 0 0 1px var(--line2);
+}
+.seg button b{border-radius:var(--r-pill);padding:3px 7px}
+
+/* ══════════ 12. 进度 ══════════ */
+.bar{height:6px;border-radius:var(--r-pill);background:var(--surf-track)}
+.bar > i{border-radius:var(--r-pill)}
+.dl-bar{height:5px;border-radius:var(--r-pill);margin-top:9px}
+.dl-bar i{border-radius:var(--r-pill)}
+
+/* ══════════ 13. 空 / 错 / 加载 ══════════ */
+.empty{
+  padding:54px 26px;gap:11px;border-radius:var(--r-lg);
+  border:1px dashed var(--line);background:var(--surf-flat);
+  font-size:12.5px;line-height:1.9;
+}
+.empty b{font-size:19px;letter-spacing:.06em}
+.empty svg{width:30px;height:30px;opacity:.7}
+.empty.error{border-left-width:3px}
+.empty.unavailable{border-top-width:3px}
+.empty.error b{color:var(--danger-ink)}
+.empty.unavailable b{color:var(--warn-ink)}
+.spinner{
+  width:18px;height:18px;
+  background:conic-gradient(from 0deg,rgba(0,0,0,0) 0deg,rgba(0,0,0,0) 110deg,var(--a,var(--brass)) 330deg,rgba(0,0,0,0) 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));
+}
+.loading{font-size:12px;letter-spacing:.06em;padding:24px 4px}
+.skeleton{border-radius:var(--r-sm)}
+
+/* ══════════ 14. 表格 ══════════ */
+table.tb th{font-size:10.5px;letter-spacing:.12em;padding:0 12px 10px}
+table.tb td{padding:13px 12px;border-color:var(--line2)}
+table.tb tbody tr:hover{background:var(--surf-flat)}
+
+/* ══════════ 15. 弹层 / 提示条 ══════════ */
+.sheet{
+  width:min(780px,94vw);padding:28px 30px;border-radius:var(--r-xl);
+  border-color:var(--line2);
+  background:
+    radial-gradient(480px 240px at 88% -20%, var(--soft), transparent 72%),
+    linear-gradient(180deg,var(--panel-2),var(--panel));
+  box-shadow:var(--shadow-3);
+}
+.sheet-h h3{font-size:22px;letter-spacing:.06em}
+.sheet-h .x{min-width:36px;min-height:36px;border-radius:50%;background:var(--surf-flat)}
+.sheet-foot{margin-top:20px;padding-top:16px}
+.toast{
+  bottom:34px;padding:12px 20px;border-radius:var(--r-pill);
+  border-color:var(--line);background:var(--surf-toast);
+  box-shadow:0 18px 40px -20px rgba(83,60,30,.4),0 1px 0 var(--inset-hair) inset;
+  font-size:12.5px;letter-spacing:.03em;
+}
+.modal{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+
+/* ══════════ 16. 页脚 ══════════ */
+.foot{margin-top:40px;padding-top:18px;font-size:11px;letter-spacing:.06em;color:var(--faint)}
+.foot b{font-family:var(--display);font-weight:600;letter-spacing:.08em;color:var(--muted)}
+
+/* ══════════ 17. 首页 · 开场 ══════════ */
+.page{max-width:var(--page-max);padding:24px 46px 34px}
+.layout{
+  grid-template-columns:minmax(340px,.74fr) minmax(0,1.26fr);
+  column-gap:46px;padding:30px 0 38px;
+}
+.intro{padding-top:12px}
+.intro h1{
+  font-family:var(--display);font-weight:600;
+  font-size:clamp(44px,4.35vw,62px);line-height:1.16;letter-spacing:.008em;
+  color:var(--ink);
+}
+.intro h1 span:first-child{color:var(--ink)}
+.intro h1 span:last-child{
+  background:none;-webkit-text-fill-color:currentColor;
+  color:var(--brass-ink);
+}
+.intro-copy{
+  margin-top:26px;max-width:430px;
+  font-size:14.5px;line-height:2.05;color:var(--muted);
+}
+.intro-note{margin-top:22px;font-size:11px;letter-spacing:.14em;color:var(--faint)}
+.intro-note i{width:24px;height:2.5px;border-radius:var(--r-pill);background:var(--brass);opacity:.75}
+
+/* ══════════ 18. 首页 · 今天（账本） ══════════ */
+.today{
+  margin-top:30px;padding:8px 22px 18px;border-radius:var(--r-xl);
+  border-color:var(--line2);
+  background:
+    radial-gradient(420px 220px at 100% -6%, rgba(255,203,150,.24), transparent 70%),
+    var(--surf-card);
+  box-shadow:var(--shadow-1);
+}
+.today-head{padding:16px 0 13px;gap:12px;border-bottom:1px solid var(--line2)}
+.today-head h2{font-size:19px;letter-spacing:.16em;font-weight:600}
+.today-head span{font-size:10.5px;letter-spacing:.16em;color:var(--faint)}
+.entry{gap:18px;padding:16px 0;border-bottom:1px solid var(--line3)}
+.entry-label{width:46px;flex-basis:46px;padding-top:5px;font-size:10.5px;letter-spacing:.16em;color:var(--faint)}
+.entry-main{
+  font-family:var(--display);font-size:21px;font-weight:600;
+  line-height:1.3;letter-spacing:.006em;color:var(--ink);
+}
+.entry.weather .entry-main{font-size:36px;font-weight:600;letter-spacing:.01em;color:var(--brass-ink)}
+.entry-main small{font-family:var(--sans);font-size:11.5px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.entry-sub{margin-top:5px;font-size:11.5px;line-height:1.75;color:var(--muted)}
+.entry.linkable{margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:var(--r-sm)}
+.entry.linkable:hover{background:var(--surf-flat)}
+.entry.linkable:hover .entry-main{color:var(--a)}
+.todo-empty{font-size:11.5px;color:var(--faint)}
+.td{gap:11px;padding:4px 0}
+.td .box{width:17px;height:17px;flex-basis:17px;border-radius:6px;border-color:var(--line)}
+.td .box:hover{border-color:var(--brass);background:var(--brass-soft)}
+.td .box.on{background:var(--brass);border-color:var(--brass);box-shadow:0 2px 6px -3px rgba(194,85,42,.6)}
+.td .txt{font-size:12.5px}
+.td .del{border-radius:50%;width:24px;height:24px}
+.td-add{gap:8px}
+.td-add input{
+  height:34px;padding:0 13px;border-radius:var(--r-pill);
+  border-color:var(--line2);background:var(--surf-sunken);
+}
+.td-add input:focus{border-color:var(--brass-edge);background:var(--panel);box-shadow:0 0 0 3px var(--brass-soft)}
+.td-add button{height:34px;padding:0 14px;border-radius:var(--r-pill);font-size:11.5px;background:var(--surf-flat)}
+.cal-big{font-family:var(--display);font-size:26px;font-weight:600;letter-spacing:.01em}
+
+.host-strip{gap:26px;padding:16px 0 4px;border-top:1px solid var(--line3);margin-top:4px}
+.host-cap{width:46px;flex-basis:46px;font-size:10.5px;letter-spacing:.16em;color:var(--faint)}
+.host-cell b{font-family:var(--display);font-size:19px;font-weight:600;letter-spacing:.005em;line-height:1.25}
+.host-cell span{margin-top:4px;font-size:10px;letter-spacing:.1em;color:var(--faint)}
+
+.recent{margin-top:12px;padding-top:14px;border-top:1px solid var(--line3)}
+.recent-cap span{font-size:10.5px;letter-spacing:.16em}
+.recent-cap a{font-size:11px;color:var(--muted)}
+.recent-item{padding:6px 0}
+.recent-item b{font-size:12.5px}
+
+/* ══════════ 19. 首页 · 标签墙 ══════════ */
+.directory{min-width:0}
+.dir-head{gap:14px;margin-bottom:18px;align-items:flex-end}
+.dir-head h2{font-size:19px;font-weight:600;letter-spacing:.2em}
+.dir-line{height:1px}
+.dir-meta{font-size:10.5px;letter-spacing:.14em;color:var(--faint)}
+
+.group{gap:14px}
+.group + .group{margin-top:26px}
+.group-head{gap:10px;margin-bottom:2px}
+.group-dot{width:14px;height:3px;border-radius:var(--r-pill);opacity:.9}
+.group-head h3{font-size:11px;font-weight:600;letter-spacing:.24em;color:var(--muted)}
+.group-count{font-size:10.5px;letter-spacing:.12em;color:var(--faint)}
+
+.room-row{
+  min-height:176px;padding:22px 22px 18px;gap:14px;
+  border-radius:var(--r-xl);border-color:var(--line2);
+  background:
+    radial-gradient(340px 190px at 100% -12%, var(--soft), transparent 72%),
+    var(--surf-card);
+  box-shadow:var(--shadow-1);
+  transition:transform .26s var(--ease-spring),border-color .22s,box-shadow .26s;
+}
+.room-row::before{left:18px;right:18px;height:1px;opacity:.75}
+.room-row:hover,.room-row:focus-visible{
+  transform:translateY(-3px);border-color:var(--edge);
+  box-shadow:var(--shadow-2);
+}
+.group + .group .room-row{min-height:134px;padding:18px 18px 15px;gap:10px}
+
+.room-main{gap:15px}
+.glyph{
+  width:50px;height:50px;flex:0 0 50px;border-radius:var(--r-md);
+  border-color:var(--edge);
+  background:linear-gradient(160deg,#fff,#fbf4e8 60%,var(--soft));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 6px -4px rgba(83,60,30,.3);
+  color:var(--a);
+  transition:transform .28s var(--ease-spring),box-shadow .2s;
+}
+.glyph svg{width:24px;height:24px}
+.group + .group .glyph{width:38px;height:38px;flex-basis:38px;border-radius:var(--r-sm)}
+.group + .group .glyph svg{width:19px;height:19px}
+.room-row:hover .glyph,.room-row:focus-visible .glyph{transform:translateY(-1px) scale(1.04);box-shadow:inset 0 1px 0 #fff,0 6px 14px -8px rgba(83,60,30,.4)}
+
+.room-copy h3{font-size:21px;font-weight:600;letter-spacing:.06em;line-height:1.3}
+.group + .group .room-copy h3{font-size:18px}
+.room-copy .line{margin-top:7px;font-size:11.5px;line-height:1.75;color:var(--muted)}
+
+.fig-wrap{padding-top:14px;border-top:1px solid var(--line2)}
+.group + .group .fig-wrap{padding-top:10px}
+.fig b{font-size:34px;font-weight:600;letter-spacing:.005em}
+.group + .group .fig b{font-size:28px}
+.fig span{font-size:10.5px;letter-spacing:.1em;max-width:88px}
+.status{
+  padding:5px 11px;font-size:10.5px;letter-spacing:.06em;
+  border:1px solid var(--line2);background:transparent;border-radius:var(--r-pill);
+}
+.status em{max-width:120px}
+.room-row[data-state="on"] .status{border-color:var(--ok-edge);background:var(--ok-soft);color:var(--ok-ink)}
+.room-row[data-state="on"] .status i{background:var(--ok)}
+.room-row[data-state="unknown"] .status{border-color:var(--warn-edge);background:var(--warn-soft);color:var(--warn-ink)}
+.room-row[data-state="off"]{border-color:var(--line3)}
+.room-row[data-state="off"] .glyph{opacity:.55;filter:saturate(.6)}
+
+/* 「打开」：只在悬停时露出来的小牌子，平时不占视线 */
+.go{
+  display:inline-flex;align-items:center;justify-content:center;
+  position:absolute;top:18px;right:18px;
+  padding:4px 11px;border-radius:var(--r-pill);
+  font-size:10px;letter-spacing:.18em;color:var(--a);
+  border:1px solid var(--edge);background:var(--soft);
+  opacity:0;transform:translateX(-6px);
+  transition:opacity .22s var(--ease-out),transform .26s var(--ease-spring);
+  pointer-events:none;
+}
+.go span{display:block}
+.group + .group .go{top:14px;right:14px}
+.room-row:hover .go,.room-row:focus-visible .go{opacity:1;transform:none}
+
+/* ══════════ 20. 首页 · 舞台 / 标签菜单 / 收纳箱 ══════════ */
+.stage{background:var(--sunken)}
+.stage-bar{
+  height:60px;padding:0 20px;gap:14px;background:var(--panel);
+  border-bottom:1px solid var(--line2);box-shadow:0 1px 0 var(--inset-hair) inset;
+}
+.stage-back{height:38px;padding:0 14px;border-radius:var(--r-pill);background:var(--surf-flat)}
+.stage-id b{font-size:20px;letter-spacing:.08em}
+.stage-state{padding:5px 11px;border-radius:var(--r-pill);border:1px solid var(--line2)}
+.stage-acts button{height:38px;padding:0 14px;border-radius:var(--r-pill);border-color:transparent}
+.stage-acts button:hover{background:var(--surf-flat);border-color:var(--line2);box-shadow:none}
+.veil{background:var(--sunken);letter-spacing:.12em}
+.veil .ring{background:conic-gradient(from 0deg,rgba(0,0,0,0) 0deg,rgba(0,0,0,0) 110deg,var(--brass) 330deg,rgba(0,0,0,0) 360deg)}
+.rooms-dialog{border-radius:var(--r-xl);border-color:var(--line2)}
+.rooms-head{padding:24px 26px 18px}
+.rooms-head h2{font-size:23px;letter-spacing:.1em}
+.rooms-mark{width:44px;height:44px;border-radius:var(--r-sm)}
+.rooms-grid{gap:12px;padding:20px 26px 22px}
+.room-mini{padding:14px 16px;border-radius:var(--r-md);border-color:var(--line2)}
+.mini-glyph{width:36px;height:36px;flex-basis:36px;border-radius:var(--r-sm)}
+.mini-copy b{font-size:16px;letter-spacing:.05em}
+.mini-stat b{font-family:var(--display);font-size:19px;font-weight:600}
+.rooms-close{border-radius:50%}
+.rooms-foot{padding:16px 26px 20px}
+
+/* 收纳箱：一道瓷片做成的书签压在屏幕边上 */
+.ww-tab{
+  width:40px;padding:14px 0 16px;
+  border-radius:0 var(--r-md) var(--r-md) 0;
+  border-color:var(--line2);
+  background:var(--surf-toast);
+  box-shadow:0 6px 18px -12px rgba(83,60,30,.4),0 0 0 1px rgba(255,255,255,.5) inset;
+  color:var(--muted);
+}
+.ww-tab:hover,.ww-tab:focus-visible{color:var(--brass-ink);border-color:var(--brass-edge)}
+.ww-tab-t{font-size:11px;letter-spacing:.3em}
+.ww-tab-n{border-radius:var(--r-pill);background:var(--brass);color:var(--on-brass);border-color:transparent}
+.ww-drawer{border-radius:0 var(--r-xl) var(--r-xl) 0;background:var(--panel);border-color:var(--line2);box-shadow:var(--shadow-3)}
+.ww-notify-tab,.ww-tab,.ww-scrim{--ww:1}
+
+/* ══════════ 21. 房间页通用：列表与工具条 ══════════ */
+.sec-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.list-row,.row-line{border-radius:var(--r-sm)}
+.toolbar,.bar-row,.filters{gap:10px}
+table.tb, .tbl{border-radius:var(--r-lg)}
+
+/* 房页里的「小方块数字」统一成瓷片 */
+.stat,.mini-stat,.sfig{border-radius:var(--r-md)}
+
+/* ══════════ 22. 房间页专修：把旧页面里写死的深色翻成暖瓷 ══════════ */
+/* ── 书房：壳是暖瓷，阅读区仍是暗岛 ───────────────────── */
+html[data-theme="bento"] body[data-room="book"]{background:none}
+html[data-theme="bento"] body[data-room="book"] .hero h1{letter-spacing:.03em}
+html[data-theme="bento"] body[data-room="book"] .hero .sub{color:var(--muted);line-height:2}
+html[data-theme="bento"] body[data-room="book"] .hero .sub em{color:var(--ink-2)}
+html[data-theme="bento"] body[data-room="book"] .shelf-item{border-radius:var(--r-sm)}
+html[data-theme="bento"] body[data-room="book"] .shelf-item:hover{background:var(--surf-flat)}
+html[data-theme="bento"] body[data-room="book"] .shelf-item .name{color:var(--ink)}
+html[data-theme="bento"] body[data-room="book"] .shelf-empty{color:var(--faint)}
+html[data-theme="bento"] body[data-room="book"] .shelf-del{color:var(--muted);border-color:var(--line2);border-radius:var(--r-pill)}
+html[data-theme="bento"] body[data-room="book"] .shelf-del:hover{color:var(--danger);border-color:var(--danger-edge);background:var(--danger-soft)}
+html[data-theme="bento"] body[data-room="book"] .rec-head b{color:var(--ink)}
+html[data-theme="bento"] body[data-room="book"] .rec-head span{color:var(--faint)}
+html[data-theme="bento"] body[data-room="book"] .rec-card{
+  background:var(--surf-card);border-color:var(--line2);border-radius:var(--r-lg);box-shadow:var(--shadow-1);
+}
+html[data-theme="bento"] body[data-room="book"] .rec-card:hover{background:#fffefb;border-color:var(--book-edge);box-shadow:var(--shadow-2)}
+html[data-theme="bento"] body[data-room="book"] .rec-card .name{color:var(--ink)}
+html[data-theme="bento"] body[data-room="book"] .rec-card .by{color:var(--muted)}
+html[data-theme="bento"] body[data-room="book"] .rec-card .desc{color:var(--muted)}
+html[data-theme="bento"] body[data-room="book"] .rec-card .cover{background:var(--panel-3);border-radius:var(--r-sm)}
+html[data-theme="bento"] body[data-room="book"] .book-card{
+  background:var(--surf-card);border-color:var(--line2);border-radius:var(--r-lg);box-shadow:var(--shadow-1);
+}
+html[data-theme="bento"] body[data-room="book"] .book-card:hover{background:#fffefb;border-color:var(--book-edge)}
+html[data-theme="bento"] body[data-room="book"] .book-card .name{color:var(--ink)}
+html[data-theme="bento"] body[data-room="book"] .cover{border-radius:var(--r-sm)}
+html[data-theme="bento"] body[data-room="book"] .engine.on{color:var(--ok-ink);border-color:var(--ok-edge);background:var(--ok-soft)}
+html[data-theme="bento"] body[data-room="book"] .empty-state.unavailable h3{color:var(--warn-ink)}
+html[data-theme="bento"] body[data-room="book"] .source-row{border-radius:var(--r-sm)}
+html[data-theme="bento"] body[data-room="book"] .toc-list button:hover{background:var(--surf-flat)}
+html[data-theme="bento"] body[data-room="book"] .modal{background:var(--overlay)}
+html[data-theme="bento"] body[data-room="book"] .modal-card{
+  border-radius:var(--r-xl);border-color:var(--line2);
+  background:linear-gradient(180deg,var(--panel-2),var(--panel));box-shadow:var(--shadow-3);
+}
+html[data-theme="bento"] body[data-room="book"] .toast{background:var(--surf-toast);color:var(--ink);border-color:var(--line);border-radius:var(--r-pill)}
+/* 阅读区：连工具条一起留暗，翻页的时候眼睛不跳 */
+html[data-theme="bento"] body[data-room="book"] .reader{background:var(--read-bg)}
+html[data-theme="bento"] body[data-room="book"] .reader-toolbar{
+  background:rgba(21,19,16,.92);border-bottom-color:rgba(238,230,216,.10);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+html[data-theme="bento"] body[data-room="book"] .reader-toolbar .chapnav button,
+html[data-theme="bento"] body[data-room="book"] .reader-toolbar .tools button{color:#b0a695;border-color:rgba(238,230,216,.14);border-radius:var(--r-pill)}
+html[data-theme="bento"] body[data-room="book"] .reader-toolbar .chapnav button:hover:not(:disabled),
+html[data-theme="bento"] body[data-room="book"] .reader-toolbar .tools button:hover{color:var(--brass-2);border-color:rgba(232,121,74,.36)}
+html[data-theme="bento"] body[data-room="book"] .reader-toolbar .pos,
+html[data-theme="bento"] body[data-room="book"] .reader-toolbar .widthctl .width-val{color:#8d8473}
+
+/* ── 相册：浮起来的回到顶部 ───────────────────────────── */
+html[data-theme="bento"] body[data-room="photos"] .to-top{
+  background:var(--panel);color:var(--muted);border-color:var(--line);
+  box-shadow:var(--shadow-2);
+}
+html[data-theme="bento"] body[data-room="photos"] .to-top:hover{color:var(--brass-ink);border-color:var(--brass-edge)}
+html[data-theme="bento"] body[data-room="photos"] .month-h{border-bottom-color:var(--line2);padding-bottom:10px}
+html[data-theme="bento"] body[data-room="photos"] .month-h h2{font-size:17px;letter-spacing:.1em}
+html[data-theme="bento"] body[data-room="photos"] .ph{border-radius:var(--r-sm)}
+
+/* ── 投屏：动作列表别再是一块黑板 ─────────────────────── */
+html[data-theme="bento"] body[data-room="cast"] .acts-list{
+  background:var(--surf-sunken);border-color:var(--line2);border-radius:var(--r-md);padding:10px;
+}
+html[data-theme="bento"] body[data-room="cast"] .big.primary{color:var(--on-accent)}
+html[data-theme="bento"] body[data-room="cast"] .toast.good{border-color:var(--ok-edge);color:var(--ok-ink)}
+html[data-theme="bento"] body[data-room="cast"] .lb{background:rgba(18,14,10,.92)}
+
+/* ── 媒体库 / 追更：海报上的角标留暗（压在图上才读得清） ── */
+html[data-theme="bento"] body[data-room="library"] .poster,
+html[data-theme="bento"] body[data-room="media"] .poster,
+html[data-theme="bento"] body[data-room="calendar"] .ep-card .cover{border-radius:var(--r-sm);overflow:hidden}
+html[data-theme="bento"] body[data-room="library"] .poster .card-del{border-radius:50%}
+
+/* ── 提醒：金色实心按钮上的字要翻白 ───────────────────── */
+html[data-theme="bento"] body[data-room="remind"] .kinds button.on{color:var(--on-accent);font-weight:600}
+html[data-theme="bento"] body[data-room="remind"] .kind-row{gap:8px}
+
+/* ── 密码房 / 视频解析：强调按钮同上 ───────────────────── */
+html[data-theme="bento"] body[data-room="vault"] .btn.primary{color:var(--on-accent)}
+html[data-theme="bento"] body[data-room="jiexi"] .btn.primary,
+html[data-theme="bento"] body[data-room="jiexi"] .qbtn.on{color:var(--on-accent)}
+
+/* ── 工具箱：卡片里的凹槽统一成瓷片 ───────────────────── */
+html[data-theme="bento"] body[data-room="tools"] .io,
+html[data-theme="bento"] body[data-room="tools"] .mini{border-radius:var(--r-md)}
+
+/* ── 清理：进度与列表的浅底 ───────────────────────────── */
+html[data-theme="bento"] body[data-room="cleanup"] .item,
+html[data-theme="bento"] body[data-room="cleanup"] .row{border-radius:var(--r-sm)}
+
+/* ── 笔记库 / 下载中心：卡片与行的浅底 ──────────────────── */
+html[data-theme="bento"] body[data-room="notes"] .note,
+html[data-theme="bento"] body[data-room="notes"] .card{border-radius:var(--r-lg)}
+html[data-theme="bento"] body[data-room="download"] .dl-row,
+html[data-theme="bento"] body[data-room="download"] .task{border-radius:var(--r-md)}
+
+/* ══════════ 23. 浅色里的暗岛：这些地方不许被翻过来 ══════════ */
+html[data-theme="bento"] .lightbox,
+html[data-theme="bento"] .lb,
+html[data-theme="bento"] .player-wrap,
+html[data-theme="bento"] .stage-body video{color-scheme:dark}
+html[data-theme="bento"] .lightbox{background:rgba(16,13,10,.92)}
+html[data-theme="bento"] .lb{background:rgba(16,13,10,.90)}
+
+/* ══════════ 24. 入场：一档一档浮上来 ══════════ */
+@keyframes pz-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+html[data-theme="bento"] .fx-in{animation:pz-rise .6s var(--ease-spring) both;animation-delay:calc(var(--i,0)*30ms)}
+html[data-theme="bento"] .room-row{will-change:transform}
+
+/* ══════════ 25. 响应式：窗口收窄时先收留白，再收列 ══════════ */
+@media (max-width:1300px){
+  .page{padding:22px 32px 30px}
+  .layout{grid-template-columns:minmax(310px,.78fr) minmax(0,1.22fr);column-gap:30px}
+  .wrap{padding:24px 32px 32px}
+}
+@media (max-width:1080px){
+  .figs{gap:28px}
+  .fig b{font-size:30px}
+  .room-row{min-height:160px;padding:18px 18px 15px}
+  .room-copy h3{font-size:19px}
+  .fig b{font-size:30px}
+  .intro h1{font-size:clamp(40px,4.6vw,54px)}
+}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;grid-template-areas:"intro" "directory" "today";row-gap:26px;padding:24px 0 30px}
+  .today{margin-top:0}
+  .group{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .page{padding:20px 24px 28px}
+  .wrap{padding:20px 24px 28px}
+}
+@media (max-width:640px){
+  .page{padding:16px 16px 24px}
+  .wrap{padding:16px 16px 26px}
+  .intro h1{font-size:36px;line-height:1.2}
+  .intro-copy{margin-top:18px;font-size:14px}
+  .group{grid-template-columns:1fr;gap:12px}
+  .room-row,.group + .group .room-row{min-height:0;padding:16px 16px 14px}
+  .fig b,.group + .group .fig b{font-size:27px}
+  .today{padding:6px 16px 14px;border-radius:var(--r-lg)}
+  .entry-label{width:38px;flex-basis:38px}
+  .host-cap{width:38px;flex-basis:38px}
+  .titlebar h1{font-size:26px}
+  .lede{padding:20px 20px 18px}
+  .sheet{padding:22px 20px}
+}
+
+/* ══════════ 26. 外接四房（磁力 / 音乐 / 视频 / 听书）桥接 ══════════
+   它们在 iframe 里，用的是自己的变量名；hub 注入的这段让它们跟着换肤。 */
+html[data-theme="bento"] body[data-ww-room]{
+  --bg:#f7f2e9;--panel:#fffdf8;--panel-2:#fffbf4;--card:#fffdf8;
+  --ink:#241e17;--fg:#241e17;--text:#241e17;--muted:#6a6053;--faint:#9a8f7e;
+  --line:rgba(58,44,28,.15);--line2:rgba(58,44,28,.085);
+  --brass:#c2552a;--accent:#c2552a;--room:#c2552a;
+}
+</content>
+
+/* ══════════ 27. 主题珠：三颗瓷珠要真的有色 ══════════ */
+.ww-theme button{background:transparent;padding:0;overflow:hidden}
+.ww-theme button i{display:block;width:100%;height:100%;border-radius:50%;background:var(--c,#fff)}
+
+/* 嵌入态的 iframe：别再按深色画原生滚动条 */
+html[data-theme="bento"] iframe{color-scheme:light}
+
+/* ══════════ 28. 房间页控件几何：一张表把 3px 方角全换成瓷片 ══════════
+   这些是各页自己起的名字（不在 dfz.css 里），逐页对上。
+   只改圆角，不动颜色，所以三套皮肤都跟着受益。 */
+body[data-room="media"] .seg,
+body[data-room="media"] .seg button,
+body[data-room="media"] .seg button b{border-radius:var(--r-pill)}
+
+body[data-room="library"] .poster-card,
+body[data-room="library"] .lib-row,
+body[data-room="library"] .cont-item,
+body[data-room="library"] .file-row,
+body[data-room="library"] .detail-poster,
+body[data-room="library"] .player video{border-radius:var(--r-md)}
+body[data-room="library"] .poster .seen,
+body[data-room="library"] .poster .rate,
+body[data-room="library"] .poster .ep,
+body[data-room="library"] .lib-row .row-del,
+body[data-room="library"] .cont-play{border-radius:var(--r-pill)}
+body[data-room="library"] .poster .card-del{border-radius:50%}
+body[data-room="library"] .viewtog,
+body[data-room="library"] .viewtog button{border-radius:var(--r-pill)}
+body[data-room="library"] .lib-row .thumb,
+body[data-room="library"] .lib-row .pg,
+body[data-room="library"] .cont-thumb,
+body[data-room="library"] .cont-thumb img{border-radius:var(--r-xs)}
+
+body[data-room="remind"] .newcard input[type=text],
+body[data-room="remind"] .timeset input[type=datetime-local],
+body[data-room="remind"] .timeset input[type=time],
+body[data-room="remind"] .timeset select{border-radius:var(--r-sm)}
+body[data-room="remind"] .kinds button,
+body[data-room="remind"] .quick button{border-radius:var(--r-pill)}
+body[data-room="remind"] .listbox{border-radius:var(--r-lg)}
+body[data-room="remind"] .hi .late{border-radius:var(--r-xs)}
+
+body[data-room="photos"] .ph{border-radius:10px}
+body[data-room="photos"] .ph .kind,
+body[data-room="photos"] .month-h .month-all{border-radius:var(--r-pill)}
+body[data-room="photos"] .delbox,
+body[data-room="photos"] .delopt,
+body[data-room="photos"] .delwarn,
+body[data-room="photos"] .selbar-in,
+body[data-room="photos"] .notice,
+body[data-room="photos"] .dlna-dev,
+body[data-room="photos"] .dlna-empty{border-radius:var(--r-lg)}
+body[data-room="photos"] .linkrow code{border-radius:var(--r-xs)}
+body[data-room="photos"] .lightbox img.full,
+body[data-room="photos"] .lightbox video.full{border-radius:var(--r-sm)}
+
+body[data-room="notes"] .note{border-radius:var(--r-lg)}
+body[data-room="notes"] .note .act{border-radius:var(--r-pill)}
+body[data-room="notes"] .hl{border-radius:4px}
+body[data-room="notes"] .seg,
+body[data-room="notes"] .seg button{border-radius:var(--r-pill)}
+
+body[data-room="download"] .task{border-radius:var(--r-md)}
+body[data-room="download"] .mode-switch,
+body[data-room="download"] .mode-switch button{border-radius:var(--r-pill)}
+
+body[data-room="calendar"] .hero{border-radius:var(--r-xl)}
+body[data-room="calendar"] .day{border-radius:var(--r-lg)}
+body[data-room="calendar"] .cell{border-radius:var(--r-sm)}
+body[data-room="calendar"] .cell.ep img,
+body[data-room="calendar"] .track-thumb,
+body[data-room="calendar"] .ep-card .cover,
+body[data-room="calendar"] #bili .ep-card .cover{border-radius:var(--r-xs)}
+body[data-room="calendar"] .feed-item{border-radius:var(--r-sm)}
+body[data-room="calendar"] .pending-tag,
+body[data-room="calendar"] .src-tag,
+body[data-room="calendar"] .day-more,
+body[data-room="calendar"] .bili-more,
+body[data-room="calendar"] .feed-more,
+body[data-room="calendar"] .undo-bar{border-radius:var(--r-pill)}
+
+body[data-room="cast"] .hero .phone{border-radius:var(--r-xl)}
+body[data-room="cast"] .preset,
+body[data-room="cast"] .toggle,
+body[data-room="cast"] .big,
+body[data-room="cast"] .extra,
+body[data-room="cast"] .key,
+body[data-room="cast"] .shot,
+body[data-room="cast"] .dc,
+body[data-room="cast"] .logbox,
+body[data-room="cast"] .acts-list{border-radius:var(--r-md)}
+body[data-room="cast"] .toggle i,
+body[data-room="cast"] .vol input[type=range],
+body[data-room="cast"] .toast{border-radius:var(--r-pill)}
+body[data-room="cast"] .errbox,
+body[data-room="cast"] .notice,
+body[data-room="cast"] .shots-empty{border-radius:var(--r-lg)}
+body[data-room="cast"] .lb img{border-radius:var(--r-sm)}
+body[data-room="cast"] .kbd-hint kbd{border-radius:6px}
+
+body[data-room="cleanup"] .jump a,
+body[data-room="cleanup"] .cp-bar{border-radius:var(--r-pill)}
+body[data-room="cleanup"] .meter,
+body[data-room="cleanup"] .dist-row .db,
+body[data-room="cleanup"] .cp-item{border-radius:var(--r-md)}
+body[data-room="cleanup"] .listbox,
+body[data-room="cleanup"] .cleanprog{border-radius:var(--r-lg)}
+body[data-room="cleanup"] .cnt{border-radius:var(--r-xs)}
+body[data-room="cleanup"] .dock{border-radius:var(--r-xl)}
+
+body[data-room="jiexi"] .field input,
+body[data-room="jiexi"] .btn{border-radius:var(--r-sm)}
+body[data-room="jiexi"] .chip,
+body[data-room="jiexi"] .qbtn{border-radius:var(--r-pill)}
+body[data-room="jiexi"] .state{border-radius:var(--r-xs)}
+body[data-room="jiexi"] .card-hd img{border-radius:var(--r-xs)}
+
+body[data-room="vault"] .lockmark,
+body[data-room="vault"] #top30Frame{border-radius:var(--r-md)}
+body[data-room="vault"] .field input,
+body[data-room="vault"] .filters input[type=text],
+body[data-room="vault"] .filters select,
+body[data-room="vault"] .btn{border-radius:var(--r-sm)}
+body[data-room="vault"] .stat{border-radius:var(--r-xs)}
+body[data-room="vault"] .panel,
+body[data-room="vault"] .item{border-radius:var(--r-lg)}
+body[data-room="vault"] .item .phcount{border-radius:var(--r-xs)}
+body[data-room="vault"] .lb-nav,
+body[data-room="vault"] .lb-next{border-radius:var(--r-pill)}
+
+body[data-room="tools"] .stat,
+body[data-room="tools"] .out,
+body[data-room="tools"] .ew-frame,
+body[data-room="tools"] .ew-drop{border-radius:var(--r-md)}
+body[data-room="tools"] .swatch,
+body[data-room="tools"] .thumb,
+body[data-room="tools"] .qrbox img{border-radius:var(--r-xs)}
+body[data-room="tools"] .ew-tabs button,
+body[data-room="tools"] .ew-seg button,
+body[data-room="tools"] .ew-presets button,
+body[data-room="tools"] .jump a{border-radius:var(--r-pill)}
+body[data-room="tools"] .ew-num input{border-radius:var(--r-xs)}
+body[data-room="tools"] .out mark{border-radius:4px}
+
+/* 书房的书卡：从「表格行」变成「瓷片」 */
+body[data-room="book"] .book-card,
+body[data-room="book"] .rec-card{border-radius:var(--r-lg)}
+body[data-room="book"] .book-card .go{border-radius:var(--r-pill)}
+body[data-room="book"] .empty-state{border-radius:var(--r-lg);border-color:var(--line)}
+body[data-room="book"] .source-row,
+body[data-room="book"] .source-card{border-radius:var(--r-md)}
+body[data-room="book"] .results{gap:14px}
+body[data-room="book"] .book-card{padding:15px;box-shadow:var(--shadow-1)}
+body[data-room="book"] .book-card:hover{box-shadow:var(--shadow-2)}
+
+/* 收纳箱 / 抽屉：里面小件的方角也一起换 */
+body:not([data-room]) .ww-seal,
+body:not([data-room]) .ww-dx,
+body:not([data-room]) .ww-g,
+body:not([data-room]) .ww-stow,
+body:not([data-room]) .ww-grip,
+body:not([data-room]) .ww-host,
+body:not([data-room]) .ww-clean,
+body:not([data-room]) .ww-out-btn,
+body:not([data-room]) .ww-outall{border-radius:var(--r-xs)}
+body:not([data-room]) .ww-item,
+body:not([data-room]) .ww-empty{border-radius:var(--r-md)}
+body:not([data-room]) .ww-item{padding:11px 12px}
+body:not([data-room]) .ww-icopy b{font-size:13px}
+body:not([data-room]) .ww-g{width:34px;height:34px;flex-basis:34px}
+body:not([data-room]) .ww-dhead{padding:20px 18px 16px}
+body:not([data-room]) .ww-dtitle b{font-size:15px;font-family:var(--display);letter-spacing:.06em}
+body:not([data-room]) .ww-body,
+body:not([data-room]) .ww-dbody{padding:14px 14px 8px}
+
+/* 首页右侧那个「消息记录」浮标 */
+#ww-notify-entry{
+  border-radius:var(--r-pill);border:1px solid var(--line2);
+  background:var(--panel);box-shadow:var(--shadow-2);
+  font-size:11px;letter-spacing:.04em;color:var(--muted);
+}
+#ww-notify-entry:hover{color:var(--brass-ink);border-color:var(--brass-edge)}
+
+/* ══════════ 29. 逐页浅色补丁（写死的浅字、浅底） ══════════ */
+html[data-theme="bento"] body[data-room="remind"] .quick button{background:var(--surf-flat)}
+html[data-theme="bento"] body[data-room="remind"] .newcard input[type=text]{background:var(--surf-sunken);border-color:var(--line2)}
+html[data-theme="bento"] body[data-room="remind"] .timeset input,
+html[data-theme="bento"] body[data-room="remind"] .timeset select{background:var(--surf-sunken);border-color:var(--line2);color:var(--ink)}
+html[data-theme="bento"] body[data-room="remind"] .kinds button{background:var(--surf-flat);border-color:var(--line2);color:var(--muted)}
+html[data-theme="bento"] body[data-room="remind"] .kinds button.on{color:var(--on-accent);background:var(--a);border-color:var(--a)}
+
+html[data-theme="bento"] body[data-room="book"] .book-card .author{color:var(--muted)}
+html[data-theme="bento"] body[data-room="book"] .book-card .line{color:var(--faint)}
+html[data-theme="bento"] body[data-room="book"] .view-head b{color:var(--ink)}
+html[data-theme="bento"] body[data-room="book"] .view-head span{color:var(--faint)}
+
+html[data-theme="bento"] body[data-room="library"] .viewtog{background:var(--surf-sunken);border-color:var(--line2)}
+html[data-theme="bento"] body[data-room="library"] .viewtog button{color:var(--muted)}
+
+html[data-theme="bento"] body[data-room="photos"] .selbar,
+html[data-theme="bento"] body[data-room="photos"] .selbar-in{background:var(--panel);border-color:var(--line2)}
+
+/* ══════════ 30. 内嵌态：底交给外层，别糊一块平色 ══════════ */
+html[data-theme="bento"][data-embedded],
+html[data-theme="bento"][data-embedded] body{background:transparent}
+html[data-theme="bento"][data-embedded] body::before,
+html[data-theme="bento"][data-embedded] .grain{display:none}
+
+/* ══════════ 31. 第三轮：卡片中段、状态胶囊、右栏平板、告警可读性 ══════════ */
+
+/* 房间卡里的「边下边播」这类小字放出来，撑住卡片中段 */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips span{
+  display:inline-flex;align-items:center;
+  min-height:22px;padding:3px 9px;border-radius:var(--r-pill);
+  font-size:10px;letter-spacing:.08em;
+  color:var(--a);background:var(--soft);border:1px solid var(--edge);
+}
+.group + .group .chips{display:none}
+.room-copy .line{margin-bottom:0}
+
+/* 就绪别刷成一排绿灯：留一个绿点，胶囊本身走中性 */
+html[data-theme="bento"] .room-row[data-state="on"] .status{
+  background:transparent;border-color:var(--line2);color:var(--muted);
+}
+html[data-theme="bento"] .room-row[data-state="on"] .status i{
+  background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft);
+}
+html[data-theme="bento"] .room-row[data-state="off"] .status{
+  background:transparent;border-color:var(--line2);
+}
+
+/* 书房右栏：深色皮肤下 sunken≈bg 看不出来，浅色下就是一块大平板 */
+body[data-room="book"] .stage{background:transparent;border-color:transparent}
+html[data-theme="bento"] body[data-room="book"] .rec-card{
+  background:var(--panel);border-color:var(--line);box-shadow:var(--shadow-1);
+}
+html[data-theme="bento"] body[data-room="book"] .rec-card:hover{
+  background:var(--panel-2);border-color:var(--edge);box-shadow:var(--shadow-2);
+}
+
+/* 投屏 / 相册的告警条：原文是深色皮肤下的浅粉字，落在奶油底上等于没有 */
+html[data-theme="bento"] .errbox{
+  background:var(--warn-soft);border-color:var(--warn-edge);color:var(--warn-ink);
+}
+html[data-theme="bento"] .errbox details summary{color:var(--warn-ink)}
+html[data-theme="bento"] .errbox details summary b{color:var(--danger-ink)}
+html[data-theme="bento"] .errbox details summary em{color:var(--muted)}
+html[data-theme="bento"] .errbox pre{
+  background:var(--panel-2);border-top-color:var(--line2);color:var(--ink-2);
+}
+html[data-theme="bento"] .notice{
+  background:var(--panel);border-color:var(--line);color:var(--muted);
+  border-radius:var(--r-md);padding:12px 16px;
+}
+html[data-theme="bento"] .notice b{color:var(--ink)}
+html[data-theme="bento"] .notice code{
+  background:var(--panel-3);color:var(--a);border-radius:var(--r-xs);padding:2px 6px;
+}
+html[data-theme="bento"] .notice.warn,
+html[data-theme="bento"] .notice.fold details.warn{
+  background:var(--warn-soft);border-color:var(--warn-edge);color:var(--warn-ink);
+}
+html[data-theme="bento"] .notice.fold details,
+html[data-theme="bento"] .notice-sum{
+  background:var(--panel);border-color:var(--line);border-radius:var(--r-md);
+}
+html[data-theme="bento"] .logbox{
+  background:var(--panel-2);border-color:var(--line2);border-radius:var(--r-md);
+}
+html[data-theme="bento"] .logbox pre{color:var(--ink-2);background:transparent}
+
+/* 收纳抽屉的立耳：比一条白边更有存在感 */
+.ww-tab{
+  padding:16px 0;border-radius:0 var(--r-md) var(--r-md) 0;
+  box-shadow:var(--shadow-1);
+  letter-spacing:.22em;
+}
+html[data-theme="bento"] .notice.fold,
+html[data-theme="bento"] .notice.fold details{background:none;border:0;padding:0;border-radius:0}
+html[data-theme="bento"] .notice.fold details{border:1px dashed var(--line)}
+
+/* ══════════ 32. 第四轮：长标签收口、禁用态、选中态、徽标 ══════════ */
+.chips span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* 禁用不是把主色压成半透明的白字——给一块中性的浅瓷，字反而看得清 */
+html[data-theme="bento"] .btn.primary:disabled,
+html[data-theme="bento"] .btn.sm.primary:disabled{
+  opacity:1;filter:none;box-shadow:none;
+  background:var(--panel-3);color:var(--faint);border-color:var(--line2);
+}
+html[data-theme="bento"] .btn.danger{color:var(--danger-ink)}
+html[data-theme="bento"] .btn.danger:hover{color:var(--danger);border-color:var(--danger-edge);background:var(--danger-soft)}
+
+/* 被选中的流速胶囊：主体已经压成橙，里面的小字不能还是灰的 */
+html[data-theme="bento"] .chip.on .sub,
+html[data-theme="bento"] .chip.on em,
+html[data-theme="bento"] .chip.on span{color:rgba(255,250,244,.84)}
+
+/* 封面上的话数徽标：从纯黑换成墨褐，和纸底一个族 */
+html[data-theme="bento"] .badge{background:rgba(36,30,23,.76);color:#f9f4ea;letter-spacing:.08em}
+
+/* 告警条正文压深一档、加半磅字重，否则 11.5px 在奶油底上永远像雾 */
+html[data-theme="bento"] .errbox details summary,
+html[data-theme="bento"] .errbox details summary span{font-size:12px;font-weight:500;color:var(--warn-ink)}
+html[data-theme="bento"] .errbox details summary b{font-weight:600}
+html[data-theme="bento"] .errbox{background:#fdf3df}
+
+/* lede 的说明与右侧数字对齐到同一条中线 */
+html[data-theme="bento"] .lede{align-items:center}
+
+/* ══════════ 33. 追更日历：把「灰格子」换成排期瓷卡 ══════════ */
+html[data-theme="bento"] body[data-room="calendar"] .day{
+  padding:12px 10px 14px;border-radius:var(--r-lg);
+  background:transparent;
+}
+html[data-theme="bento"] body[data-room="calendar"] .day.today{
+  background:var(--soft);border:1px solid var(--a-edge);
+}
+html[data-theme="bento"] body[data-room="calendar"] .day-h{
+  padding-bottom:7px;margin-bottom:9px;border-bottom:1px solid var(--line3);
+  display:flex;align-items:baseline;gap:6px;
+}
+html[data-theme="bento"] body[data-room="calendar"] .day-h b{
+  font-family:var(--display);font-weight:600;font-size:14.5px;letter-spacing:.08em;
+}
+html[data-theme="bento"] body[data-room="calendar"] .cell.ep{
+  background:var(--panel);border:1px solid var(--line2);border-radius:var(--r-md);
+  padding:9px 10px 8px;box-shadow:var(--shadow-1);
+}
+html[data-theme="bento"] body[data-room="calendar"] .cell.ep:hover{
+  background:var(--panel-2);border-color:var(--a-edge);box-shadow:var(--shadow-2);
+}
+html[data-theme="bento"] body[data-room="calendar"] .cell.ep img{
+  border-radius:var(--r-xs);border:1px solid var(--line3);background:var(--panel-3);
+}
+html[data-theme="bento"] body[data-room="calendar"] .cell.ep .t{
+  font-size:12px;font-weight:600;line-height:1.4;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+html[data-theme="bento"] body[data-room="calendar"] .cell.ep .m{
+  font-size:10.5px;color:var(--muted);letter-spacing:.02em;
+}
+html[data-theme="bento"] body[data-room="calendar"] .cell.ep .m em,
+html[data-theme="bento"] body[data-room="calendar"] .cell.ep .m b{color:var(--a)}
+html[data-theme="bento"] body[data-room="calendar"] .ep-ops .btn.ghost.sm{
+  min-height:24px;padding:2px 8px;font-size:10.5px;border-radius:var(--r-pill);
+  color:var(--faint);border:1px solid transparent;
+}
+html[data-theme="bento"] body[data-room="calendar"] .ep-ops .btn.ghost.sm:hover{
+  color:var(--a);border-color:var(--a-edge);background:var(--soft);
+}
+html[data-theme="bento"] body[data-room="calendar"] .day-empty{font-size:11.5px;color:var(--muted)}
+html[data-theme="bento"] body[data-room="calendar"] .week{gap:10px}
+
+/* 相册：提示条与分段器的小字压深一档 */
+html[data-theme="bento"] .notice-sum b{color:var(--ink)}
+html[data-theme="bento"] .notice-sum span{color:var(--muted)}
+html[data-theme="bento"] .notice-sum em{color:var(--faint)}
+html[data-theme="bento"] body[data-room="calendar"] .week{align-items:stretch}
+html[data-theme="bento"] body[data-room="calendar"] .day{justify-content:flex-start}
+
+/* ══════════ 34. 工具箱：输入块、结果块、数字格 ══════════ */
+html[data-theme="bento"] .tool .textarea{
+  background:var(--panel-2);border:1px solid var(--line2);border-radius:var(--r-md);
+  padding:12px 13px;color:var(--ink);box-shadow:var(--shadow-in);
+  transition:border-color .18s,box-shadow .18s;
+}
+html[data-theme="bento"] .tool .textarea:focus,
+html[data-theme="bento"] .tool .textarea:focus-visible{
+  outline:none;border-color:var(--a-edge);box-shadow:var(--shadow-in),0 0 0 3px var(--soft);
+}
+html[data-theme="bento"] .tool .textarea::placeholder{color:var(--faint)}
+html[data-theme="bento"] .stat{
+  background:var(--panel);border-color:var(--line);border-radius:var(--r-md);
+  padding:11px 13px;box-shadow:var(--shadow-1);
+}
+html[data-theme="bento"] .stat b{
+  font-family:var(--display);font-size:24px;font-weight:600;letter-spacing:.01em;
+}
+html[data-theme="bento"] .stat span{font-size:11px;color:var(--muted);margin-top:2px}
+html[data-theme="bento"] .out{
+  background:var(--panel-2);border-color:var(--line2);border-radius:var(--r-md);
+  color:var(--ink-2);padding:12px 13px;
+}
+html[data-theme="bento"] .out mark{background:var(--brass-soft);color:var(--ink);border-radius:3px}
+html[data-theme="bento"] .ew-tabs,
+html[data-theme="bento"] .ew-seg{background:var(--panel);border-color:var(--line2);border-radius:var(--r-pill);padding:3px}
+html[data-theme="bento"] .ew-tabs button,
+html[data-theme="bento"] .ew-seg button{border-radius:var(--r-pill)}
+html[data-theme="bento"] .ew-tabs button.on,
+html[data-theme="bento"] .ew-seg button.on{background:var(--brass-soft);color:var(--brass-ink)}
+
+/* ══════════ 35. 目录的节拍：同组等高，状态退成一颗点 ══════════ */
+.room-row{min-height:224px}
+.room-row .room-main{flex:1 1 auto}
+html[data-theme="bento"] .room-row[data-state="on"] .status{
+  border-color:transparent;background:transparent;color:var(--faint);padding-left:2px;
+}
+html[data-theme="bento"] .room-row[data-state="off"] .status{
+  border-color:transparent;background:transparent;color:var(--faint);padding-left:2px;
+}
+
+/* 空态统一：一块瓷，而不是一块灰板 */
+html[data-theme="bento"] .empty,
+html[data-theme="bento"] .dashbox{background:var(--panel);border-color:var(--line)}
+
+/* ══════════ 36. 封面：把房间卡的小线框换成插画封面 ══════════ */
+
+body:not([data-room]) .room-row[data-id="magnet"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cpath d=%22M30 26v36a30 30 0 0 0 60 0V26H72v36a12 12 0 0 1-24 0V26z%22 fill=%22%232f6bff%22/%3E %3Crect x=%2230%22 y=%2218%22 width=%2218%22 height=%2214%22 rx=%224%22 fill=%22%23dbe5ff%22/%3E %3Crect x=%2272%22 y=%2218%22 width=%2218%22 height=%2214%22 rx=%224%22 fill=%22%23dbe5ff%22/%3E %3Cpath d=%22M63 88l-10 15h8l-3 11 12-17h-8l3-9z%22 fill=%22%23ffb020%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="book"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cpath d=%22M60 40c-10-8-24-10-35-7v50c11-3 25-1 35 7 10-8 24-10 35-7V33c-11-3-25-1-35 7z%22 fill=%22%23e3ab68%22/%3E %3Cpath d=%22M60 40v50%22 stroke=%22%23fff%22 stroke-opacity=%22.75%22 stroke-width=%222.6%22 stroke-linecap=%22round%22/%3E %3Cpath d=%22M35 52c7-1.5 13 0 19 3.2M35 64c7-1.5 13 0 19 3.2M66 55.2c6-3.2 12-4.7 19-3.2M66 67.2c6-3.2 12-4.7 19-3.2%22 stroke=%22%23fff%22 stroke-opacity=%22.7%22 stroke-width=%222.6%22 stroke-linecap=%22round%22/%3E %3Cpath d=%22M86 22h9v28l-4.5-4.5L86 50z%22 fill=%22%23ef5a1f%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="music"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Ccircle cx=%2262%22 cy=%2264%22 r=%2244%22 fill=%22%23211c19%22/%3E %3Ccircle cx=%2262%22 cy=%2264%22 r=%2235%22 stroke=%22%23fff%22 stroke-opacity=%22.1%22 stroke-width=%221.6%22/%3E %3Ccircle cx=%2262%22 cy=%2264%22 r=%2226%22 stroke=%22%23fff%22 stroke-opacity=%22.1%22 stroke-width=%221.6%22/%3E %3Cpath d=%22M62 20a44 44 0 0 1 44 44%22 stroke=%22%23fff%22 stroke-opacity=%22.16%22 stroke-width=%2212%22 stroke-linecap=%22round%22/%3E %3Ccircle cx=%2262%22 cy=%2264%22 r=%2214%22 fill=%22%23e0455f%22/%3E %3Ccircle cx=%2262%22 cy=%2264%22 r=%223.4%22 fill=%22%23fff%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="vod"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Crect x=%2216%22 y=%2234%22 width=%2288%22 height=%2270%22 rx=%2214%22 fill=%22%233a2f5c%22/%3E %3Crect x=%2216%22 y=%2216%22 width=%2288%22 height=%2224%22 rx=%2210%22 fill=%22%236b5aa8%22/%3E %3Cpath d=%22M24 16l10 24M44 16l10 24M64 16l10 24M84 16l9 22%22 stroke=%22%23fff%22 stroke-opacity=%22.45%22 stroke-width=%223%22/%3E %3Cpath d=%22M52 58l24 14-24 14z%22 fill=%22%23ffc04d%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="listen"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cpath d=%22M28 70a32 32 0 0 1 64 0%22 stroke=%22%232f7a72%22 stroke-width=%229%22 fill=%22none%22 stroke-linecap=%22round%22/%3E %3Crect x=%2220%22 y=%2262%22 width=%2220%22 height=%2236%22 rx=%229%22 fill=%22%232f7a72%22/%3E %3Crect x=%2280%22 y=%2262%22 width=%2220%22 height=%2236%22 rx=%229%22 fill=%22%232f7a72%22/%3E %3Ccircle cx=%2230%22 cy=%2280%22 r=%225.5%22 fill=%22%23bfe6df%22/%3E %3Ccircle cx=%2290%22 cy=%2280%22 r=%225.5%22 fill=%22%23bfe6df%22/%3E %3Cpath d=%22M12 40a54 54 0 0 1 12-14%22 stroke=%22%23bfe6df%22 stroke-opacity=%22.55%22 stroke-width=%224%22 fill=%22none%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="media"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cg transform=%22rotate(-16 60 60)%22%3E%3Crect x=%2214%22 y=%2230%22 width=%2246%22 height=%2270%22 rx=%229%22 fill=%22%23e8a45c%22/%3E %3Crect x=%2222%22 y=%2266%22 width=%2226%22 height=%224%22 rx=%222%22 fill=%22%23fff%22 stroke-opacity=%22.8%22 opacity=%22.75%22/%3E %3Crect x=%2222%22 y=%2276%22 width=%2218%22 height=%224%22 rx=%222%22 fill=%22%23fff%22 opacity=%22.5%22/%3E%3C/g%3E %3Cg transform=%22rotate(-3 60 60)%22%3E%3Crect x=%2238%22 y=%2224%22 width=%2248%22 height=%2272%22 rx=%229%22 fill=%22%23e0574f%22/%3E %3Crect x=%2246%22 y=%2260%22 width=%2228%22 height=%224%22 rx=%222%22 fill=%22%23fff%22 opacity=%22.75%22/%3E %3Crect x=%2246%22 y=%2270%22 width=%2220%22 height=%224%22 rx=%222%22 fill=%22%23fff%22 opacity=%22.5%22/%3E%3C/g%3E %3Cg transform=%22rotate(11 60 60)%22%3E%3Crect x=%2264%22 y=%2228%22 width=%2246%22 height=%2270%22 rx=%229%22 fill=%22%235c58c8%22/%3E %3Crect x=%2272%22 y=%2264%22 width=%2226%22 height=%224%22 rx=%222%22 fill=%22%23fff%22 opacity=%22.75%22/%3E %3Crect x=%2272%22 y=%2274%22 width=%2218%22 height=%224%22 rx=%222%22 fill=%22%23fff%22 opacity=%22.5%22/%3E%3C/g%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="library"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Crect x=%2214%22 y=%2232%22 width=%2292%22 height=%2256%22 rx=%2210%22 fill=%22%2361771f%22/%3E %3Cg fill=%22%23f7f2e9%22%3E%3Crect x=%2222%22 y=%2237%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2238%22 y=%2237%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2254%22 y=%2237%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2270%22 y=%2237%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2286%22 y=%2237%22 width=%228%22 height=%227%22 rx=%222%22/%3E %3Crect x=%2222%22 y=%2276%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2238%22 y=%2276%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2254%22 y=%2276%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2270%22 y=%2276%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3Crect x=%2286%22 y=%2276%22 width=%228%22 height=%227%22 rx=%222%22/%3E%3C/g%3E %3Crect x=%2230%22 y=%2249%22 width=%2260%22 height=%2222%22 rx=%224%22 fill=%22%232b3a0c%22 opacity=%22.5%22/%3E %3Cpath d=%22M52 54l13 6-13 6z%22 fill=%22%23ffe9a8%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="notes"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Crect x=%2220%22 y=%2220%22 width=%2262%22 height=%2280%22 rx=%229%22 fill=%22%23f2e3c4%22/%3E %3Cpath d=%22M32 38h38M32 50h38M32 62h24%22 stroke=%22%23b99b5e%22 stroke-width=%223%22 stroke-linecap=%22round%22/%3E %3Cg transform=%22rotate(34 82 64)%22%3E%3Crect x=%2276%22 y=%2234%22 width=%2212%22 height=%2252%22 rx=%223%22 fill=%22%23c2552a%22/%3E %3Cpath d=%22M76 86l6 10 6-10z%22 fill=%22%23f6dfc8%22/%3E%3Crect x=%2276%22 y=%2234%22 width=%2212%22 height=%228%22 fill=%22%23a3431d%22/%3E%3C/g%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="calendar"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Crect x=%2216%22 y=%2224%22 width=%2288%22 height=%2278%22 rx=%2212%22 fill=%22%23f7e9f1%22/%3E %3Cpath d=%22M16 36a12 12 0 0 1 12-12h64a12 12 0 0 1 12 12v12H16z%22 fill=%22%239c4272%22/%3E %3Ccircle cx=%2240%22 cy=%2220%22 r=%224%22 fill=%22%235e2a45%22/%3E%3Ccircle cx=%2280%22 cy=%2220%22 r=%224%22 fill=%22%235e2a45%22/%3E %3Cg fill=%22%23d5b3c6%22%3E%3Crect x=%2228%22 y=%2258%22 width=%2213%22 height=%2211%22 rx=%223%22/%3E%3Crect x=%2248%22 y=%2258%22 width=%2213%22 height=%2211%22 rx=%223%22/%3E%3Crect x=%2268%22 y=%2258%22 width=%2213%22 height=%2211%22 rx=%223%22/%3E%3Crect x=%2228%22 y=%2276%22 width=%2213%22 height=%2211%22 rx=%223%22/%3E%3Crect x=%2248%22 y=%2276%22 width=%2213%22 height=%2211%22 rx=%223%22/%3E%3C/g%3E %3Crect x=%2268%22 y=%2276%22 width=%2213%22 height=%2211%22 rx=%223%22 fill=%22%239c4272%22/%3E %3Ccircle cx=%2274.5%22 cy=%2281.5%22 r=%223%22 fill=%22%23ffd0e2%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="photos"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cg transform=%22rotate(-11 56 64)%22%3E%3Crect x=%2218%22 y=%2232%22 width=%2252%22 height=%2264%22 rx=%227%22 fill=%22%23fffdf8%22 stroke=%22%23d8cbb6%22/%3E %3Crect x=%2224%22 y=%2238%22 width=%2240%22 height=%2236%22 rx=%224%22 fill=%22%238fcbd8%22/%3E%3Ccircle cx=%2235%22 cy=%2249%22 r=%225%22 fill=%22%23fff0c4%22/%3E%3Cpath d=%22M24 74l12-10 9 7 7-5 12 8z%22 fill=%22%231f7388%22/%3E%3C/g%3E %3Cg transform=%22rotate(9 64 62)%22%3E%3Crect x=%2248%22 y=%2226%22 width=%2252%22 height=%2264%22 rx=%227%22 fill=%22%23fffefb%22 stroke=%22%23d8cbb6%22/%3E %3Crect x=%2254%22 y=%2232%22 width=%2240%22 height=%2236%22 rx=%224%22 fill=%22%231f7388%22/%3E%3Ccircle cx=%2284%22 cy=%2243%22 r=%225%22 fill=%22%23ffe9a8%22/%3E%3Cpath d=%22M54 68l12-9 8 6 8-5 12 8z%22 fill=%22%233ea0b4%22/%3E%3C/g%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="cast"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Crect x=%2216%22 y=%2222%22 width=%2288%22 height=%2256%22 rx=%2211%22 fill=%22%233b2c18%22/%3E %3Crect x=%2222%22 y=%2228%22 width=%2276%22 height=%2244%22 rx=%227%22 fill=%22%236b4a22%22/%3E %3Cpath d=%22M26 72a20 20 0 0 1 20 20%22 stroke=%22%23f0b46a%22 stroke-width=%224.5%22 fill=%22none%22 stroke-linecap=%22round%22 opacity=%22.9%22/%3E %3Cpath d=%22M26 62a30 30 0 0 1 30 30%22 stroke=%22%23f0b46a%22 stroke-width=%224.5%22 fill=%22none%22 stroke-linecap=%22round%22 opacity=%22.6%22/%3E %3Cpath d=%22M26 52a40 40 0 0 1 40 40%22 stroke=%22%23f0b46a%22 stroke-width=%224.5%22 fill=%22none%22 stroke-linecap=%22round%22 opacity=%22.35%22/%3E %3Ccircle cx=%2226%22 cy=%2292%22 r=%223.4%22 fill=%22%23ffd9a3%22/%3E %3Crect x=%2246%22 y=%2286%22 width=%2228%22 height=%226%22 rx=%223%22 fill=%22%23b06418%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="jiexi"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cg transform=%22rotate(-18 60 60)%22%3E %3Crect x=%2212%22 y=%2252%22 width=%2246%22 height=%2226%22 rx=%2213%22 fill=%22%230f7d74%22/%3E %3Crect x=%2246%22 y=%2252%22 width=%2246%22 height=%2226%22 rx=%2213%22 fill=%22%233ba79d%22/%3E %3Crect x=%2238%22 y=%2252%22 width=%2228%22 height=%2226%22 fill=%22%231d8f85%22/%3E%3C/g%3E %3Cg transform=%22rotate(14 80 40)%22%3E%3Ccircle cx=%2282%22 cy=%2238%22 r=%2219%22 fill=%22%23f7f2e9%22 stroke=%22%230f7d74%22 stroke-width=%223.4%22/%3E%3Cpath d=%22M76 29l13 9-13 9z%22 fill=%22%230f7d74%22/%3E%3C/g%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="cleanup"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cpath d=%22M88 18L58 58%22 stroke=%22%234a6478%22 stroke-width=%227%22 stroke-linecap=%22round%22/%3E %3Cpath d=%22M58 56l-18 20 20 18 18-20z%22 fill=%22%23e0b46a%22/%3E %3Cpath d=%22M50 74l-10 12M58 82l-9 11M42 68l-9 11%22 stroke=%22%23c89a52%22 stroke-width=%223%22/%3E %3Cpath d=%22M28 96c8-2 14-1 20 2%22 stroke=%22%234a6478%22 stroke-opacity=%22.45%22 stroke-width=%223%22 fill=%22none%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="remind"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Cpath d=%22M38 44a24 24 0 0 1 48 0c0 20 9 28 9 32H29c0-4 9-12 9-32z%22 fill=%22%23d9a53a%22/%3E %3Crect x=%2226%22 y=%2276%22 width=%2272%22 height=%227%22 rx=%223.5%22 fill=%22%238a6a08%22/%3E %3Ccircle cx=%2262%22 cy=%2291%22 r=%226%22 fill=%22%238a6a08%22/%3E %3Cpath d=%22M88 26a30 30 0 0 1 10 14%22 stroke=%22%23d9a53a%22 stroke-opacity=%22.5%22 stroke-width=%224%22 fill=%22none%22/%3E%3C/svg%3E")}
+body:not([data-room]) .room-row[data-id="tools"] .glyph{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E %3Crect x=%2244%22 y=%2224%22 width=%2232%22 height=%2222%22 rx=%227%22 fill=%22%23b07a44%22/%3E %3Crect x=%2218%22 y=%2242%22 width=%2284%22 height=%2256%22 rx=%2211%22 fill=%22%238a5a2c%22/%3E %3Cpath d=%22M18 62h84%22 stroke=%22%23ffe9c9%22 stroke-opacity=%22.45%22 stroke-width=%222%22/%3E %3Crect x=%2255%22 y=%2256%22 width=%2210%22 height=%2214%22 rx=%222.5%22 fill=%22%23ffe9c9%22/%3E %3Cpath d=%22M26 42l6-10M94 42l-6-10%22 stroke=%22%23b07a44%22 stroke-width=%224%22 stroke-linecap=%22round%22/%3E%3C/svg%3E")}
+
+body:not([data-room]) .room-row .glyph{
+  width:84px;height:84px;padding:0;border:0;border-radius:0;
+  background-color:transparent;background-repeat:no-repeat;
+  background-position:center;background-size:contain;
+  box-shadow:none;
+}
+body:not([data-room]) .room-row .glyph svg{display:none}
+body:not([data-room]) .group + .group .room-row .glyph{width:56px;height:56px}
+
+/* 封面要有个承托：给插画一块带房色的瓷底，浅底上才立得住 */
+body:not([data-room]) .room-row .glyph{
+  width:92px;height:92px;border-radius:22px;
+  background-color:var(--soft);
+  background-size:78%;background-position:center;
+  border:1px solid var(--edge);
+}
+body:not([data-room]) .group + .group .room-row .glyph{
+  width:64px;height:64px;border-radius:18px;background-size:82%;
+}
+
+/* 插图直接落在瓷片上（手机版就是这样），只给它一点投影从白底上托起来 */
+body:not([data-room]) .room-row .glyph{
+  width:104px;height:104px;border:0;border-radius:0;
+  background-color:transparent;background-size:100%;
+  filter:drop-shadow(0 4px 8px rgba(83,60,30,.12));
+}
+body:not([data-room]) .group + .group .room-row .glyph{
+  width:72px;height:72px;background-size:100%;
+  filter:drop-shadow(0 3px 6px rgba(83,60,30,.10));
+}
+body:not([data-room]) .room-row .glyph{background-size:130%}
+body:not([data-room]) .group + .group .room-row .glyph{background-size:132%}
+
+/* 书房的封面：从邮票大小放到能看清书名 */
+html[data-theme="bento"] body[data-room="book"] .rec-card img{
+  width:66px;height:94px;border-radius:6px;object-fit:cover;
+  border:1px solid var(--line3);
+  box-shadow:0 6px 14px -8px rgba(83,60,30,.5);
+}
+/* flex-basis 才是真凶：高度改了宽度没改，插画被压成 50 宽的窄条 */
+body:not([data-room]) .room-row .glyph{
+  flex:0 0 108px;width:108px;height:108px;background-size:118%;
+}
+body:not([data-room]) .group + .group .room-row .glyph{
+  flex:0 0 76px;width:76px;height:76px;background-size:120%;
+}
+/* 胶囊改成 inline-block，text-overflow 才真的会打点，而不是溢到卡片外面 */
+.chips span{display:inline-block;line-height:22px;padding:0 9px;min-height:0}
+.chips{min-width:0}
+.room-copy{min-width:0}
+body:not([data-room]) .room-row .glyph{flex:0 0 100px;width:100px;height:100px;background-size:120%}
+body:not([data-room]) .group + .group .room-row .glyph{flex:0 0 72px;width:72px;height:72px;background-size:122%}
