@@ -249,6 +249,13 @@ body{
   letter-spacing:.06em;color:var(--tint)}
 .tile.dsh .go svg{width:12px;height:12px}
 
+/* 看视频：通栏一块，右侧打板器 */
+.tile.vod{grid-column:span 2;min-height:166px;padding-right:136px}
+.tile.vod .ill{right:6px;top:50%;width:126px;height:126px;margin-top:-58px;opacity:.96}
+.tile.vod .copy b{font-size:22px}
+.tile.vod .copy i{max-width:100%}
+.tile.vod .copy u{margin-top:10px}
+
 /* ── 页脚 ── */
 .foot{display:flex;align-items:center;gap:12px;padding:30px 4px 6px;color:var(--faint);font-size:10.5px;letter-spacing:.04em}
 .foot .dotline{height:1px;flex:1;background:linear-gradient(90deg,var(--line),transparent)}
@@ -398,7 +405,18 @@ body{
 
   <div class="sec" style="--i:3"><h2>房间</h2><span>ROOMS</span></div>
   <div class="grid">
-    <a class="tile book" href="/book/index.html" id="bookTile" data-room="book" style="--i:3;--tint:var(--book);--tint-soft:rgba(180,105,28,.11);--tint-edge:rgba(180,105,28,.26)">
+    <a class="tile vod" href="/vod/index.html" data-room="vod" id="vodTile" style="--i:3;--tint:var(--vod);--tint-soft:rgba(106,77,245,.12);--tint-edge:rgba(106,77,245,.28)">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="6" width="17.6" height="12" rx="2.6"/><path d="M10.4 10.1l3.9 2-3.9 2z" fill="currentColor" stroke="none"/></svg></span>
+      <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+        <rect x="20" y="58" width="80" height="44" rx="8" fill="#3a2f5c" stroke="#fff" stroke-opacity=".12"/>
+        <path d="M18 48L98 34l2.2 12-80 14z" fill="#6b5aa8"/>
+        <path d="M34 45.6l5.2 11.4M52 42.6l5.2 11.4M70 39.6l5.2 11.4M88 36.6l5.2 11.4" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+        <path d="M52 72l16 8-16 8z" fill="#ffc04d"/>
+      </svg>
+      <div class="copy"><b>看视频</b><i id="vodSub">八个片源 · m3u8 直连</i><u id="vodChip">进放映室</u></div>
+    </a>
+
+    <a class="tile book" href="/book/index.html" id="bookTile" data-room="book" style="--i:4;--tint:var(--book);--tint-soft:rgba(180,105,28,.11);--tint-edge:rgba(180,105,28,.26)">
       <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 4.6h6.6a2.4 2.4 0 0 1 2.4 2.4v12.4a2 2 0 0 0-2-2H5z"/><path d="M19 4.6h-2.6a2.4 2.4 0 0 0-2.4 2.4v12.4a2 2 0 0 1 2-2H19z"/></svg></span>
       <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
         <path d="M60 40c-10-8-24-10-35-7v50c11-3 25-1 35 7 10-8 24-10 35-7V33c-11-3-25-1-35 7z" fill="#e3ab68"/>
@@ -409,7 +427,7 @@ body{
       <div class="copy"><b>书房</b><i id="bookSub">2,800+ 书源 · 番茄榜</i><u id="bookChip">翻两本</u></div>
     </a>
 
-    <a class="tile music" href="/music/index.html" data-room="music" id="musicTile" style="--i:4;--tint:var(--music);--tint-soft:rgba(224,69,95,.1);--tint-edge:rgba(224,69,95,.26)">
+    <a class="tile music" href="/music/index.html" data-room="music" id="musicTile" style="--i:5;--tint:var(--music);--tint-soft:rgba(224,69,95,.1);--tint-edge:rgba(224,69,95,.26)">
       <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18V5l10-2v13"/><circle cx="6.2" cy="18" r="2.4"/><circle cx="16.2" cy="16" r="2.4"/></svg></span>
       <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
         <circle cx="62" cy="64" r="44" fill="#211c19"/>
@@ -422,7 +440,7 @@ body{
       <div class="copy"><b>听音乐</b><i id="musicSub">千万曲库 · 精选歌单</i><u id="musicChip">去听一张</u></div>
     </a>
 
-    <a class="tile magnet" href="/magnet/index.html" data-room="magnet" style="--i:5;--tint:var(--magnet);--tint-soft:rgba(47,107,255,.1);--tint-edge:rgba(47,107,255,.26)">
+    <a class="tile magnet" href="/magnet/index.html" data-room="magnet" style="--i:6;--tint:var(--magnet);--tint-soft:rgba(47,107,255,.1);--tint-edge:rgba(47,107,255,.26)">
       <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 4v8.2a5 5 0 0 0 10 0V4"/><path d="M7 8.2h3.2M13.8 8.2H17"/></svg></span>
       <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
         <path d="M30 26v36a30 30 0 0 0 60 0V26H72v36a12 12 0 0 1-24 0V26z" fill="#2f6bff"/>
@@ -433,14 +451,14 @@ body{
       <div class="copy"><b>搜磁力</b><i>10 个源 · 按热度排</i><u>复制即走</u></div>
     </a>
 
-    <a class="tile pet" href="#" id="petTile" data-room="pet" style="--i:6;--tint:var(--pet);--tint-soft:rgba(239,95,138,.1);--tint-edge:rgba(239,95,138,.26)">
+    <a class="tile pet" href="#" id="petTile" data-room="pet" style="--i:7;--tint:var(--pet);--tint-soft:rgba(239,95,138,.1);--tint-edge:rgba(239,95,138,.26)">
       <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.6 13.4c0-4 3.1-7 7.4-7s7.4 3 7.4 7"/><path d="M8 13.6a4 4 0 0 0 8 0"/><path d="M9 8.2l-.8-1.6M15 8.2l.8-1.6"/></svg></span>
       <span class="state" id="petState">未开启</span>
       <img class="pig" src="/pet/stand.png" alt="">
       <div class="copy"><b>桌宠</b><i>趴在屏幕上，会溜达</i><u>点一下召唤</u></div>
     </a>
 
-    <a class="tile dsh" href="/dsh/index.html" data-room="dsh" id="dshTile" style="--i:7;--tint:var(--dsh);--tint-soft:rgba(12,156,134,.1);--tint-edge:rgba(12,156,134,.26)">
+    <a class="tile dsh" href="/dsh/index.html" data-room="dsh" id="dshTile" style="--i:8;--tint:var(--dsh);--tint-soft:rgba(12,156,134,.1);--tint-edge:rgba(12,156,134,.26)">
       <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="4.6" width="17.2" height="14.8" rx="3.2"/><path d="M7.6 9.4l2.6 2.4-2.6 2.4"/><path d="M12.6 14.4h4"/></svg></span>
       <div class="body">
         <b>DSH 工作台 <i></i></b>
