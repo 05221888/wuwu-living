@@ -551,4 +551,96 @@ public final class HgDecrypt {
         }
         for (Box c : box.kids) collectSignaling(c, v, targets, entries);
     }
+
+    /**
+     * 把 moov 里的 colr（颜色信息盒）就地改成 free。
+     *
+     * 为什么：红果片源带 colr(NCLX)，小米 Android 10 的 libmmparser 在解析它时
+     * 会在 ~ColrProperty 里 SIGSEGV，整个 media.extractor 进程直接死掉 ——
+     * 表现是播放器整屏白、既没有 prepared 也没有 error，而且之后每次起播都在
+     * 「等待 media.extractor」上卡住。colr 只是色彩描述，删掉不影响解码
+     * （H.264 的 SPS 里有自己的色彩信息）。改盒类型而不是删盒：尺寸不变，
+     * stco 偏移一个字节都不用动，风险最低。
+     *
+     * @return 干掉了几个 colr
+     */
+    static int defangColr(File f) {
+        int n = 0;
+        RandomAccessFile raf = null;
+        try {
+            raf = new RandomAccessFile(f, "rw");
+            long flen = raf.length();
+            long moov = -1, moovSize = 0;
+            // moov 可能在头（faststart）也可能在尾（红果这批基本在尾部）
+            long[] starts = new long[]{0, Math.max(0, flen - 4 * 1024 * 1024)};
+            for (long from : starts) {
+                long p = from;
+                while (p + 8 <= flen) {
+                    raf.seek(p);
+                    long sz = raf.readInt() & 0xFFFFFFFFL;
+                    byte[] t = new byte[4];
+                    raf.readFully(t);
+                    String type = new String(t, "ISO-8859-1");
+                    if (sz == 1) { raf.seek(p + 8); sz = raf.readLong(); }
+                    if (sz < 8 || p + sz > flen) break;
+                    if (type.equals("moov")) { moov = p; moovSize = sz; break; }
+                    p += sz;
+                }
+                if (moov >= 0) break;
+            }
+            if (moov < 0 || moovSize <= 0 || moovSize > 12L * 1024 * 1024) return 0;
+            byte[] buf = new byte[(int) moovSize];
+            raf.seek(moov);
+            raf.readFully(buf);
+            for (int i = 4; i + 4 <= buf.length; i++) {
+                if (buf[i] != 'c' || buf[i + 1] != 'o' || buf[i + 2] != 'l' || buf[i + 3] != 'r') continue;
+                long sz = ((buf[i - 4] & 0xFFL) << 24) | ((buf[i - 3] & 0xFFL) << 16)
+                        | ((buf[i - 2] & 0xFFL) << 8) | (buf[i - 1] & 0xFFL);
+                if (sz < 8 || sz > 4096) continue;
+                raf.seek(moov + i);
+                raf.write(new byte[]{'f', 'r', 'e', 'e'});
+                n++;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            try { if (raf != null) raf.close(); } catch (Throwable ignored) { }
+        }
+        return n;
+    }
+
+
+    /** 解密产物是 H.264 还是 H.265：扫 moov 里的样本条目类型（avc1 / hvc1 / hev1）。 */
+    static String videoCodec(File f) {
+        RandomAccessFile raf = null;
+        try {
+            raf = new RandomAccessFile(f, "r");
+            long flen = raf.length();
+            long moov = -1, moovSize = 0;
+            long[] starts = new long[]{0, Math.max(0, flen - 4 * 1024 * 1024)};
+            for (long from : starts) {
+                long p = from;
+                while (p + 8 <= flen) {
+                    raf.seek(p);
+                    long sz = raf.readInt() & 0xFFFFFFFFL;
+                    byte[] t = new byte[4];
+                    raf.readFully(t);
+                    String type = new String(t, "ISO-8859-1");
+                    if (sz == 1) { raf.seek(p + 8); sz = raf.readLong(); }
+                    if (sz < 8 || p + sz > flen) break;
+                    if (type.equals("moov")) { moov = p; moovSize = sz; break; }
+                    p += sz;
+                }
+                if (moov >= 0) break;
+            }
+            if (moov < 0 || moovSize <= 0 || moovSize > 12L * 1024 * 1024) return "?";
+            byte[] buf = new byte[(int) moovSize];
+            raf.seek(moov);
+            raf.readFully(buf);
+            String s2 = new String(buf, "ISO-8859-1");
+            if (s2.contains("hvc1") || s2.contains("hev1")) return "hevc";
+            if (s2.contains("avc1") || s2.contains("avc3")) return "h264";
+            return "?";
+        } catch (Throwable e) { return "?"; }
+        finally { try { if (raf != null) raf.close(); } catch (Throwable ignored) { } }
+    }
 }

@@ -20,10 +20,11 @@ final class NowPlaying {
     static long at = 0;
     static String artUrl = "";           // 当前曲目封面地址（空则退回应用图标）
     static volatile boolean pageOpen = false;   // 音乐页的播放卡是否展开
+    static volatile boolean stageVisible = true; // 客厅舞台是否在前台（隐藏后胶囊要回来）
     static volatile boolean fg = false;         // 本应用是否在前台
 
     /** 前台且播放页展开时，页面自己有整套控件，顶部胶囊让位；App 退到后台就照常显示。 */
-    static boolean suppressed() { return pageOpen && fg; }
+    static boolean suppressed() { return pageOpen && fg && stageVisible; }
 
     static Runnable onChange;
     static WeakReference<WebView> webRef = new WeakReference<>(null);
@@ -49,6 +50,14 @@ final class NowPlaying {
         return playing ? age < 15000 : age < 15 * 60 * 1000;
     }
 
+    /** 页面被隐藏后 setInterval 会被节流：由原生每秒敲一下，位置和胶囊状态才不会过期。 */
+    static void ping() {
+        if (!web) return;
+        WebView w = webRef.get();
+        if (w == null) return;
+        w.evaluateJavascript("(function(){try{window.__dfzMusicTick&&window.__dfzMusicTick()}catch(e){}})()", null);
+    }
+
     static void toggle() { cmd("toggle"); }
     static void next() { cmd("next"); }
     static void prev() { cmd("prev"); }
@@ -57,8 +66,10 @@ final class NowPlaying {
         if (web) {
             WebView w = webRef.get();
             if (w != null) {
-                w.evaluateJavascript("(function(){try{window.__dfzIsland&&window.__dfzIsland('"
-                        + what + "')}catch(e){}})()", null);
+                w.evaluateJavascript("(function(){try{"
+                        + "if(window.__dfzMusicCmd){window.__dfzMusicCmd('" + what + "')}"
+                        + "else if(window.__dfzIsland){window.__dfzIsland('" + what + "')}"
+                        + "}catch(e){}})()", null);
             }
             return;
         }

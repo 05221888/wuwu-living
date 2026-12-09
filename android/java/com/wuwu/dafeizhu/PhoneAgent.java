@@ -41,7 +41,24 @@ public class PhoneAgent {
         });
     }
 
-    private static JSONObject exec(Context ctx, String method, JSONObject a) throws Exception {
+    /**
+     * 给本地 HTTP 桥（PhoneServer）用的同步入口：没有 WebView，直接返回结果。
+     * 和 call() 共用一把锁，避免网页 agent 和 DSH 同时操作屏幕。
+     */
+    public static JSONObject handle(Context ctx, String method, String argsJson) {
+        JSONObject args;
+        try { args = new JSONObject(argsJson == null || argsJson.length() == 0 ? "{}" : argsJson); }
+        catch (Exception e) { args = new JSONObject(); }
+        try {
+            return exec(ctx.getApplicationContext(), method, args);
+        } catch (Throwable t) {
+            JSONObject res = new JSONObject();
+            try { res.put("ok", false); res.put("err", String.valueOf(t.getMessage())); } catch (Exception ignored) { }
+            return res;
+        }
+    }
+
+    private static synchronized JSONObject exec(Context ctx, String method, JSONObject a) throws Exception {
         JSONObject o = new JSONObject();
         DfzAccessibility acc = DfzAccessibility.I;
         switch (method == null ? "" : method) {

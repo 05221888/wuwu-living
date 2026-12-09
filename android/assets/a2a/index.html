@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="zh-CN" data-room="a2a">
+<head>
+<meta charset="utf-8">
+<script src="/assets/dfz-2.js?v=8"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#FBF7F2">
+<meta name="color-scheme" content="light">
+<title>Agent2API</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: #FBF7F2; color: #3B322C;
+    font: 15px/1.5 -apple-system, "Noto Sans SC", "PingFang SC", "Helvetica Neue", sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  header.top { display: flex; align-items: center; padding: 14px 16px 6px; }
+  .back {
+    width: 30px; height: 30px; margin-right: 6px; border: 0; border-radius: 10px;
+    background: #F1E9DF; color: #7E6F61; font-size: 20px; line-height: 26px; padding: 0;
+    text-align: center;
+  }
+  .back:active { background: #E7DCCC; }
+  .ttl { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+  .ttl em { font-style: normal; color: #C97B4A; }
+  .badge {
+    margin-left: auto; padding: 3px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; background: #EFE7DC; color: #8A7A6B;
+  }
+  .badge.ok { background: #E4F0E2; color: #4C7A46; }
+  .badge.bad { background: #FBE3E0; color: #B4554B; }
+  .sub { padding: 0 16px 8px; font-size: 12px; color: #9A8C7E; }
+  nav.tabs { display: flex; padding: 2px 12px 10px; }
+  .tab {
+    flex: 1; margin: 0 3px; padding: 9px 0; border: 0; border-radius: 11px;
+    background: #F1E9DF; color: #7E6F61; font-size: 13.5px; font-weight: 600;
+  }
+  .tab:first-child { margin-left: 0; }
+  .tab:last-child { margin-right: 0; }
+  .tab.on { background: #C97B4A; color: #fff; box-shadow: 0 3px 10px rgba(201,123,74,.28); }
+  button:focus, button:active, .item:focus, .opt:focus { outline: none !important; }
+  main { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 30px; }
+  section[hidden] { display: none; }
+  .card {
+    background: #fff; border-radius: 14px; padding: 13px 14px; margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(120,96,72,.07);
+  }
+  .cur { display: flex; align-items: baseline; background: #FFF6EC; border: 1px solid #F3E2CF;
+         border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; color: #8A7A6B; }
+  .cur b { margin-left: 6px; font-size: 15px; color: #C97B4A; word-break: break-all; }
+  input#q {
+    width: 100%; padding: 11px 13px; border: 1px solid #EDE3D7; border-radius: 12px;
+    background: #fff; font-size: 15px; color: #3B322C; outline: none; margin-bottom: 10px;
+  }
+  input#q:focus { border-color: #D9A87F; }
+  .item {
+    display: flex; align-items: center; background: #fff; border-radius: 12px;
+    padding: 11px 13px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(120,96,72,.06);
+  }
+  .item .main { flex: 1 1 0; min-width: 0; }
+  .item .name { font-size: 14.5px; font-weight: 600; word-break: break-all; }
+  .item .meta { margin-top: 3px; font-size: 11.5px; color: #9A8C7E; line-height: 1.45; }
+  .item .meta .srctoggle { color: #C97B4A; font-weight: 600; padding: 2px 0; display: inline-block; }
+  .item .srcbox { display: none; margin-top: 9px; border-top: 1px dashed #EFE3D6; padding-top: 7px; }
+  .item .srcrow { display: flex; font-size: 11px; color: #8D7F72; padding: 2.5px 0; line-height: 1.5; }
+  .item .srcrow b { color: #6B5B4D; font-weight: 600; flex: 0 0 96px; }
+  .item .srcrow span { flex: 1 1 0; word-break: break-all; }
+  .item .flag { flex: 0 0 auto; margin-left: 10px; font-size: 11px; padding: 3px 8px;
+                border-radius: 999px; background: #EFE7DC; color: #8A7A6B; }
+  .flag.on { background: #E4F0E2; color: #4C7A46; }
+  .flag.warn { background: #FBE3E0; color: #B4554B; }
+  .flag.pick { background: #FFF1E2; color: #C97B4A; }
+  .item.sel { outline: 2px solid #E7B98D; outline-offset: -2px; }
+  .go {
+    flex: 0 0 auto; margin-left: 8px; padding: 6px 13px; border: 1px solid #EBCDB2;
+    border-radius: 999px; background: #FFF6EC; color: #C97B4A; font-size: 12.5px; font-weight: 600;
+  }
+  .go:disabled { opacity: .5; }
+  .btn {
+    display: block; width: 100%; padding: 13px; border: 0; border-radius: 13px;
+    background: #C97B4A; color: #fff; font-size: 15px; font-weight: 700;
+    box-shadow: 0 4px 12px rgba(201,123,74,.26);
+  }
+  .btn:disabled { opacity: .6; box-shadow: none; }
+  .hint { font-size: 12px; color: #9A8C7E; line-height: 1.7; }
+  .empty { padding: 26px 0; text-align: center; color: #B3A697; font-size: 13px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 16px);
+    max-width: 86%; padding: 11px 18px; border-radius: 999px; background: rgba(59,50,44,.94);
+    color: #fff; font-size: 13.5px; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .sumgrid { display: flex; }
+  .sumgrid .k { flex: 1; text-align: center; padding: 4px 0; }
+  .sumgrid .k b { display: block; font-size: 20px; color: #C97B4A; }
+  .sumgrid .k span { font-size: 11.5px; color: #9A8C7E; }
+  .sec { font-size: 12px; color: #A2937F; margin: 14px 2px 8px; letter-spacing: .4px; }
+  .rowline { display: flex; align-items: center; padding: 2px 0; }
+  .rowline .t { flex: 1 1 0; font-size: 14px; }
+  .rowline .d { display: block; font-size: 11.5px; color: #9A8C7E; margin-top: 2px; font-style: normal; }
+  .sw {
+    flex: 0 0 auto; width: 50px; height: 29px; border-radius: 999px; border: 0;
+    background: #E3D9CC; position: relative; transition: background .18s; padding: 0;
+  }
+  .sw i {
+    position: absolute; top: 3px; left: 3px; width: 23px; height: 23px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.16); transition: left .18s;
+  }
+  .sw.on { background: #C97B4A; }
+  .sw.on i { left: 24px; }
+  .opt {
+    display: flex; align-items: flex-start; background: #fff; border-radius: 12px;
+    padding: 11px 13px; margin-bottom: 8px; border: 1.5px solid transparent;
+    box-shadow: 0 1px 2px rgba(120,96,72,.06);
+  }
+  .opt.on { border-color: #E0A877; background: #FFFBF6; }
+  .opt .dot {
+    flex: 0 0 auto; width: 17px; height: 17px; margin: 3px 10px 0 0; border-radius: 50%;
+    border: 2px solid #DCCFBF; background: #fff;
+  }
+  .opt.on .dot { border-color: #C97B4A; background: #C97B4A; box-shadow: inset 0 0 0 3px #fff; }
+  .opt .l { font-size: 14px; font-weight: 600; }
+  .opt .s { font-size: 11.5px; color: #9A8C7E; margin-top: 2px; line-height: 1.5; }
+  .mask {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(251,247,242,.85);
+    display: flex; align-items: center; justify-content: center; z-index: 60;
+    font-size: 14px; color: #8A7A6B; font-weight: 600;
+  }
+  .mask[hidden] { display: none; }
+</style>
+<link rel="stylesheet" href="/assets/dfz-2.css?v=8">
+</head>
+<body>
+<header class="top">
+  <button class="back" id="back">‹</button>
+  <div class="ttl">Agent<em>2</em>API</div>
+  <div class="badge" id="conn">连接中</div>
+</header>
+<div class="sub" id="sub">手机本地号池</div>
+
+<nav class="tabs">
+  <button class="tab on" data-t="models">模型</button>
+  <button class="tab" data-t="accounts">账号</button>
+  <button class="tab" data-t="signin">签到</button>
+  <button class="tab" data-t="routing">路由</button>
+</nav>
+
+<main>
+  <section id="v-models">
+    <div class="cur">当前默认<b id="curModel">—</b></div>
+    <div id="needRestart" style="display:none;margin-bottom:10px">
+      <button class="btn" id="btnRestart">重启 DSH 让新模型生效</button>
+      <div class="hint" style="margin-top:8px">重启期间界面会断开 20 秒左右，属正常。</div>
+    </div>
+    <input id="q" placeholder="搜索模型名…" autocomplete="off">
+    <div id="models" class="list"><div class="empty">正在读取…</div></div>
+  </section>
+
+  <section id="v-accounts" hidden>
+    <div class="card"><div class="sumgrid" id="accSum"></div></div>
+    <div id="accounts" class="list"></div>
+  </section>
+
+  <section id="v-signin" hidden>
+    <div class="card">
+      <div class="rowline">
+        <div class="t">每日自动签到<em class="d">手机窗口 12:00–12:10，和电脑错开 12 小时</em></div>
+        <button class="sw" id="swAuto"><i></i></button>
+      </div>
+    </div>
+    <div class="card"><div class="sumgrid" id="signSum"></div></div>
+    <button class="btn" id="btnAll">全部立即签到</button>
+    <div class="hint" style="margin:8px 2px 0">只签还支持签到的账号，失败的会写原因。</div>
+    <div class="sec" id="pendingTitle">今天还没签的账号</div>
+    <div id="pending" class="list"></div>
+    <div class="sec">最近签到记录</div>
+    <div id="records" class="list"></div>
+  </section>
+
+  <section id="v-routing" hidden>
+    <div class="sec">调度策略</div>
+    <div id="rStrat"></div>
+    <div class="sec">会话粘性</div>
+    <div id="rSticky"></div>
+    <div class="sec">生效优先级</div>
+    <div id="rPrio"></div>
+    <div class="hint" style="margin:6px 2px 0">改完立即生效，下一个请求就按新规则选号。</div>
+  </section>
+</main>
+
+<div class="mask" id="mask" hidden>签到中，别急…</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var TOKEN = '';
+  var mm = /[?&]k=([^&]+)/.exec(location.search);
+  if (mm) TOKEN = decodeURIComponent(mm[1]);
+
+  var STRAT = [
+    { v: 'order', l: '顺序优先', s: '按账号优先级挑最前面的健康号，最稳' },
+    { v: 'rotate', l: '全局轮询', s: '所有账号按请求轮流分担' },
+    { v: 'provider_rotate', l: '提供商内轮询', s: '先排提供商，再在同一家账号内轮转' }
+  ];
+  var STICKY = [
+    { v: 'auto', l: '自动识别', s: '自动认出多轮对话并尽量留在同一账号' },
+    { v: 'session', l: '整段会话固定', s: '同一对话期间始终一个账号，缓存最省' },
+    { v: 'turn', l: '单轮内固定', s: '同一轮工具调用固定，下一轮重选' },
+    { v: 'off', l: '关闭粘性', s: '每个请求都重新选号' }
+  ];
+  var PRIO = [
+    { v: 'sticky', l: '会话粘滞优先', s: '先保证缓存命中，再谈消耗' },
+    { v: 'consumption', l: '消耗顺序优先', s: '队首临期积分或高优先账号一变就切' }
+  ];
+
+  var S = {
+    models: [], accounts: [], def: '',
+    auto: null, routing: null, center: null,
+    busy: false
+  };
+
+  function url(p) { return p + (p.indexOf('?') < 0 ? '?' : '&') + 'k=' + encodeURIComponent(TOKEN); }
+  function get(p) {
+    return fetch(url(p), { headers: { 'Accept': 'application/json' } }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function send(method, p, d) {
+    return fetch(url(p), {
+      method: method, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(d || {})
+    }).then(function (r) { return r.json(); });
+  }
+  function post(p, d) { return send('POST', p, d); }
+  function put(p, d) { return send('PUT', p, d); }
+
+  var tTimer = null;
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'toast show';
+    if (tTimer) clearTimeout(tTimer);
+    tTimer = setTimeout(function () { t.className = 'toast'; }, 2400);
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function ctxText(n) {
+    if (!n) return '';
+    if (n >= 1000000) return (n / 1048576).toFixed(n % 1048576 === 0 ? 0 : 1) + 'M';
+    return Math.round(n / 1024) + 'K';
+  }
+  function setConn(ok, txt) {
+    var el = document.getElementById('conn');
+    el.textContent = txt; el.className = 'badge ' + (ok ? 'ok' : 'bad');
+  }
+
+  // ---------- 模型：同一个模型跨来源深度归并 ----------
+  var BRANDS = ['minimax', 'deepseek', 'doubao', 'seedance', 'sensenova', 'gemini', 'qwen', 'kimi',
+    'glm', 'gpt', 'grok', 'mimo', 'spark', 'step', 'hy', 'pangu', 'hailuo', 'seed', 'claude', 'llama'];
+  var DROP_TAIL = ['official', 'sg', 'free', 'preview', 'latest'];
+  var PROVIDER_RANK = ['codearts', 'workbuddy', 'trae', 'qoder', 'loomy', 'sensenova', 'minimax'];
+
+  function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]/g, ''); }
+
+  // 同一模型的各种写法压成一个规范键：
+  // 大小写/空格/连字符 → 快照日期 0731·1017·20260731 → 倍率标注 (x3.0) → official/sg/free/preview 尾巴
+  function canon(s) {
+    var n = norm(s);
+    for (var round = 0; round < 8; round++) {
+      var before = n;
+      n = n.replace(/x\d+(\.\d+)*$/, '');
+      n = n.replace(/(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/, '');
+      n = n.replace(/(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/, '');
+      for (var i = 0; i < DROP_TAIL.length; i++) {
+        var t = DROP_TAIL[i];
+        if (n.length > t.length + 3 && n.slice(-t.length) === t) n = n.slice(0, -t.length);
+      }
+      if (n === before) break;
+    }
+    return n;
+  }
+
+  // 从一组来源里挑最“正”的那个 id 写进 DSH
+  function idScore(it, key) {
+    var i = norm(it.id), s = 0;
+    if (i === key) s += 100;
+    else if (i.indexOf(key) === 0) s += 45;
+    else if (key.indexOf(i) === 0) s += 22;
+    if (/(free|sg|official|preview|dev|exp\d*|test)$/.test(i)) s -= 35;
+    if (/(19|20)\d{6}$/.test(i) || /0[1-9]\d{2}$/.test(i)) s -= 12;
+    s += Math.max(0, 18 - String(it.id).length);
+    var p = String(it.owned_by || '');
+    for (var r = 0; r < PROVIDER_RANK.length; r++) {
+      if (p.indexOf(PROVIDER_RANK[r]) >= 0) { s += (PROVIDER_RANK.length - r); break; }
+    }
+    return s;
+  }
+
+  function pickBest(items, key) {
+    var best = items[0], bs = -1e9;
+    for (var i = 0; i < items.length; i++) {
+      var sc = idScore(items[i], key);
+      if (sc > bs) { bs = sc; best = items[i]; }
+    }
+    return best;
+  }
+
+  function cleanName(s) {
+    var t = String(s || '');
+    var tail = '';
+    for (var r = 0; r < 6; r++) {
+      var b = t;
+      t = t.replace(/\s*[（(][^（）()]*?(免费|free)[^（）()]*?[）)]\s*$/i, '');   // (限时免费)
+      t = t.replace(/\s*[（(]x[\d.]+[）)]\s*$/i, '');                            // (x3.0)
+      var m = t.match(/\s*[（(]([^（）()]{1,12})[）)]\s*$/);
+      if (m && !/免费|free/i.test(m[1]) && !/^x[\d.]+$/i.test(m[1])) {           // 保留 (Max) 这类档位
+        if (!tail) tail = m[0].trim();
+        t = t.slice(0, t.length - m[0].length);
+      }
+      t = t.replace(/[\s_-]+(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/, '');
+      t = t.replace(/[\s_-]+(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/, '');
+      t = t.replace(/[\s_-]+(official|preview|latest)$/i, '');
+      t = t.trim();
+      if (t === b) break;
+    }
+    return (t + (tail ? ' ' + tail : '')).trim();
+  }
+
+  // 组的显示名：优先用 name；若 id 只是给它补了品牌前缀（Seed-2.1-Pro → Doubao-Seed-2.1-Pro），就用 id
+  function memberLabel(it) {
+    var n = cleanName(it.name) || cleanName(it.id) || String(it.id);
+    var nn = norm(n), idn = norm(it.id);
+    if (idn.length > nn.length && idn.slice(-nn.length) === nn) return cleanName(it.id) || String(it.id);
+    return n;
+  }
+
+  function displayName(g) {
+    var best = '', bl = -1;
+    for (var i = 0; i < g.length; i++) {
+      var n = memberLabel(g[i]);
+      var len = norm(n).length;
+      if (len > bl) { bl = len; best = n; }
+    }
+    return best || String(g[0].id);
+  }
+
+  function groupModels() {
+    var map = {}, order = [];
+    for (var i = 0; i < S.models.length; i++) {
+      var it = S.models[i];
+      var k = canon(it.name || it.id) || norm(it.id);
+      if (!map[k]) { map[k] = []; order.push(k); }
+      map[k].push(it);
+    }
+    // 品牌前缀补全：qoder 写 MiniMax-M4、minimax-code 写 M4，认成同一个
+    var keys = order.slice().sort(function (a, b) { return b.length - a.length; });
+    for (var a = 0; a < keys.length; a++) {
+      var short = keys[a];
+      if (map[short].__merged) continue;
+      for (var b2 = 0; b2 < keys.length; b2++) {
+        var long = keys[b2];
+        if (long === short || !map[long] || map[long].__merged) continue;
+        var hit = false;
+        for (var c = 0; c < BRANDS.length; c++) {
+          if (long === BRANDS[c] + short) { hit = true; break; }
+        }
+        if (hit) {
+          map[long] = map[long].concat(map[short]);
+          map[short].__merged = true;
+          break;
+        }
+      }
+    }
+    var out = [];
+    for (var j = 0; j < order.length; j++) {
+      var key = order[j];
+      if (map[key].__merged) continue;
+      var g = map[key];
+      var best = pickBest(g, key);
+      var srcs = [], ids = [], members = [];
+      for (var m = 0; m < g.length; m++) {
+        var ob = g[m].owned_by || '';
+        if (ob && srcs.indexOf(ob) < 0) srcs.push(ob);
+        if (ids.indexOf(g[m].id) < 0) ids.push(g[m].id);
+        members.push({ id: g[m].id, by: ob, best: g[m].id === best.id });
+      }
+      out.push({
+        key: key, name: displayName(g), id: best.id, count: ids.length,
+        ids: ids, srcs: srcs, members: members,
+        ctx: best.max_input_tokens, reasoning: best.supports_reasoning
+      });
+    }
+    out.sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    return out;
+  }
+
+  function renderModels() {
+    var q = (document.getElementById('q').value || '').trim().toLowerCase();
+    var all = groupModels();
+    var box = document.getElementById('models');
+    var list = all.filter(function (g) {
+      if (!q) return true;
+      if (String(g.name).toLowerCase().indexOf(q) >= 0) return true;
+      for (var i = 0; i < g.ids.length; i++) if (String(g.ids[i]).toLowerCase().indexOf(q) >= 0) return true;
+      for (var j = 0; j < g.srcs.length; j++) if (String(g.srcs[j]).toLowerCase().indexOf(q) >= 0) return true;
+      return false;
+    });
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">' + (q ? '没有匹配的模型' : '暂无模型') + '</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var g = list[i];
+      var inUse = S.def && (g.ids.indexOf(S.def) >= 0 || g.id === S.def);
+      var multi = g.count > 1;
+      var sub = [];
+      var st = g.srcs.slice(0, 3).join(' · ');
+      if (g.srcs.length > 3) st += ' 等 ' + g.srcs.length + ' 家';
+      if (st) sub.push(esc(st));
+      var cx = ctxText(g.ctx);
+      if (cx) sub.push(esc(cx + ' 上下文'));
+      if (g.reasoning) sub.push('可推理');
+      if (!multi && /[\u4e00-\u9fa5]/.test(g.name)) sub.push(esc(g.id));
+      if (multi) sub.push('<span class="srctoggle">' + g.count + ' 个来源 ▾</span>');
+      var rows = '';
+      if (multi) {
+        for (var m = 0; m < g.members.length; m++) {
+          var b = g.members[m];
+          rows += '<div class="srcrow"><b>' + esc(b.by || '未知') + '</b><span>' + esc(b.id)
+            + (b.best ? ' · 默认用这个' : '') + '</span></div>';
+        }
+      }
+      html += '<div class="item' + (inUse ? ' sel' : '') + '" data-id="' + esc(g.id) + '">'
+        + '<div class="main"><div class="name">' + esc(g.name) + '</div>'
+        + '<div class="meta">' + sub.join(' · ') + '</div>'
+        + (multi ? '<div class="srcbox">' + rows + '</div>' : '')
+        + '</div>'
+        + (inUse ? '<span class="flag pick">在用</span>' : '<span class="flag">选用</span>')
+        + '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  // ---------- 账号 ----------
+  function renderAccounts() {
+    var arr = S.accounts, on = 0, signed = 0;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i].enabled !== false) { on++; if (arr[i].checkedInToday) signed++; }
+    }
+    document.getElementById('accSum').innerHTML =
+      '<div class="k"><b>' + arr.length + '</b><span>账号</span></div>' +
+      '<div class="k"><b>' + on + '</b><span>可用</span></div>' +
+      '<div class="k"><b>' + signed + '</b><span>今日已签</span></div>';
+    var html = '';
+    for (var j = 0; j < arr.length; j++) {
+      var a = arr[j];
+      var flags = '';
+      if (a.enabled === false) flags = '<span class="flag warn">停用</span>';
+      else if (a.checkedInToday) flags = '<span class="flag on">已签</span>';
+      else flags = '<span class="flag">未签</span>';
+      var extra = [];
+      if (a.provider) extra.push(a.provider);
+      if (a.needsRelogin) extra.push('需重新登录');
+      html += '<div class="item"><div class="main">'
+        + '<div class="name">' + esc(a.nickname || a.name || a.id) + '</div>'
+        + '<div class="meta">' + esc(extra.join(' · ')) + '</div></div>' + flags + '</div>';
+    }
+    document.getElementById('accounts').innerHTML = html || '<div class="empty">暂无账号</div>';
+  }
+
+  // ---------- 签到 ----------
+  function renderSignin() {
+    var c = S.center && S.center.daily ? S.center.daily : null;
+    var done = c ? c.todayDone : 0, elig = c ? c.todayEligible : 0;
+    var on = !!(S.auto && S.auto.enabled);
+    document.getElementById('signSum').innerHTML =
+      '<div class="k"><b>' + done + '/' + elig + '</b><span>今日签到</span></div>' +
+      '<div class="k"><b>' + (on ? '开' : '关') + '</b><span>自动签到</span></div>' +
+      '<div class="k"><b>12:00</b><span>手机窗口</span></div>';
+    document.getElementById('swAuto').className = 'sw' + (on ? ' on' : '');
+
+    var pend = [];
+    for (var i = 0; i < S.accounts.length; i++) {
+      var a = S.accounts[i];
+      if (a.enabled === false || a.checkedInToday) continue;
+      pend.push(a);
+    }
+    document.getElementById('pendingTitle').textContent =
+      pend.length ? '今天还没签的账号（' + pend.length + '）' : '今天全签完了';
+    var html = '';
+    for (var j = 0; j < pend.length; j++) {
+      var b = pend[j];
+      var msg = (b.dailyCheckin && b.dailyCheckin.message) ? b.dailyCheckin.message : '今天还没签';
+      if (msg.length > 28) msg = msg.slice(0, 28) + '…';
+      html += '<div class="item"><div class="main">'
+        + '<div class="name">' + esc(b.nickname || b.name || b.id) + '</div>'
+        + '<div class="meta">' + esc((b.provider || '') + ' · ' + msg) + '</div></div>'
+        + '<button class="go" data-id="' + esc(b.id) + '">签</button></div>';
+    }
+    document.getElementById('pending').innerHTML = html || '<div class="empty">都签完了</div>';
+  }
+
+  function doCheckin(id) {
+    if (S.busy) return;
+    S.busy = true;
+    document.getElementById('mask').hidden = false;
+    post('/a2a/api/accounts/checkin', id ? { id: id } : {}).then(function (r) {
+      var d = r && r.data;
+      if (!d) toast((r && r.error) || '签到失败');
+      else if (d.failedCount > 0 && d.failed && d.failed.length) toast(String(d.failed[0]).slice(0, 40));
+      else if (d.succeeded > 0) toast('签到成功 ' + d.succeeded + ' 个');
+      else toast('已完成');
+      return refreshAccounts().then(function () { return refreshRecords(); });
+    }).catch(function (e) {
+      toast('签到出错：' + e.message);
+    }).then(function () {
+      S.busy = false;
+      document.getElementById('mask').hidden = true;
+    });
+  }
+
+  // ---------- 路由 ----------
+  function renderOpts(boxId, opts, cur) {
+    var html = '';
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      html += '<div class="opt' + (o.v === cur ? ' on' : '') + '" data-v="' + o.v + '">'
+        + '<i class="dot"></i><div><div class="l">' + esc(o.l) + '</div>'
+        + '<div class="s">' + esc(o.s) + '</div></div></div>';
+    }
+    document.getElementById(boxId).innerHTML = html;
+  }
+  function renderRouting() {
+    var r = S.routing || {};
+    renderOpts('rStrat', STRAT, r.routingStrategy);
+    renderOpts('rSticky', STICKY, r.routingSticky);
+    renderOpts('rPrio', PRIO, r.routingPriority);
+  }
+  function saveRouting(patch) {
+    var before = S.routing ? JSON.parse(JSON.stringify(S.routing)) : {};
+    if (S.routing) for (var k in patch) S.routing[k] = patch[k];
+    renderRouting();
+    put('/a2a/api/routing', patch).then(function (r) {
+      if (r && r.success && r.data) { S.routing = r.data; renderRouting(); toast('已保存'); }
+      else { S.routing = before; renderRouting(); toast('保存失败'); }
+    }).catch(function () { S.routing = before; renderRouting(); toast('保存失败'); });
+  }
+
+  // ---------- 刷新 ----------
+  function refreshAccounts() {
+    return get('/a2a/api/accounts').then(function (j) {
+      S.accounts = (j.data && j.data.accounts) || [];
+      renderAccounts(); renderSignin();
+    }).catch(function () { });
+  }
+  function refreshRecords() {
+    return get('/a2a/api/checkin-records').then(function (j) {
+      S.records = (j.data && j.data.records) || [];
+      renderRecords();
+    }).catch(function () { });
+  }
+  function hhmm(ts) {
+    if (!ts) return '';
+    var d = new Date(Number(ts));
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function renderRecords() {
+    var arr = (S.records || []).slice(0, 12);
+    var box = document.getElementById('records');
+    if (!box) return;
+    if (!arr.length) { box.innerHTML = '<div class="empty">还没有记录</div>'; return; }
+    var html = '';
+    for (var i = 0; i < arr.length; i++) {
+      var r = arr[i];
+      var ok = r.ok === true;
+      var flag = ok ? '<span class="flag on">成功</span>'
+        : (r.error ? '<span class="flag warn">失败</span>' : '<span class="flag">无奖励</span>');
+      var msg = r.error || r.message || '';
+      if (msg.length > 30) msg = msg.slice(0, 30) + '…';
+      html += '<div class="item"><div class="main">'
+        + '<div class="name">' + esc(r.accountName || r.accountId) + '</div>'
+        + '<div class="meta">' + esc(hhmm(r.ts) + ' · ' + (r.reason || r.source || '') + (msg ? ' · ' + msg : '')) + '</div>'
+        + '</div>' + flag + '</div>';
+    }
+    box.innerHTML = html;
+  }
+  function refreshCenter() {
+    return get('/a2a/api/checkin-center?view=summary').then(function (j) {
+      S.center = j.data || null;
+    }).catch(function () { });
+  }
+  function refreshAuto() {
+    return get('/a2a/api/auto-checkin').then(function (j) {
+      S.auto = j.data || null;
+    }).catch(function () { });
+  }
+  function refreshRouting() {
+    return get('/a2a/api/routing').then(function (j) {
+      S.routing = j.data || null;
+      renderRouting();
+    }).catch(function () { });
+  }
+
+  function boot() {
+    get('/a2a/v1/models').then(function (j) {
+      S.models = (j.data || []).slice();
+      setConn(true, '已连接');
+      var groups = groupModels();
+      var merged = 0;
+      for (var gi = 0; gi < groups.length; gi++) merged += groups[gi].count;
+      document.getElementById('sub').textContent =
+        '手机本地号池 · ' + groups.length + ' 个模型（跨来源已归并）· 原始 ' + S.models.length + ' 条';
+      renderModels();
+    }).catch(function (e) {
+      setConn(false, '离线');
+      document.getElementById('models').innerHTML =
+        '<div class="empty">网关没起来（' + esc(e.message) + '）<br>回到 DSH 会自己重启</div>';
+    });
+    get('/panel/state').then(function (j) {
+      S.def = (j && j.defaultModel) || '';
+      document.getElementById('curModel').textContent = S.def || '未设置';
+      renderModels();
+    }).catch(function () { });
+    refreshAccounts(); refreshAuto(); refreshCenter(); refreshRouting(); refreshRecords();
+  }
+
+  // ---------- 事件 ----------
+  document.getElementById('back').addEventListener('click', function () {
+    try { if (window.Panel && window.Panel.close) { window.Panel.close(); return; } } catch (e) { }
+    try { history.back(); } catch (e2) { }
+  });
+
+  document.getElementById('q').addEventListener('input', renderModels);
+
+  document.getElementById('models').addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && String(t.className || '').indexOf('srctoggle') >= 0) {
+      var sb = t.parentNode.parentNode.querySelector('.srcbox');
+      if (sb) sb.style.display = (sb.style.display === 'block') ? 'none' : 'block';
+      return;
+    }
+    var el = t;
+    while (el && el !== this && !el.getAttribute('data-id')) el = el.parentNode;
+    if (!el || !el.getAttribute) return;
+    var id = el.getAttribute('data-id');
+    if (!id || id === S.def) return;
+    var g = null;
+    var all = groupModels();
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) { g = all[i]; break; }
+    post('/panel/model', { model: id, name: g ? g.name : id, ctx: g ? g.ctx : 0 }).then(function (r) {
+      if (r && r.ok) {
+        S.def = id;
+        document.getElementById('curModel').textContent = id;
+        renderModels();
+        document.getElementById('needRestart').style.display = 'block';
+        toast('已设为默认，重启后 DSH 里就能选到');
+      } else toast('保存失败');
+    }).catch(function () { toast('保存失败'); });
+  });
+
+  document.getElementById('btnRestart').addEventListener('click', function () {
+    var b = this;
+    b.disabled = true; b.textContent = '正在重启…';
+    post('/panel/restart', {}).then(function () {
+      toast('正在重启，30 秒后自动刷新');
+    }).catch(function () { toast('重启请求失败'); });
+    setTimeout(function () { location.reload(); }, 32000);
+  });
+
+  document.getElementById('swAuto').addEventListener('click', function () {
+    var want = !(S.auto && S.auto.enabled);
+    post('/a2a/api/auto-checkin', { enabled: want }).then(function (r) {
+      if (r && r.data) { S.auto = r.data; renderSignin(); toast(want ? '自动签到已打开' : '自动签到已关闭'); }
+      else toast('切换失败');
+    }).catch(function () { toast('切换失败'); });
+  });
+
+  document.getElementById('btnAll').addEventListener('click', function () {
+    doCheckin(null);
+  });
+
+  document.getElementById('pending').addEventListener('click', function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== 'BUTTON') return;
+    var id = el.getAttribute('data-id');
+    if (!id) return;
+    el.disabled = true;
+    el.textContent = '…';
+    doCheckin(id);
+  });
+
+  ['rStrat', 'rSticky', 'rPrio'].forEach(function (boxId) {
+    document.getElementById(boxId).addEventListener('click', function (e) {
+      var el = e.target;
+      while (el && el !== this && !el.getAttribute('data-v')) el = el.parentNode;
+      if (!el || !el.getAttribute) return;
+      var v = el.getAttribute('data-v');
+      if (boxId === 'rStrat') saveRouting({ routingStrategy: v });
+      else if (boxId === 'rSticky') saveRouting({ routingSticky: v });
+      else saveRouting({ routingPriority: v });
+    });
+  });
+
+  var tabs = document.querySelectorAll('.tab');
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function () {
+      for (var j = 0; j < tabs.length; j++) tabs[j].className = 'tab';
+      this.className = 'tab on';
+      var t = this.getAttribute('data-t');
+      document.getElementById('v-models').hidden = t !== 'models';
+      document.getElementById('v-accounts').hidden = t !== 'accounts';
+      document.getElementById('v-signin').hidden = t !== 'signin';
+      document.getElementById('v-routing').hidden = t !== 'routing';
+      document.getElementsByTagName('main')[0].scrollTop = 0;
+      if (t === 'signin') { refreshAuto(); refreshCenter().then(renderSignin); refreshAccounts(); refreshRecords(); }
+      if (t === 'routing') refreshRouting();
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

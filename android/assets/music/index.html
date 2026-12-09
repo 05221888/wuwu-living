@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="bento">
+<html lang="zh-CN" data-theme="bento" data-room="music">
 <head>
 <meta charset="utf-8">
+<script src="/assets/dfz-2.js?v=8"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f3eee4">
 <script>try{if(window.top!==window)document.documentElement.setAttribute('data-embedded','1')}catch(e){document.documentElement.setAttribute('data-embedded','1')}</script>
@@ -264,7 +265,7 @@ main{max-width:1160px;margin:0 auto;padding:26px 24px 210px}
 .song-act:hover{background:rgba(58,51,44,.08);color:var(--accent)}
 .song-act.on{color:var(--accent)}
 .song-act svg{width:16px;height:16px}
-.song-actions{display:flex;gap:4px;align-items:center}
+.song-actions{display:flex;gap:2px;align-items:center}
 @media(max-width:640px){
   .song{grid-template-columns:22px 44px minmax(0,1fr) auto;gap:9px;padding:8px}
   .song-num{font-size:11px}
@@ -557,9 +558,11 @@ main{max-width:1160px;margin:0 auto;padding:26px 24px 210px}
 .p-track input[type=range]:active::-webkit-slider-thumb{box-shadow:0 0 0 6px rgba(224,130,114,.3)}
 .p-time{display:flex;justify-content:space-between;font-size:11px;color:rgba(58,51,44,.68);font-variant-numeric:tabular-nums;margin-top:-2px}
 .p-controls{
-  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  flex:0 0 auto;display:flex;align-items:center;justify-content:center;
   padding:14px 6px 6px;
 }
+/* 播放键组居中，别把上一首/下一首甩到屏幕两边 */
+.pc-play{margin:0 18px}
 .pc-btn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:rgba(58,51,44,.88);transition:.16s}
 .pc-btn:hover{background:rgba(58,51,44,.1);color:var(--ink)}
 .pc-btn svg{width:20px;height:20px}
@@ -680,7 +683,7 @@ main{max-width:1160px;margin:0 auto;padding:26px 24px 210px}
 .q-cover.ph{display:grid;place-items:center;color:#b08b74;font-size:15px}
 .q-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .q-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.q-del{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--faint)}
+.q-del{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--faint)}
 .q-del:hover{background:var(--panel-3);color:var(--accent)}
 .q-del svg{width:14px;height:14px}
 .comment{padding:14px 12px;border-bottom:1px solid var(--line-2);display:flex;gap:10px}
@@ -810,7 +813,35 @@ html[data-theme="bento"] .dock{background:rgba(255,252,246,.96)}
 .grid-rail>.p-card+.p-card{margin-left:12px}
 .rank-card>.rank-cover+.rank-info{margin-left:12px}
 .p-cover+.p-meta{margin-top:0}
+
+/* ── 触控尺寸：手指比鼠标粗 ── */
+.hall-link{min-height:40px;box-sizing:border-box}
+.icon-btn{width:42px;height:42px}
+.sec-more{min-height:36px;display:inline-flex;align-items:center}
+.chip{min-height:36px;display:inline-flex;align-items:center}
+.tab{min-height:36px;padding-top:8px;padding-bottom:8px}
+.song-act{width:38px;height:38px}
+.dock-btn{width:42px;height:42px}
+.dock-btn.play{width:44px;height:44px}
+.p-exit{height:40px}
+.p-tab{padding-top:9px;padding-bottom:9px}
+.p-btn{width:40px;height:40px}
+.sheet-close{width:40px;height:40px}
+
+/* 行内收藏：给手指留够地方 */
+.song-act{width:34px;height:34px}
+.brand{min-height:40px;display:flex;align-items:center}
+
+.p-tab{min-height:40px;padding:8px 18px;display:inline-flex;align-items:center;justify-content:center}
+.p-foot .lyric-config-toggle{width:40px;height:40px}
+.lyric-config-panel{width:280px}
+.lc-close{width:36px;height:36px}
+.lc-stepper button{width:32px;height:32px}
+.lc-manual{height:36px;padding:0 14px}
+.lc-switch{width:44px;height:26px}
+.lc-switch i{width:20px;height:20px}
 </style>
+<link rel="stylesheet" href="/assets/dfz-2.css?v=8">
 </head>
 <body>
 
@@ -1016,6 +1047,7 @@ html[data-theme="bento"] .dock{background:rgba(255,252,246,.96)}
 const BASE = location.protocol === 'file:' ? 'http://127.0.0.1:8811' : '';
 /* 是否被客厅/工作台嵌在 iframe 里：嵌着才显示「回客厅」 */
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const STAGE = /[?&]stage=1/.test(location.search);  // 客厅舞台内嵌：返回键交给宿主，别自己垫历史
 // 旧壳会在文档最上方再注入一条 ww-bar；本页 appbar 已经有房名和导航，
 // 叠在一起就是两层头。收掉注入条，保留自己的 appbar（舞台外层那条不在此文档内）。
 try {
@@ -2189,7 +2221,7 @@ let rootGuard = false;    // 嵌入客厅时在首页垫一条历史：返回键
 let lastHash = location.hash;
 
 function armRootGuard() {
-  if (!EMBEDDED || rootGuard) return;
+  if (!EMBEDDED || rootGuard || STAGE) return;
   try { history.pushState({ ltRoot: 1 }, ''); rootGuard = true; } catch (e) { /* 忽略 */ }
 }
 
@@ -2667,10 +2699,17 @@ function boot() {
     $('#backHall').classList.remove('hide');
     $('#pHall').classList.remove('hide');
   }
-  if (!location.hash) location.hash = '#/home';
+  var q0 = '';
+  if (!location.hash) {
+    try { q0 = new URLSearchParams(location.search).get('q') || ''; } catch (e) { }
+    if (q0) { state.search.kw = q0; location.hash = '#/search'; }
+    else location.hash = '#/home';
+  }
   lastHash = location.hash;
   armRootGuard();   // 嵌在客厅时，返回键先回客厅，不会把客厅首页套进 iframe
   renderRoute();
+  /* 从客厅「听歌」搜过来：直接把结果拉出来，不再让用户多点一次「搜索」 */
+  if (q0) setTimeout(function () { doSearch(q0, state.search.type || 'song', false); }, 40);
 }
 boot();
 
@@ -2706,8 +2745,26 @@ boot();
     if (!force && sig === lastSig) return;
     lastSig = sig;
     try { window.DFZ.now(c.t, c.a, c.p, c.pos, c.dur); } catch (e) {}
+    // 给客厅留一份小状态：首页那颗音乐磁贴不用等 iframe 就能显示“在放什么”
+    try {
+      if (c.t) {
+        localStorage.setItem('dfz_music_now_v1', JSON.stringify({
+          t: c.t, a: c.a, p: c.p,
+          pos: Math.round(c.pos / 1000), dur: Math.round(c.dur / 1000),
+          art: c.cv || '', at: Date.now()
+        }));
+      } else {
+        localStorage.removeItem('dfz_music_now_v1');
+      }
+    } catch (e) {}
   }
   setInterval(push, 1000);
+  // 客厅舞台把 iframe 藏起来后定时器会被节流，宿主会每秒敲门，顺便把媒体控制转进来
+  window.addEventListener('message', function (e) {
+    if (!e || !e.data) return;
+    if (e.data.type === 'wuwu:tick') { push(true); }
+    else if (e.data.type === 'wuwu:cmd') { try { window.__dfzIsland(e.data.cmd); } catch (err) { } }
+  });
   ['play', 'pause', 'ended', 'loadedmetadata', 'durationchange'].forEach(function (ev) {
     audio.addEventListener(ev, function () { push(true); });
   });

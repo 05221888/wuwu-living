@@ -67,32 +67,112 @@
     return hit / nk.length * 0.6;
   }
   function rank(list) {
-    return list.slice().sort(function (a, b) {
-      return (b.rel || 0) - (a.rel || 0) || (a.name.length - b.name.length);
+    var arr = list.slice();
+    // 番茄（正版）已经搜到这本时，同书名同作者的采集源副本不再重复占位
+    var fqKey = {}, hasFq = false;
+    for (var fi = 0; fi < arr.length; fi++) {
+      if (!arr[fi].fq) continue;
+      hasFq = true;
+      fqKey[normKey(arr[fi].name) + '|' + normKey(arr[fi].author)] = 1;
+    }
+    if (hasFq) {
+      arr = arr.filter(function (x) {
+        return x.fq || !fqKey[normKey(x.name) + '|' + normKey(x.author)];
+      });
+    }
+    return arr.sort(function (a, b) {
+      // 番茄在线是「第一源」：只要它搜到，就压在所有规则源上面
+      return (b.fq ? 1 : 0) - (a.fq ? 1 : 0)
+        || (b.rel || 0) - (a.rel || 0)
+        || (a.name.length - b.name.length);
     }).slice(0, 60);
   }
 
-  /* ── 搜索：分波并发 + 先到先显 ── */
+  /* ── 番茄在线（App 通道）：搜索的第一路，命中就不再跑书源 ── */
+  var FQ_LIMIT = 10;      // 番茄一次最多带 10 本，避免把搜索结果刷满
+  var FQ_WAIT = 3200;     // 番茄最多等 3.2 秒：超时按「没搜到」处理，立刻转书源兜底
+  var FQ_FIRST_WAIT = 6000;   // 冷启动首个查询：原生桥 + 网络都还没热身（实测要 5~6 秒）
+  var fqFirst = true;
+  function fqSearch(q) {
+    try {
+      var FQA = window.FQAPP;
+      if (!FQA || typeof FQA.search !== 'function') return Promise.resolve([]);
+      var p = FQA.search(q).then(function (list) {
+        console.log('FQSEARCH ' + q + ' n=' + (list || []).length);
+        if (list && list.length) fqFirst = false;
+        return (list || []).slice(0, FQ_LIMIT);
+      }).catch(function (e) {
+        console.log('FQSEARCH FAIL ' + q + ' ' + (e && e.message || e));
+        return [];
+      });
+      // 番茄偶发卡住时别把整个搜索拖死
+      return Promise.race([p, new Promise(function (res) {
+        setTimeout(function () { res([]); }, fqFirst ? FQ_FIRST_WAIT : FQ_WAIT);
+      })]);
+    } catch (e) { return Promise.resolve([]); }
+  }
+
+  /* ── 搜索：番茄单路先行，没搜到才走书源兜底 ──
+     番茄（App 通道）一般 1~2 秒就回：命中就直接出结果，不再等规则源那 12 秒窗口。
+     番茄没搜到（空 / 失败 / 超时）才启动 2800+ 书源的并发检索。 */
   function search(kw, onPartial) {
     var q = String(kw || '').trim();
     if (!q) return Promise.resolve({ ok: true, items: [] });
     var nk = normKey(q);
     var seen = {};
     var items = [];
+    var t0 = Date.now();
+
+    return fqSearch(q).then(function (fqList) {
+      // 番茄结果打 fq 标记 → rank 里永远排最前
+      for (var fi = 0; fi < fqList.length; fi++) {
+        var fb = fqList[fi] || {};
+        if (!fb.bookId) continue;
+        // 番茄这个接口是「搜索 + 推荐」混着吐的（搜「斗破苍穹」会带出《凡骨》《天渊》），
+        // 只留书名/作者真对得上的，不然一堆无关书会顶在最前面
+        var rel = Math.max(relText(fb.title, nk), relText(fb.author, nk));
+        if (rel < 0.7) continue;
+        var fid = 'fqon:' + fb.bookId;
+        if (seen[fid]) continue;
+        seen[fid] = 1;
+        var fau = String(fb.author || '').trim();
+        // 播讲版的作者是一长串播音员（辰羽、猛虎刘、抛耳酱…），卡片上只留第一个 + 「等」
+        if (/[、,，\/]/.test(fau)) fau = fau.split(/[、,，\/]/)[0].trim() + ' 等';
+        items.push({
+          id: fid,
+          name: String(fb.title || '').trim(),
+          author: fau,
+          intro: '',
+          cover: fb.cover || '',
+          url: fid,
+          src: '番茄在线',
+          cat: '番茄在线',
+          rel: rel,
+          fq: 1,
+          bookId: String(fb.bookId)
+        });
+      }
+      if (items.length) {
+        var out = rank(items);
+        if (onPartial) { try { onPartial(out); } catch (e) { } }
+        return { ok: true, items: out, ms: Date.now() - t0, via: '番茄在线' };
+      }
+      // 番茄没搜到 → 书源兜底
+      return searchSources(q, nk, seen, items, onPartial, t0);
+    });
+  }
+
+  /* ── 兜底：书源分波并发 + 先到先显 ── */
+  function searchSources(q, nk, seen, items, onPartial, t0) {
     var done = 0;
     var lastPush = 0;
-    var t0 = Date.now();
     var pending = 0;
-
     return loadSources().then(function (all) {
       // x=1 是「阅读 App 专用 JS 源」（番茄酱/大灰狼融合/木里），手机端跑不了，
       // 只在清单里留着，不参与搜索，避免每次都浪费并发去跑必然失败的源
       all = (all || []).filter(function (s) { return !s.x; });
       return new Promise(function (resolve) {
-        if (!all.length) return resolve({ ok: true, items: [] });
-        // 书源并到 2800+ 之后，只按成功率取前 96 会让新并进来的源永远轮不到。
-        // 前 24 个照旧用最稳的；其余 72 个从剩下的池子里随机抽 —— 每次搜索都在试新源，
-        // 成功了健康度会把它抬上来，失败的沉下去，跑一阵子自己就收敛了。
+        if (!all.length) return resolve({ ok: true, items: rank(items) });
         var head = all.slice(0, 24);
         var tail = all.slice(24);
         // 番閱三条是用户点名要试的番茄源，每次搜索都带上（放最前面先跑）
@@ -196,7 +276,63 @@
     return null;
   }
 
+  /* ── 本地全本（TXT）：书架里以 local:<绝对路径> 作为书 id ── */
+  var LOCALC = {};
+  function isLocal(id) { return String(id || '').indexOf('local:') === 0; }
+  function localBridge() { try { return window.DFZ || null; } catch (e) { return null; } }
+  function localText(path) {
+    var hit = LOCALC[path];
+    if (hit && Date.now() - hit.t < 600000) return hit.v;
+    var v = '';
+    try {
+      var b = localBridge();
+      if (b && b.txtRead) v = String(b.txtRead(path) || '');
+    } catch (e) { v = ''; }
+    LOCALC[path] = { t: Date.now(), v: v };
+    return v;
+  }
+  var CH_RE = /^[ \t\u3000]*第[0-9０-９零一二三四五六七八九十百千万两]{1,12}[章节回卷][^\n]{0,60}$/gm;
+  function localSplit(text) {
+    var marks = [], m;
+    CH_RE.lastIndex = 0;
+    while ((m = CH_RE.exec(text)) !== null) marks.push({ t: m[0].trim(), start: m.index, body: m.index + m[0].length });
+    if (!marks.length) return [{ t: '全文', start: 0, body: 0, end: text.length }];
+    return marks.map(function (x, k) {
+      return { t: x.t, start: x.start, body: x.body, end: k + 1 < marks.length ? marks[k + 1].start : text.length };
+    });
+  }
+  function localMeta(id) {
+    var path = String(id).slice(6);
+    var text = localText(path);
+    var chs = CHAPS[id] || localSplit(text);
+    CHAPS[id] = chs;
+    var name = path.split('/').pop().replace(/\.txt$/i, '');
+    return { path: path, text: text, chs: chs, name: name };
+  }
+  function localDetail(id) {
+    var m = localMeta(id);
+    if (!m.text) return Promise.resolve({ ok: false, id: id, name: m.name, author: '', cat: '本地', cover: '', intro: '', status: '读不到文件', words: '', total: 0, chapters: [] });
+    return Promise.resolve({
+      ok: true, id: id, name: m.name, author: '', cat: '本地 TXT', cover: '',
+      intro: '本地全本：' + m.name + '（' + m.chs.length + ' 段）',
+      status: '本地', words: m.text.length + ' 字', total: m.chs.length,
+      chapters: m.chs.map(function (c, k) { return { i: k, t: c.t, u: '' }; })
+    });
+  }
+  function localContent(id, i) {
+    var m = localMeta(id);
+    var c = m.chs[i];
+    if (!c) throw new Error('章节不存在');
+    var seg = m.text.slice(c.body, c.end == null ? m.text.length : c.end);
+    var ps = seg.split(/\r?\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 0; });
+    return Promise.resolve({
+      ok: true, title: c.t, paras: ps, words: ps.join('').length,
+      prev: i > 0 ? i - 1 : -1, next: i < m.chs.length - 1 ? i + 1 : -1
+    });
+  }
+
   function detail(id) {
+    if (isLocal(id)) return localDetail(id);
     var parts = String(id).split('~');
     if (parts.length < 3) return legacyDetail(id);
     var idx = Number(parts[1]);
@@ -330,6 +466,7 @@
   }
 
   function content(id, i) {
+    if (isLocal(id)) return localContent(id, i);
     var chaps = loadChaps(id);
     var use = function (list) {
       var c = list[i];

@@ -288,6 +288,7 @@ async function oo(r, e = {}) {
       f.push(...ln(I, r, t));
     } catch (y) {
       h = y;
+      try { console.log('[fb] fail ' + (y && (y.code || '') + ' ' + y.message)); } catch (e2) { }
     }
   }
   let x = new Set;

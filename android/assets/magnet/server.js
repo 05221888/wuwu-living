@@ -61,7 +61,7 @@
       perSourceTimeout: 8000,
       onPartial: function (results) {
         try {
-          if (window.__dfzPartial) window.__dfzPartial(rowsOf(window.MAG.finalize(kw, results).items));
+          if (window.__dfzPartial) window.__dfzPartial(rowsOf(window.MAG.finalize(kw, results).items), kw);
         } catch (e) { /* 先到先显失败不影响最终结果 */ }
       }
     }).then(function (res) {

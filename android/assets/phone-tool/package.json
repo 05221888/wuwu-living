@@ -1,0 +1,11 @@
+{
+  "name": "dsh-tool-phone",
+  "version": "1.0.0",
+  "description": "手机操作工具：让 DSH 看屏、点按、输入、翻页、开应用、读通知（通过大肥猪的本地桥落到无障碍服务）",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "license": "MIT"
+}

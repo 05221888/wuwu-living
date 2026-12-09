@@ -1,5 +1,8 @@
 package com.wuwu.dafeizhu;
 
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
@@ -21,6 +24,25 @@ public class WebBridge {
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
 
     public WebBridge(WebView web) { this.web = web; this.ctx = web.getContext(); }
+
+    /** 当前联网方式：wifi / mobile / ethernet / none / unknown。 */
+    @JavascriptInterface
+    public String networkType() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return "unknown";
+            Network n = cm.getActiveNetwork();
+            if (n == null) return "none";
+            NetworkCapabilities c = cm.getNetworkCapabilities(n);
+            if (c == null) return "unknown";
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "wifi";
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "ethernet";
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "mobile";
+            return "other";
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
 
     /** DSH 引擎状态：state / message / percent / port / ready。 */
     @JavascriptInterface
@@ -119,6 +141,330 @@ public class WebBridge {
         });
     }
 
+    /** 异步列出下载目录里的 TXT：结果通过 window.__dfzTxtList(json) 回传，绝不占用 JS 线程。 */
+    @JavascriptInterface
+    public void txtListAsync() {
+        final WebView w = web;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String json = "[]";
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    java.io.File d = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    java.io.File[] fs = d == null ? null : d.listFiles();
+                    if (fs != null) {
+                        for (java.io.File f : fs) {
+                            if (f == null || !f.isFile()) continue;
+                            if (!f.getName().toLowerCase().endsWith(".txt")) continue;
+                            org.json.JSONObject o = new org.json.JSONObject();
+                            o.put("path", f.getAbsolutePath());
+                            o.put("name", f.getName().substring(0, f.getName().length() - 4));
+                            o.put("size", f.length());
+                            o.put("mtime", f.lastModified());
+                            arr.put(o);
+                        }
+                    }
+                    json = arr.toString();
+                } catch (Throwable e) {
+                    android.util.Log.e("dafeizhu", "txtListAsync fail", e);
+                }
+                final String out = json;
+                w.post(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            w.evaluateJavascript("window.__dfzTxtList&&window.__dfzTxtList(" + JSONObject.quote(out) + ")", null);
+                        } catch (Throwable ignore) { }
+                    }
+                });
+            }
+        });
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** 离线库根目录：App 私有目录优先（可写），旧的 /sdcard 目录作为兼容读源。 */
+    private java.io.File[] fqRoots() {
+        java.io.File priv = new java.io.File(ctx.getFilesDir(), "fq-offline");
+        java.io.File pub = new java.io.File("/sdcard/Download/fq-offline");
+        return new java.io.File[] { priv, pub };
+    }
+
+    /** 找一本书的目录（两个根都看）。 */
+    private java.io.File fqBookDir(String bookId) {
+        for (java.io.File r : fqRoots()) {
+            java.io.File d = new java.io.File(r, bookId);
+            if (d.isDirectory()) return d;
+        }
+        return new java.io.File(fqRoots()[0], bookId);
+    }
+
+    /** 番茄离线库：列出 /sdcard/Download/fq-offline/<bookId>/ 里的书（下载器下好的整本）。 */
+    @JavascriptInterface
+    public void fqListAsync() {
+        final WebView w = web;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String json = "[]";
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    java.util.LinkedHashMap<String, java.io.File> seen = new java.util.LinkedHashMap<>();
+                    for (java.io.File root : fqRoots()) {
+                        java.io.File[] dirs = root.listFiles();
+                        if (dirs == null) continue;
+                        for (java.io.File d : dirs) {
+                            if (d == null || !d.isDirectory()) continue;
+                            if (!seen.containsKey(d.getName())) seen.put(d.getName(), d);
+                        }
+                    }
+                    for (java.io.File d : seen.values()) {
+                        {
+                            java.io.File mf = new java.io.File(d, "manifest.json");
+                            java.io.File chDir = new java.io.File(d, "chapters");
+                            String[] chFiles = chDir.isDirectory() ? chDir.list() : null;
+                            int savedCount = chFiles == null ? 0 : chFiles.length;
+                            // 在线读到哪章存哪章：没有 manifest 但有章节，也要列出来
+                            if (!mf.isFile() && savedCount == 0) continue;
+                            org.json.JSONObject o = new org.json.JSONObject();
+                            o.put("bookId", d.getName());
+                            String title = d.getName(), author = "", desc = "", cover = "";
+                            int chapters = savedCount;
+                            if (mf.isFile()) try {
+                                String ms = readSmall(mf, 2 << 20);
+                                org.json.JSONObject m = new org.json.JSONObject(ms);
+                                org.json.JSONObject dir = m.optJSONObject("directory");
+                                if (dir != null) {
+                                    org.json.JSONObject bk = dir.optJSONObject("book");
+                                    if (bk != null) {
+                                        title = bk.optString("title", title);
+                                        author = bk.optString("author", "");
+                                        desc = bk.optString("description", "");
+                                        cover = bk.optString("cover_url", "");
+                                    }
+                                    org.json.JSONArray ch = dir.optJSONArray("chapters");
+                                    if (ch != null) chapters = ch.length();
+                                }
+                            } catch (Throwable ignore) { }
+                            o.put("title", title);
+                            o.put("author", author);
+                            o.put("desc", desc);
+                            o.put("cover", cover);
+                            o.put("chapters", chapters);
+                            arr.put(o);
+                        }
+                    }
+                    json = arr.toString();
+                } catch (Throwable e) {
+                    android.util.Log.e("dafeizhu", "fqListAsync fail", e);
+                }
+                final String out = json;
+                w.post(new Runnable() { @Override public void run() {
+                    try { w.evaluateJavascript("window.__dfzFqList&&window.__dfzFqList(" + JSONObject.quote(out) + ")", null); }
+                    catch (Throwable ignore) { }
+                }});
+            }
+        });
+        t.setDaemon(true); t.start();
+    }
+
+    /** 番茄离线库：取某本书的目录（章节标题 + item_id 顺序）。 */
+    @JavascriptInterface
+    public void fqCatalogAsync(final String bookId) {
+        final WebView w = web;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String json = "[]";
+                try {
+                    java.io.File mf = new java.io.File(fqBookDir(bookId), "manifest.json");
+                    if (mf.isFile()) {
+                        org.json.JSONObject m = new org.json.JSONObject(readSmall(mf, 2 << 20));
+                        org.json.JSONObject dir = m.optJSONObject("directory");
+                        org.json.JSONArray out = new org.json.JSONArray();
+                        if (dir != null) {
+                            org.json.JSONArray ch = dir.optJSONArray("chapters");
+                            for (int i = 0; ch != null && i < ch.length(); i++) {
+                                org.json.JSONObject c = ch.optJSONObject(i);
+                                if (c == null) continue;
+                                org.json.JSONObject o = new org.json.JSONObject();
+                                o.put("itemId", c.optString("item_id", ""));
+                                o.put("title", c.optString("title", ""));
+                                o.put("index", i);
+                                out.put(o);
+                            }
+                        }
+                        json = out.toString();
+                    }
+                } catch (Throwable e) {
+                    android.util.Log.e("dafeizhu", "fqCatalogAsync fail", e);
+                }
+                final String out = json;
+                w.post(new Runnable() { @Override public void run() {
+                    try { w.evaluateJavascript("window.__dfzFqCatalog&&window.__dfzFqCatalog(" + JSONObject.quote(out) + ")", null); }
+                    catch (Throwable ignore) { }
+                }});
+            }
+        });
+        t.setDaemon(true); t.start();
+    }
+
+    /** 番茄离线库：取一章正文（去掉 HTML 标签，纯文本）。 */
+    @JavascriptInterface
+    public void fqChapterAsync(final String bookId, final String itemId) {
+        final WebView w = web;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String json = "{\"error\":\"not found\"}";
+                try {
+                    java.io.File f = new java.io.File(fqBookDir(bookId), "chapters/" + itemId + ".json");
+                    if (f.isFile()) {
+                        org.json.JSONObject c = new org.json.JSONObject(readSmall(f, 4 << 20));
+                        String html = c.optString("content", "");
+                        String text = html.replaceAll("(?s)<[^>]*>", "")
+                                          .replace("&nbsp;", " ")
+                                          .replace("&lt;", "<").replace("&gt;", ">")
+                                          .replace("&amp;", "&").replace("&quot;", "\"");
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("itemId", itemId);
+                        o.put("title", c.optString("title", ""));
+                        o.put("text", text.trim());
+                        json = o.toString();
+                    }
+                } catch (Throwable e) {
+                    android.util.Log.e("dafeizhu", "fqChapterAsync fail", e);
+                }
+                final String out = json;
+                w.post(new Runnable() { @Override public void run() {
+                    try { w.evaluateJavascript("window.__dfzFqChapter&&window.__dfzFqChapter(" + JSONObject.quote(out) + ")", null); }
+                    catch (Throwable ignore) { }
+                }});
+            }
+        });
+        t.setDaemon(true); t.start();
+    }
+
+    /** 写/更新一本书的 manifest（在线书第一次打开时落盘，离线库才有书名和目录）。 */
+    @JavascriptInterface
+    public void fqSaveManifest(final String bookId, final String title,
+                               final String author, final String cover,
+                               final String chaptersJson) {
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    java.io.File dir = new java.io.File(new java.io.File(ctx.getFilesDir(), "fq-offline"), bookId);
+                    if (!dir.exists() && !dir.mkdirs()) return;
+                    org.json.JSONObject book = new org.json.JSONObject();
+                    book.put("book_id", bookId);
+                    book.put("title", title == null ? "" : title);
+                    book.put("author", author == null ? "" : author);
+                    book.put("cover_url", cover == null ? "" : cover);
+                    org.json.JSONArray chs = new org.json.JSONArray(chaptersJson == null ? "[]" : chaptersJson);
+                    org.json.JSONObject dirObj = new org.json.JSONObject();
+                    dirObj.put("book", book);
+                    dirObj.put("chapters", chs);
+                    org.json.JSONObject m = new org.json.JSONObject();
+                    m.put("version", 1);
+                    m.put("catalog_schema", 4);
+                    m.put("book_id", bookId);
+                    m.put("directory", dirObj);
+                    m.put("updated_at", System.currentTimeMillis() / 1000);
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(
+                            new java.io.File(dir, "manifest.json"));
+                    try { fo.write(m.toString().getBytes("UTF-8")); } finally { fo.close(); }
+                } catch (Throwable e) {
+                    android.util.Log.e("dafeizhu", "fqSaveManifest fail " + e.getMessage(), e);
+                }
+            }
+        });
+        t.setDaemon(true); t.start();
+    }
+
+    /** 把一章正文落到离线库目录，格式与下载器一致（chapters/<itemId>.json 的 content 字段）。 */
+    @JavascriptInterface
+    public void fqSaveChapter(final String bookId, final String itemId,
+                              final String title, final String text) {
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    // ★ 写到 App 私有目录：Android 10+ 分区存储下 /sdcard 写入受权限限制，
+                    //   只声明读权限时 save 会静默失败（实测 chapters 一直是 0 个）。
+                    java.io.File root = new java.io.File(ctx.getFilesDir(), "fq-offline");
+                    java.io.File dir = new java.io.File(root, bookId + "/chapters");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        android.util.Log.e("dafeizhu", "fqSaveChapter mkdir fail " + dir);
+                        return;
+                    }
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("item_id", itemId);
+                    o.put("book_id", bookId);
+                    o.put("title", title == null ? "" : title);
+                    // 存成 <p> 包裹，和下载器落盘的 XHTML 结构对齐，读取侧同一条解析路径
+                    StringBuilder html = new StringBuilder("<article>");
+                    if (text != null) {
+                        String[] lines = text.split("\n+");
+                        for (String ln : lines) {
+                            String v = ln.trim();
+                            if (v.isEmpty()) continue;
+                            html.append("<p>").append(v.replace("&", "&amp;").replace("<", "&lt;"))
+                                .append("</p>");
+                        }
+                    }
+                    html.append("</article>");
+                    o.put("content", html.toString());
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(
+                            new java.io.File(dir, itemId + ".json"));
+                    try { fo.write(o.toString().getBytes("UTF-8")); } finally { fo.close(); }
+                } catch (Throwable e) {
+                    android.util.Log.e("dafeizhu", "fqSaveChapter fail " + e.getMessage(), e);
+                }
+            }
+        });
+        t.setDaemon(true); t.start();
+    }
+
+    private static String readSmall(java.io.File f, int cap) throws java.io.IOException {
+        java.io.FileInputStream in = new java.io.FileInputStream(f);
+        try {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream((int) Math.min(f.length(), 1 << 20));
+            byte[] buf = new byte[16384];
+            int n, total = 0;
+            while ((n = in.read(buf)) > 0) {
+                if (total + n > cap) n = cap - total;
+                if (n <= 0) break;
+                bo.write(buf, 0, n); total += n;
+                if (total >= cap) break;
+            }
+            return new String(bo.toByteArray(), "UTF-8");
+        } finally { try { in.close(); } catch (Throwable ignore) { } }
+    }
+
+    /** 读一个本地 TXT（上限 8MB；UTF-8 优先，乱码则退 GBK）。 */
+    @JavascriptInterface
+    public String txtRead(String path) {
+        java.io.FileInputStream in = null;
+        try {
+            java.io.File f = new java.io.File(path);
+            if (!f.isFile() || f.length() > 8L * 1024 * 1024) return "";
+            in = new java.io.FileInputStream(f);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream((int) Math.min(f.length(), 1 << 20));
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            in = null;
+            byte[] b = bo.toByteArray();
+            String s = new String(b, "UTF-8");
+            if (s.indexOf('\uFFFD') >= 0) {
+                try { s = new String(b, "GBK"); } catch (Throwable ignore) { }
+            }
+            if (s.length() > 0 && s.charAt(0) == '\uFEFF') s = s.substring(1);
+            return s;
+        } catch (Throwable e) {
+            android.util.Log.e("dafeizhu", "txtRead fail", e);
+            return "";
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignore) { }
+        }
+    }
+
     @JavascriptInterface
     public void copy(final String text) {
         web.post(() -> {
@@ -171,6 +517,11 @@ public class WebBridge {
     @JavascriptInterface
     public void homeVideoHide() {
         if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).homeVideoHide();
+    }
+
+    @JavascriptInterface
+    public void homeVideoDim(final float alpha) {
+        if (ctx instanceof RoomWebActivity) ((RoomWebActivity) ctx).homeVideoDim(alpha);
     }
 
     @JavascriptInterface

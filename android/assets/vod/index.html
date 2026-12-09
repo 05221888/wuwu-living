@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="bento">
+<html lang="zh-CN" data-theme="bento" data-room="vod">
 <head>
 <script>
 /* 老版 WebView 兼容垫片（Chrome<85 没有 Promise.any / AggregateError） */
@@ -37,8 +37,8 @@
      顺序不能颠倒：hg-client.js 暴露 window.HongguoApp，hg-source.js 依赖它。
      两者都在 server.js 之后加载，因为适配层要改写 window.fetch，
      必须晚于 server.js 里的 fetch/桥定义，否则会被覆盖回去。 -->
-<script src="hg-client.js"></script>
-<script src="hg-source.js"></script>
+<script src="hg-client.js?v=9"></script>
+<script src="hg-source.js?v=8"></script>
 <script>
 (function(){
   var raw = window.fetch ? window.fetch.bind(window) : null;
@@ -60,6 +60,7 @@
 </script>
 
 <meta charset="utf-8">
+<script src="/assets/dfz-2.js?v=8"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f3eee4">
 <script>try{if(window.top!==window)document.documentElement.setAttribute("data-embedded","1")}catch(e){document.documentElement.setAttribute("data-embedded","1")}</script>
@@ -1539,10 +1540,65 @@ body.is-fullscreen #video{height:100vh}
 .dfz-nav.dark button.on:before{background:#e8824a}
 body.sf-full .dfz-nav,body.dfz-fs .dfz-nav,body.is-playing .dfz-nav{display:none}
 #main{padding-bottom:var(--dfz-nav-h)}
+
+/* ── 搜索页的推荐流：原「首页」那块竖滑推荐搬到这里，一屏一部 ── */
+#recFlow{
+  display:none;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;scroll-snap-type:y mandatory;scrollbar-width:none;
+  background:#f3eee4;color:#1b1813;
+}
+#recFlow::-webkit-scrollbar{display:none}
+body.rec-on:not(.searching):not(.detail-on) #recFlow{display:block}
+body.rec-on:not(.searching):not(.detail-on) #viewPane{display:flex;flex-direction:column;overflow:hidden}
+body.rec-on:not(.searching) #empty,body.rec-on:not(.searching) #vr-board{display:none!important}
+.rec-card{
+  position:relative;height:100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;
+  display:flex;flex-direction:column;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));
+  background:#f3eee4;
+}
+.rec-card .rec-cover{
+  flex:1 1 auto;min-height:0;border-radius:18px;overflow:hidden;background:#e7dfd2;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 14px 34px rgba(27,24,19,.14);
+}
+.rec-card .rec-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.rec-card .rec-cover .ph{font-size:40px;color:#b9ae9b;font-weight:700}
+.rec-card .rec-info{padding:11px 3px 0}
+.rec-card .rec-h{font-size:18.5px;line-height:1.24;font-weight:750;letter-spacing:.2px;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+.rec-card .rec-meta{font-size:12px;color:#8a8172;margin-top:5px;letter-spacing:.3px}
+.rec-card .rec-blurb{font-size:12.8px;color:#6f685c;line-height:1.5;margin:6px 0 0;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rec-card .rec-row{display:flex;align-items:center;margin-top:10px}
+.rec-card .rec-cta{
+  flex:1 1 auto;height:44px;border:0;border-radius:22px;background:linear-gradient(180deg,#e8722f,#d4551f);
+  color:#fff;font-family:inherit;font-size:14.5px;font-weight:700;letter-spacing:.4px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 8px 20px rgba(212,85,31,.28);
+}
+.rec-card .rec-cta:active{transform:scale(.985)}
+.rec-card .rec-more{
+  flex:0 0 52px;height:44px;margin-left:9px;border:1px solid rgba(27,24,19,.12);border-radius:22px;
+  background:#fffdf9;color:#6f685c;font-family:inherit;font-size:12px;font-weight:600;
+}
+.rec-card .rec-nope{
+  position:absolute;top:22px;right:22px;width:34px;height:34px;border:0;border-radius:50%;
+  background:rgba(0,0,0,.52);color:#fff;font-size:15px;font-weight:700;line-height:1;z-index:3;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;
+}
+.rec-loading,.rec-empty{
+  height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:#6f685c;font-size:13px;gap:12px;
+}
+.rec-loading .rec-spin{width:28px;height:28px;border-radius:50%;border:2.5px solid rgba(27,24,19,.10);border-top-color:#d9642f;animation:dfzsp .8s linear infinite}
+.rec-empty button{height:38px;padding:0 18px;border:1px solid rgba(27,24,19,.12);border-radius:19px;background:#fffdf9;color:#d9642f;font-family:inherit;font-size:12.5px}
+
 @media (max-height:640px){
   .home-hero{flex-basis:46%}
   .home-info h2{font-size:22px}
   .home-info p{-webkit-line-clamp:1}
+  .rec-card .rec-h{font-size:17px}
+  .rec-card .rec-blurb{-webkit-line-clamp:1}
 }
 
 #sfRail button.on{border-color:rgba(255,110,110,.6);background:rgba(255,90,90,.18);color:#ffd0d0}
@@ -1594,11 +1650,13 @@ body::before{background:
 .v-kicker{color:rgba(244,239,230,.8) !important;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 
 .v-rate-btn{min-width:38px;font-size:11px;letter-spacing:.02em}
-.ratePanel{position:fixed;z-index:2147483000;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px;width:286px;box-sizing:border-box;
-  background:rgba(253,249,242,.98);border:1px solid rgba(27,24,19,.12);border-radius:16px;
-  box-shadow:0 18px 40px rgba(120,96,66,.22);backdrop-filter:blur(12px)}
+.ratePanel{position:fixed;z-index:2147483000;display:flex;flex-direction:column;gap:0;width:166px;box-sizing:border-box;padding:10px 12px 8px;
+  background:linear-gradient(155deg,rgba(255,252,246,.78),rgba(244,235,221,.60));border:1px solid rgba(255,255,255,.58);border-radius:15px;
+  box-shadow:0 12px 30px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.65);
+  -webkit-backdrop-filter:blur(20px) saturate(1.35);backdrop-filter:blur(20px) saturate(1.35);
+  color:#3b352c;transform-origin:100% 100%;animation:ratePop .16s ease-out}
+@keyframes ratePop{from{opacity:0;transform:translateY(5px) scale(.97)}to{opacity:1;transform:none}}
 .ratePanel button{all:unset;padding:9px 0;border-radius:10px;font-size:14px;text-align:center;color:#3b352c;min-width:0}
-.ratePanel button.on{background:linear-gradient(180deg,#ee8f45,#d9772b);color:#fff;font-weight:600}
 
 body.dfz-fs #playerBox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;z-index:9000!important;margin:0!important;border-radius:0!important;background:#000!important}
 body.dfz-fs #top{display:none!important}
@@ -1627,11 +1685,15 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
   border-radius:13px;background:rgba(8,8,12,.66);color:#fff;font-size:15px;letter-spacing:.05em;
   display:none;pointer-events:none}
 .v-seekhint.on{display:block}
-.rateHold{grid-column:1/-1;padding:2px 4px 0;font-size:11px;color:#9a8f80;letter-spacing:.08em}
-.rateHoldRow{grid-column:1/-1;display:flex;gap:6px;padding:0 2px 4px}
-.rateHoldRow button{all:unset;flex:1;text-align:center;padding:7px 8px;border-radius:9px;font-size:13px;
-  color:#3b352c;background:rgba(27,24,19,.06)}
-.rateHoldRow button.on{background:linear-gradient(180deg,#ee8f45,#d9772b);color:#fff;font-weight:600}
+.rateHold{padding:0 1px 1px;font-size:10.5px;color:rgba(74,63,48,.62);letter-spacing:.04em;display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap}
+.rateHold b{font-size:12.5px;color:#c96a24;font-weight:600;letter-spacing:0}
+.rateSlide{padding:7px 1px 0;margin-top:3px;border-top:1px solid rgba(92,72,46,.13)}
+.rateSlideHead{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;color:rgba(74,63,48,.62);letter-spacing:.04em;padding:0 0 1px;white-space:nowrap}
+.rateSlideHead b{font-size:12.5px;color:#c96a24;font-weight:600;letter-spacing:0}
+.rateSlider{grid-column:1/-1;display:block;width:100%;height:22px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;touch-action:none}
+.rateSlider::-webkit-slider-runnable-track{height:3px;border-radius:99px;background:linear-gradient(90deg,#d9772b 0%,#d9772b var(--p,20%),rgba(27,24,19,.17) var(--p,20%),rgba(27,24,19,.17) 100%)}
+.rateSlider::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5px;border-radius:50%;background:#fffdf8;border:1.5px solid #d9772b;box-shadow:0 1px 4px rgba(120,70,20,.25)}
+.rateHint{padding:1px 0 2px;font-size:9px;line-height:1.45;color:rgba(74,63,48,.46);letter-spacing:.01em}
 
 /* 返回客厅：与听音乐房间一致的精修胶囊 */
 .hall-link{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;text-decoration:none;color:#6f685c;
@@ -1753,8 +1815,33 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
 #vBigPlay span{width:66px;height:66px}
 #videoWrap{position:relative}
 </style>
+<link rel="stylesheet" href="/assets/dfz-2.css?v=8">
 </head>
 <body>
+<style>
+/* 漫剧 / 真人剧：贴在「放映室」左边，选中那颗用珊瑚底 */
+#kindChips{display:inline-flex;align-items:center;gap:6px;margin:0 10px 0 2px;flex:0 0 auto}
+.kindchip{
+  font:inherit;font-size:12px;line-height:1;padding:7px 11px;border-radius:999px;
+  color:#7A6A55;background:rgba(255,253,249,.9);border:1px solid rgba(120,96,64,.22);
+  -webkit-tap-highlight-color:transparent;transition:color .16s,background .16s,border-color .16s;
+}
+.kindchip.on{color:#fff;background:#F2703A;border-color:#F2703A;font-weight:600}
+.kindchip.soon{opacity:.55}
+.kindchip.soon::after{content:"·暂无";font-size:10px;opacity:.8}
+
+/* ── 触控尺寸：手指比鼠标粗 ── */
+.hall-link{min-height:40px;box-sizing:border-box}
+#kw{height:44px}
+#go{height:44px}
+#backResults{height:40px}
+#backSearch{height:40px}
+.mine-head-actions button{width:40px;height:40px}
+.mine-tabs .mine-search{min-width:38px;padding:0 8px}
+.mine-sub .mine-edit-btn{min-height:36px;padding:8px 6px}
+.rec-card .rec-nope{width:40px;height:40px;top:18px;right:18px}
+
+</style>
 <header id="top">
   <div id="brand">
     <a id="homeLink" class="ww-home hall-link" href="/" title="返回五五客厅" aria-label="返回客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg><span>客厅</span></a>
@@ -1791,6 +1878,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
       <p class="h">搜片名、演员或关键词。线路自己挑，字幕和进度留在这里。</p>
       <div class="empty-meta"><span><i></i>线路自动挑</span><span class="sep">/</span><span>片库每日更新</span></div>
     </div>
+    <div id="recFlow"></div>
     <div id="vr-board" hidden><div id="vr-feed"><div class="vr-skel"></div><div class="vr-skel"></div></div></div>
 
     <div id="searchHint">
@@ -1949,6 +2037,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
       <button id="sfMineDelete" class="danger" type="button" disabled>删除</button>
     </div>
     <div class="mine-menu-pop" id="sfMineMenuPop">
+      <button data-act="net" id="sfNetBtn" type="button">网络：Wi‑Fi + 流量</button>
       <button data-act="back" type="button">回放映室</button>
       <button data-act="clearskip" type="button">清空「不感兴趣」</button>
       <button data-act="clearhistory" type="button">清空观看历史</button>
@@ -1956,7 +2045,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
     <div class="mine-toast" id="sfMineToast"></div>
   </div>
 <div id="dfzNav" class="dfz-nav" role="navigation" aria-label="大肥猪导航">
-  <button data-dnav="home" type="button" aria-label="首页"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3.2"/><path d="M10 9.2l5 2.8-5 2.8z"/></svg><span>首页</span></button>
+  <button data-dnav="home" type="button" aria-label="推荐"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c2.6 3.1 1.2 4.9.4 6.1-.5.8-1 1.7-.6 2.8.9-.4 1.4-1.2 1.7-2.2 1.8 1.3 3 3.2 3 5.4 0 3.2-2.6 5.5-5.5 5.5S5.5 18.5 5.5 15.3c0-3.3 2-5.2 3.4-7.3 1.2-1.8 1.4-3.4 3.1-4.8z"/></svg><span>推荐</span></button>
   <button data-dnav="search" type="button" aria-label="全源搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M16 16l4 4"/></svg><span>搜索</span></button>
   <button data-dnav="mine" type="button" aria-label="我的"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20c.7-4 3.4-6.2 7.2-6.2s6.5 2.2 7.2 6.2"/></svg><span>我的</span></button>
 </div>
@@ -1998,7 +2087,8 @@ const S = {
   fid: '', openSeq: 0, searchSeq: 0,
   hls: null, seq: 0, token: new URLSearchParams(location.search).get('t') || '',
   tracked: false, trackBusy: false, trackId: '', trackSeq: 0,
-  progressKey: '', resumeAt: 0, resumePending: false, lastSave: 0, fs: false, fsAt: 0
+  progressKey: '', resumeAt: 0, resumePending: false, lastSave: 0, fs: false, fsAt: 0,
+  nowMeta: null
 };
 
 // 日历接口走客厅根路径；路径拆开拼接，避免被反代把 /api/ 前缀改写成本房的 /vod/api/
@@ -2017,6 +2107,32 @@ function toast(msg, isErr) {
   clearTimeout(t._t);
   t._t = setTimeout(() => { t.className = ''; }, 2800);
 }
+
+/* ── 系统设置：网络（仅 Wi‑Fi / Wi‑Fi + 流量） ───────────────── */
+const DFZ_NET_K = 'dfz_net_mode_v1';
+function dfzNetMode() {
+  try { return localStorage.getItem(DFZ_NET_K) === 'wifi' ? 'wifi' : 'auto'; } catch (e) { return 'auto'; }
+}
+function dfzNetworkType() {
+  try { if (window.DFZ && window.DFZ.networkType) return String(window.DFZ.networkType() || 'unknown'); } catch (e) { }
+  return 'unknown';
+}
+function dfzNetAllowed() {
+  if (dfzNetMode() !== 'wifi') return true;
+  const t = dfzNetworkType();
+  // wifi/ethernet 放行；unknown 是旧壳或网页环境，不能误伤；none/mobile 拦住
+  return t === 'wifi' || t === 'ethernet' || t === 'unknown';
+}
+function dfzNetGuard() {
+  if (dfzNetAllowed()) return true;
+  try { toast('当前是移动数据 · 已设为「仅 Wi‑Fi」，播放已暂停', true); } catch (e) { }
+  return false;
+}
+function dfzNetSync() {
+  const b = document.getElementById('sfNetBtn');
+  if (b) b.textContent = dfzNetMode() === 'wifi' ? '网络：仅 Wi‑Fi' : '网络：Wi‑Fi + 流量';
+}
+window.__dfzNetAllowed = dfzNetAllowed;
 
 /* 统一请求封装（2026-11-29 修「搜索失败」）
  *
@@ -2458,6 +2574,7 @@ async function openItem(it, node, noAuto) {
 function exitSearch() {
   stopPlayback();
   document.body.classList.remove('searching');
+  try { if (document.body.classList.contains('rec-on')) recRender(); } catch (e) { }
   document.body.classList.remove('detail-on');
   document.body.classList.remove('is-playing');
   $('#detail').style.display = 'none';
@@ -2852,8 +2969,18 @@ function saveProgress(force) {
   if (!force && now - (S.lastSave || 0) < 5000) return;
   S.lastSave = now;
   try {
-    if (t > d - 5) { localStorage.removeItem(S.progressKey); return; }
+    if (t > d - 5) {
+      localStorage.removeItem(S.progressKey);
+      localStorage.removeItem('dfz_vod_now_v1');
+      return;
+    }
     localStorage.setItem(S.progressKey, JSON.stringify({ t, d, at: now }));
+    if (S.nowMeta && S.nowMeta.name) {
+      localStorage.setItem('dfz_vod_now_v1', JSON.stringify({
+        name: S.nowMeta.name, pic: S.nowMeta.pic, id: S.nowMeta.id,
+        ep: S.nowMeta.ep, flag: S.nowMeta.flag, t: t, d: d, at: now
+      }));
+    }
   } catch {}
 }
 
@@ -2920,9 +3047,12 @@ function pushPrevToNative(ei, s, v, fidIn) {
 }
 
 /** 原生这一集卡住/解码失败：丢掉缓存重解一份，解好原地换上去（不重开播放器）。 */
-window.__vodRetryCur = function (ei) {
+const RETRYING = new Map();
+window.__vodRetryCur = function (ei, fg) {
   const n = Number(ei);
   if (!isFinite(n)) return false;
+  // 原生每 4~6 秒会催一次；上一轮还在取就直接忽略，避免同一个 vid 叠 8 个请求
+  if (RETRYING.has(n)) return true;
   const fid0 = String(curFid() || '');
   const doIt = function () {
     const s2 = S.detail && S.detail.sources && S.detail.sources[S.srcIdx];
@@ -2933,16 +3063,22 @@ window.__vodRetryCur = function (ei) {
     const hg = window.__hgSource;
     let p;
     if (hg && hg.owns(ep.url)) {
-      p = hg.prepare(hg.vidOf(ep.url), true).then(function (r) { return r && r.playUrl; });
+      // ★ 这次是用户在等的「当前集」，给前台优先：下到够播+2MB 后不主动停车
+      p = hg.prepare(hg.vidOf(ep.url), true, true).then(function (r) { return r && r.playUrl; });
     } else {
       p = api('/api/resolve', { u: b64u(ep.url) }, { timeout: 60000, what: '重取本集' })
         .then(function (j) { return j && j.m3u8; });
     }
-    p.then(function (u) {
-      if (!u || !window.HG || !window.HG.hgSetCur) return;
-      if (String(curFid() || '') !== fid0) return;   // 已经换剧，旧地址不许顶上来
+    const wrapped = p.then(function (u) {
+      if (!u || !window.HG || !window.HG.hgSetCur) return null;
+      if (String(curFid() || '') !== fid0) return null;   // 已经换剧，旧地址不许顶上来
       try { window.HG.hgSetCur(u, n, fid0); } catch (e) {}
-    }).catch(function () {});
+      return u;
+    });
+    RETRYING.set(n, wrapped);
+    wrapped.catch(function () {}).then(function () {
+      if (RETRYING.get(n) === wrapped) RETRYING.delete(n);
+    });
   };
   if (!vodFullReady()) {
     const t = vodEnsureFull();
@@ -2997,15 +3133,34 @@ function prefetchOne(si0, ei0) {
   return task;
 }
 
+/** 预取排队：一次只跑一集（原生那边也只允许一条下载，并发会 403）。
+ *  两集之间留 250ms 空档，用户这时点「下一集」能插进队头。 */
+const PF_Q = [];
+let PF_RUN = false;
+function pfSched(fn) {
+  PF_Q.push(fn);
+  if (PF_RUN) return;
+  PF_RUN = true;
+  const step = function () {
+    const f = PF_Q.shift();
+    if (!f) { PF_RUN = false; return; }
+    let r = null;
+    try { r = f(); } catch (e) { r = null; }
+    Promise.resolve(r).then(function () { setTimeout(step, 250); },
+                           function () { setTimeout(step, 250); });
+  };
+  step();
+}
+
 /** 一次备两集：正在看的这集结束后，下一集、下下集都先拿地址/文件。 */
 function prefetchAhead(n) {
   const s = S.detail && S.detail.sources[S.srcIdx];
   if (!s) return;
   // 一集解密要十几秒，只备 2 集的话连滑三集就断档；备 5 集，连滑才跟得上
-  const cnt = Math.max(1, Math.min(5, Number(n) || 2));
+  const cnt = Math.max(1, Math.min(6, Number(n) || 4));
   for (let k = 1; k <= cnt; k++) {
     const ei = S.epIdx + k;
-    if (ei < s.episodes.length) { try { prefetchOne(S.srcIdx, ei); } catch (e) {} }
+    if (ei < s.episodes.length) { (function (e2) { pfSched(function () { return prefetchOne(S.srcIdx, e2); }); })(ei); }
   }
 }
 function prefetchEpisode() { return prefetchAhead(); }
@@ -3017,7 +3172,7 @@ function prefetchBehind(n) {
   const cnt = Math.max(1, Math.min(2, Number(n) || 1));
   for (let k = 1; k <= cnt; k++) {
     const ei = S.epIdx - k;
-    if (ei >= 0 && ei < s.episodes.length) { try { prefetchOne(S.srcIdx, ei); } catch (e) {} }
+    if (ei >= 0 && ei < s.episodes.length) { try { prefetchOne(S.srcIdx, ei); } catch (e) { } }
   }
 }
 
@@ -3105,7 +3260,7 @@ window.__vodRepushNext = function (i) {
   return true;
 };
 
-window.__vodPrefetch = function (n) { try { prefetchAhead(n); } catch (e) {} return true; };
+window.__vodPrefetch = function (n) { if (window.__HG_NOPREF) return true; try { prefetchAhead(n); } catch (e) {} return true; };
 
 /** 原生播放器内直接接上下一集时，把页码同步回来（只改索引，不重新播放）。 */
 window.__vodNativeAdvance = function (i) {
@@ -3186,6 +3341,14 @@ async function playEpisode(si, ei, btn) {
   $('#epSelPlay').value = ei;
 
   const ep = s.episodes[ei];
+  // 客厅首页要显示“接着看哪一部、第几集”：这里把片名/封面/集名一起记下来
+  S.nowMeta = {
+    name: (S.cur && S.cur.name) || '',
+    pic: (S.cur && (S.cur.pic || S.cur.cover)) || '',
+    id: (S.cur && S.cur.id) || '',
+    ep: ep.name || '',
+    flag: s.flag || ''
+  };
   // 红果的集只给 HEVC，网页里放出来就是黑屏有声，必须走原生
   const isHgEp = !!(window.__hgSource && window.__hgSource.owns && window.__hgSource.owns(ep.url));
   S.progressKey = progressKeyFor(s, ep);
@@ -3289,6 +3452,7 @@ async function playEpisode(si, ei, btn) {
   // 红果短剧统一走原生全屏播放器（硬解 HEVC，所有设备同一套界面），不再留在网页里放。
   if (result && (result.kind === 'local' || /hevc/i.test(result.codec || ''))
       && window.HG && typeof window.HG.hgPlay === 'function') {
+    if (!dfzNetGuard()) { hideVLoading(); return; }
     hideVLoading();
     setStat('红果 HEVC · 原生播放器', 'ok');
     const eps = s.episodes || [];
@@ -3637,7 +3801,6 @@ V.addEventListener('play', function () {
 (function () {
   const btn = $('#vRateBtn'), sel = $('#vRate');
   if (!btn || !sel) return;
-  const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
   const HOLD_KEY = 'lingting.vod.holdrate';
   function getHold() {
     let raw = null;
@@ -3647,59 +3810,105 @@ V.addEventListener('play', function () {
     if (v === 0) return 0;
     return v > 1 && v <= 5 ? v : 2;
   }
-  function setHold(v) { try { localStorage.setItem(HOLD_KEY, String(v)); } catch (e) {} window.__vodHoldRate = v; }
+  function setHold(v) {
+    v = Number(v) || 0;
+    if (v > 0 && v < 1.2) v = 1.2;
+    if (v > 5) v = 5;
+    try { localStorage.setItem(HOLD_KEY, String(v)); } catch (e) {}
+    window.__vodHoldRate = v;
+  }
+  function rateText(v) {
+    v = Math.round((Number(v) || 1) * 100) / 100;
+    return (Math.abs(v - 1) < 0.001 ? '1' : String(v)) + '×';
+  }
+  function applyRate(v) {
+    const r = Math.max(0.5, Math.min(5, Math.round((Number(v) || 1) * 20) / 20));
+    sel.value = String(r);
+    try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+    return r;
+  }
   let panel = null;
-  function close() { if (panel) { panel.remove(); panel = null; document.removeEventListener('click', outside, true); } }
+  let dimmed = false;
+  function close() {
+    if (panel) { panel.remove(); panel = null; document.removeEventListener('click', outside, true); }
+    if (dimmed) {
+      dimmed = false;
+      try { if (window.DFZ && window.DFZ.homeVideoDim) window.DFZ.homeVideoDim(1); } catch (e) { }
+    }
+  }
   function outside(e) { if (panel && !panel.contains(e.target)) close(); }
   function openPanel() {
     if (panel) { close(); return; }
-    const r = btn.getBoundingClientRect();
     panel = document.createElement('div');
     panel.className = 'ratePanel';
-    const H = Math.min(420, window.innerHeight - 28);
-    panel.style.maxHeight = H + 'px';
-    panel.style.overflowY = 'auto';
-    panel.style.left = Math.max(10, Math.min(r.right - 286, window.innerWidth - 296)) + 'px';
-    let top = r.top - H - 10;
-    if (top < 12) top = Math.max(12, window.innerHeight - H - 12);
-    panel.style.top = top + 'px';
-    // 长按加速设置放最前，保证全屏小面板里也一眼可见
+
+    // —— 长按加速：拖滑杆调倍率（0 = 关闭） ——
     const hr = document.createElement('div');
     hr.className = 'rateHold';
-    hr.textContent = '长按视频加速';
+    hr.appendChild(document.createTextNode('长按视频加速 '));
+    const hb = document.createElement('b');
+    hr.appendChild(hb);
     panel.appendChild(hr);
-    const row = document.createElement('div');
-    row.className = 'rateHoldRow';
-    [2, 3, 0].forEach(function (v) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = v ? v + '×' : '关闭';
-      if ((v ? v === getHold() : getHold() === 0)) b.className = 'on';
-      b.onclick = function (e) {
-        e.stopPropagation();
-        setHold(v);
-        Array.prototype.forEach.call(row.children, function (x) { x.className = ''; });
-        b.className = 'on';
-        toast(v ? '长按加速已设为 ' + v + '×' : '长按加速已关闭', 1200);
-      };
-      row.appendChild(b);
-    });
-    panel.appendChild(row);
+    const hs = document.createElement('input');
+    hs.type = 'range'; hs.className = 'rateSlider';
+    hs.min = '0'; hs.max = '5'; hs.step = '0.1'; hs.value = String(getHold());
+    function paintHold(v) {
+      v = Number(v) || 0;
+      hb.textContent = v ? rateText(v) : '关闭';
+      hs.style.setProperty('--p', (v / 5 * 100) + '%');
+    }
+    hs.oninput = function (e) {
+      e.stopPropagation();
+      paintHold(hs.value);
+      setHold(hs.value);
+    };
+    paintHold(getHold());
+    panel.appendChild(hs);
+
+    // —— 正常播放倍速 ——
     const cur = Number(sel.value) || 1;
-    RATES.forEach(function (v) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = (v === 1 ? '1' : String(v)) + '×';
-      if (Math.abs(v - cur) < 0.001) b.className = 'on';
-      b.onclick = function (e) {
-        e.stopPropagation();
-        sel.value = String(v);
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-        close();
-      };
-      panel.appendChild(b);
-    });
+    const slide = document.createElement('div');
+    slide.className = 'rateSlide';
+    const head = document.createElement('div');
+    head.className = 'rateSlideHead';
+    const ht = document.createElement('span'); ht.textContent = '播放倍速';
+    const hv = document.createElement('b'); hv.textContent = rateText(cur);
+    head.appendChild(ht); head.appendChild(hv); slide.appendChild(head);
+    const rs = document.createElement('input');
+    rs.type = 'range'; rs.className = 'rateSlider';
+    rs.min = '0.5'; rs.max = '5'; rs.step = '0.05'; rs.value = String(cur);
+    function paintRate(v) {
+      v = Number(v) || 1;
+      hv.textContent = rateText(v);
+      rs.style.setProperty('--p', ((v - 0.5) / 4.5 * 100) + '%');
+    }
+    rs.oninput = function (e) {
+      e.stopPropagation();
+      const v = applyRate(rs.value);
+      paintRate(v);
+    };
+    paintRate(cur);
+    slide.appendChild(rs); panel.appendChild(slide);
+
+    const hint2 = document.createElement('div');
+    hint2.className = 'rateHint';
+    hint2.textContent = '长按后上下滑可调，松手记住';
+    panel.appendChild(hint2);
+
     document.body.appendChild(panel);
+    function placePanel() {
+      if (!panel) return;
+      const r = btn.getBoundingClientRect();
+      const w = panel.offsetWidth || 166, h = panel.offsetHeight || 112;
+      const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+      let top = r.top - h - 8;
+      if (top < 8) top = Math.min(window.innerHeight - h - 8, r.bottom + 8);
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+    }
+    placePanel();
+    setTimeout(placePanel, 0);
+    try { if (window.DFZ && window.DFZ.homeVideoDim) { window.DFZ.homeVideoDim(0.1); dimmed = true; } } catch (e) { }
     setTimeout(function () { document.addEventListener('click', outside, true); }, 30);
   }
   btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPanel(); }, true);
@@ -3786,6 +3995,8 @@ V.addEventListener('play', function () {
   wrap.appendChild(hint);
 
   let x0 = 0, y0 = 0, w = 1, t0 = 0, startT = 0, mode = '', holdTimer = 0, idleTimer = 0;
+  let holdBase = 0, holdBoost = 0;
+  function fmtRate(r) { r = Math.round((Number(r) || 1) * 10) / 10; return (Math.abs(r - 1) < 0.001 ? '1' : String(r)) + '×'; }
   let lastTapT = 0, preIdle = null, flashTimer = 0;
   function flash(msg) {
     hint.textContent = msg;
@@ -3842,10 +4053,11 @@ V.addEventListener('play', function () {
         if (mode) return;
         mode = 'hold';
         lastTapT = 0;
+        holdBase = hr; holdBoost = hr;
         poke(true);
         V.playbackRate = hr;
         setLabel(hr);
-        hint.textContent = '长按 ' + hr + '× 加速中';
+        hint.textContent = '长按 ' + fmtRate(hr) + ' 加速中 · 上下滑可调';
         hint.classList.add('on');
       }, 460);
     }
@@ -3855,7 +4067,20 @@ V.addEventListener('play', function () {
     const t = e.touches[0];
     if (!t) return;
     const dx = t.clientX - x0, dy = t.clientY - y0;
-    if (mode === 'hold') { e.preventDefault(); return; }
+    if (mode === 'hold') {
+      e.preventDefault();
+      if (Math.abs(dy) > 8) {
+        const nb = Math.min(5, Math.max(1, Math.round((holdBase - dy / 90) * 10) / 10));
+        if (Math.abs(nb - holdBoost) >= 0.05) {
+          holdBoost = nb;
+          V.playbackRate = nb;
+          setLabel(nb);
+          hint.textContent = '长按加速 ' + fmtRate(nb) + ' · 松手保存';
+          hint.classList.add('on');
+        }
+      }
+      return;
+    }
     if (mode === 'ep') { epDy = dy; e.preventDefault(); return; }
     if (!mode) {
       if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) && S.detail) {
@@ -3884,9 +4109,17 @@ V.addEventListener('play', function () {
     const dt = Date.now() - t0;
     const t = e.changedTouches && e.changedTouches[0];
     if (mode === 'hold') {
-      V.playbackRate = Number($('#vRate').value) || 1;
-      setLabel(V.playbackRate);
-      hint.classList.remove('on');
+      const base = Number($('#vRate').value) || 1;
+      if (holdBase > 1 && Math.abs(holdBoost - holdBase) >= 0.15) {
+        try { localStorage.setItem(HOLD_KEY, String(holdBoost)); } catch (e) {}
+        window.__vodHoldRate = holdBoost;
+        hint.textContent = '长按加速已设为 ' + fmtRate(holdBoost);
+        setTimeout(function () { hint.classList.remove('on'); }, 720);
+      } else {
+        hint.classList.remove('on');
+      }
+      V.playbackRate = base;
+      setLabel(base);
       mode = '';
       poke();
       return;
@@ -4412,31 +4645,136 @@ function sfSeenAdd(id) {
     localStorage.setItem(SF_SEEN_DAY, JSON.stringify({ d: d, ids: o.ids.slice(-600) }));
   } catch (e) { }
 }
-function feedWeight(it, seen, done) {
+function feedWeight(it, seen, done, shown) {
   const pc = Math.max(0, Number(it.heat || 0));
   const sc = parseFloat(it.score) || 7;
-  const h = Math.log10(1 + pc);                       // 播放量取对数，别让头部一家独大
-  const q = Math.max(0.72, Math.min(1.35, 1 + (sc - 7.2) * 0.12));
-  let w = Math.pow(Math.max(0.6, h), 1.15) * q;
-  if (it.isNew) w *= 2.6;                             // 新剧优先冒头
-  if (!pc) w = Math.max(w, 1.1);                      // 扩池来的没热度，给保底权重
-  if (done && done.has(String(it.id))) return 0.02;   // 整部看完了：压到最低
-  if (seen && seen.has(String(it.id))) w *= 0.35;     // 以前刷过的往后放
-  return Math.max(0.1, w);
+  // 热度只当“稍微好一点”，不再当主排序：log10(1+播放量) 从 0.6~8 压到 0.9~2.1，
+  // 再平方根，头部和冷门的差距就剩一倍多，随机才有空间。
+  // 热度只保留「一点点」优势：1078 万播放和 300 万播放，权重差不到 1.3 倍。
+  // 以前这里给到 2.1 倍，结果榜单头部那几部天天抬头（用户反馈「热播剧太多」）。
+  let w = 0.98 + Math.min(0.32, 0.11 * Math.sqrt(Math.log10(1 + pc)));
+  w *= Math.max(0.86, Math.min(1.14, 1 + (sc - 7.2) * 0.05));
+  if (it.isNew) w *= 1.5;                             // 新剧还是稍微冒一点头
+  if (!pc) w = Math.max(w, 1.05);                     // 扩池来的没热度，给保底
+  if (done && done.has(String(it.id))) return 0.02;   // 整部看完：基本不再出
+  if (seen && seen.has(String(it.id))) w *= 0.45;     // 以前刷过的往后放
+  // 今天已经推过 n 次：权重按 1/(1+0.8n) 掉，推到第三次基本沉底
+  const n = Number(shown && shown[String(it.id)]) || 0;
+  if (n) w /= (1 + 0.8 * n);
+  return Math.max(0.08, Math.min(2.6, w));
 }
 /** 排序：先硬过滤（看完 / 不感兴趣 / 今天刷过），再按权重加权随机。
  *  今天刷过的是硬排除——用户明确要求「今天刷过的不能再刷到」；
  *  只有池子小到不够刷（<6）才放它们回来兜底。 */
+/* ── 漫剧 / 真人剧 ──────────────────────────────────────────────
+   红果的榜单接口不给「漫剧」这个标记（content_type 全是 1004），
+   只能靠题材树 + 剧名 + 简介里的词判别：
+   命中「漫剧/动漫/国漫/动画/漫画/番剧」当漫剧，其余都按真人剧算。
+   判不出来的宁可算真人剧，也不要把真人剧塞进漫剧页。 */
+const SF_KIND_K = 'dfz_sf_kind_v1';
+const COMIC_RE = /(漫剧|动漫|国漫|动画|漫画|番剧|二次元|卡通)/;
+function sfKind() {
+  // 目前只有真人剧这一侧有可靠片源，漫剧恒为 live（见 sfComicReady）
+  return 'live';
+}
+/** 漫剧有没有货：现在恒为 false —— 榜单接口不带漫剧标记，
+ *  关键词搜「漫剧/动漫」回来的是真人剧，硬切过去只会串味。 */
+function sfComicReady() { return false; }
+function sfKindSet(k) {
+  k = k === 'comic' ? 'comic' : 'live';
+  try { localStorage.setItem(SF_KIND_K, k); } catch (e) { }
+  try { sfKindSync(); } catch (e) { }
+  return k;
+}
+function sfKindOf(it) {
+  // 一律按真人剧算：没有可信的漫剧信号，就别做会串味的分类
+  return 'live';
+}
+function sfKindMatch(it) { return sfKindOf(it) === sfKind(); }
+function sfKindSync() {
+  const k = sfKind();
+  const box = document.getElementById('kindChips');
+  if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-kind]'), function (b) {
+    const isComic = b.getAttribute('data-kind') === 'comic';
+    b.classList.toggle('on', b.getAttribute('data-kind') === k);
+    b.classList.toggle('soon', isComic && !sfComicReady());
+    b.setAttribute('aria-selected', b.getAttribute('data-kind') === k ? 'true' : 'false');
+  });
+  return k;
+}
+
+/* 「每次刷都是那几部」的根子：榜单只有 25 部，权重又按播放量抬头部，
+   于是前几名被反复抽中。这里把权重压平，并给「今天已经推过的」记次数，
+   推得越多权重掉得越狠；再混 35% 的纯随机位，保证池子里冷门的也能露头。 */
+const SF_SHOWN_K = 'dfz_sf_shown_v1';
+function sfShownMap() {
+  try {
+    const o = JSON.parse(localStorage.getItem(SF_SHOWN_K) || 'null');
+    if (!o || o.d !== sfDayKey()) return {};
+    return o.c || {};
+  } catch (e) { return {}; }
+}
+function sfShownBump(id) {
+  try {
+    const m = sfShownMap();
+    m[String(id)] = (Number(m[String(id)]) || 0) + 1;
+    localStorage.setItem(SF_SHOWN_K, JSON.stringify({ d: sfDayKey(), c: m }));
+  } catch (e) { }
+}
+/** 最近推过的 30 部（不按天清）：开 App 第一格就是从这里面挑出来的，
+ *  所以还要单独挡一道，否则「今天没刷过」的老面孔每天都会回到最前面。 */
+const SF_RECENT_K = 'dfz_sf_recent_v1';
+function sfRecentList() {
+  try { return (JSON.parse(localStorage.getItem(SF_RECENT_K) || '[]') || []).map(String); } catch (e) { return []; }
+}
+function sfRecentBump(id) {
+  const k = String(id); if (!k) return;
+  try {
+    const a = sfRecentList().filter(function (x) { return x !== k; });
+    a.unshift(k);
+    localStorage.setItem(SF_RECENT_K, JSON.stringify(a.slice(0, 30)));
+  } catch (e) { }
+}
+function sfRecentSet() { return new Set(sfRecentList()); }
+
 function sfRank(list) {
   const seen = sfSeenSet(), done = sfDoneSet(), skip = sfSkipSet(), today = sfTodaySeen();
+  const shown = sfShownMap();
+  const kind = sfKind();
   const base = (list || []).filter(function (x) {
-    return x && x.id && x.name && !done.has(String(x.id)) && !skip.has(String(x.id)) && sfSeasonAllowed(x);
+    return x && x.id && x.name && !done.has(String(x.id)) && !skip.has(String(x.id))
+      && sfSeasonAllowed(x) && sfKindOf(x) === kind;
   });
   let pool = base.filter(function (x) { return !today.has(String(x.id)); });
   if (pool.length < 6) pool = base;
-  return pool.map(function (it) {
-    return { it: it, k: Math.pow(Math.random(), 1 / feedWeight(it, seen, done)) };
-  }).sort(function (a, b) { return b.k - a.k; }).map(function (x) { return x.it; });
+  // 「每次点进去都是那几个」的第二道闸：最近推过的 30 部先让位（池子小就放宽）
+  const recent = sfRecentSet();
+  if (pool.length >= 40) {
+    const fresh = pool.filter(function (x) { return !recent.has(String(x.id)); });
+    if (fresh.length >= 30) pool = fresh;
+  }
+  const scored = pool.map(function (it) {
+    const w = feedWeight(it, seen, done, shown, kind);
+    return { it: it, k: Math.pow(Math.random(), 1 / w), r: Math.random() };
+  });
+  scored.sort(function (a, b) { return b.k - a.k; });
+  // 纯随机位：把「按权重排」和「完全洗牌」交错，权重只决定大概，不决定顺序。
+  // 85% 的位次交给纯随机（用户要的「完全随机」），剩下 15% 留给热度靠前的，
+  // 免得榜单头部剧一次都不露面。
+  const unif = scored.slice().sort(function (a, b) { return b.r - a.r; });
+  const out = [];
+  for (let i = 0; i < scored.length; i++) {
+    out.push((i % 20 < 17 && unif[i]) ? unif[i] : scored[i]);
+  }
+  try {
+    const top = out.slice(0, 5).map(function (x) { return sfCleanTitle(x.it.name); });
+    console.log('[rank] pool=' + pool.length + ' recent=' + recent.size + ' head=' + top.join('|'));
+  } catch (e) { }
+  const seenId = new Set(); const uniq = [];
+  out.forEach(function (x) { const k = String(x.it.id); if (seenId.has(k)) return; seenId.add(k); uniq.push(x.it); });
+  // 交错会漏掉重复位的后半段，补回尾部，一部都不能丢
+  scored.forEach(function (x) { const k = String(x.it.id); if (seenId.has(k)) return; seenId.add(k); uniq.push(x.it); });
+  return uniq;
 }
 function feedShuffle(list) { return sfRank(list); }
 
@@ -4672,7 +5010,19 @@ function vodSearchOpen() {
   document.body.classList.remove('sf-full');
   try { exitSearch(); } catch (e) { }
   try { const sel = $('#srcSel'); if (sel) sel.value = ''; } catch (e) { }
-  navSet('search');
+  (function kindBind() {
+  const box = document.getElementById('kindChips');
+  if (!box) return;
+  box.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-kind]'); if (!b) return;
+    const k = b.getAttribute('data-kind');
+    if (k === sfKind()) { sfKindSync(); return; }
+    window.__dfzKind(k);
+  });
+  sfKindSync();
+})();
+navSet('search');
+  try { recShow(true); } catch (e) { }
   try { toast('全源搜索 · 红果 / 其他线路一起找'); } catch (e) { }
   const kw = $('#kw');
   if (kw) setTimeout(function () { try { kw.focus(); } catch (e) { } }, 180);
@@ -4692,7 +5042,7 @@ function navDark() {
 function navSync() {
   const h = $('#sfHome'), m = $('#sfMine');
   if (m && m.classList.contains('on')) navSet('mine');
-  else if (h && h.classList.contains('on')) navSet('home');
+  else if (h && h.classList.contains('on') && !document.body.classList.contains('rec-on')) navSet('home');
   else navSet('search');
 }
 function homeClose() {
@@ -4702,6 +5052,135 @@ function homeClose() {
   try { if (window.DFZ && window.DFZ.homeVideoHide) window.DFZ.homeVideoHide(); } catch (e) { }
   document.body.style.overflow = '';
   navSync();
+}
+
+/* ── 搜索页里的推荐流：原来「首页」那块竖滑推荐，一屏一部 ──────────
+   为什么放在搜索页：搜索页不动的时候本来也是一整页留白，
+   把推荐铺在这里，既能上下滑挑剧，搜的时候又会被结果整页替掉。 */
+let REC_LAST = { id: '', t: 0 };
+/** 同一部 800ms 内只认一次：滑动刚停下时手指很容易连点两下 */
+function recTapGuard(id) {
+  const t = Date.now();
+  if (REC_LAST.id === String(id) && t - REC_LAST.t < 800) return true;
+  REC_LAST = { id: String(id), t: t };
+  return false;
+}
+function recShow(on) {
+  document.body.classList.toggle('rec-on', !!on);
+  if (on) recRender();
+}
+/** 简介只留真正的剧情介绍：榜单里混着弹幕/评论（「这剧看着太舒服了」），一律不要 */
+function recBlurb(x) {
+  const t = cleanBlurb(x);
+  if (t.length < 12) return '';
+  if (/哈哈|笑哭|呜呜|啊啊|太.{0,4}了|好看|追剧|打卡|爱慕|弹幕|评论|收藏|关注|点赞|AI短剧|幸福|无语|绝了/.test(t)) return '';
+  return t;
+}
+function recCardHtml(it, i) {
+  const name = esc(sfCleanTitle(it.name || it.title || '短剧'));
+  const cover = vrImg(it.pic || it.cover || it.poster || '');
+  const total = Number(it.episodes || it.total || 0);
+  const meta = [];
+  if (total) meta.push('全 ' + total + ' 集');
+  if (it.heat) meta.push(sfWan(it.heat) + '热度');
+  meta.push('红果短剧');
+  const blurb = recBlurb(it.blurb);
+  return '<section class="rec-card" data-i="' + i + '">'
+    + '<button class="rec-nope" data-ract="nope" data-i="' + i + '" type="button" aria-label="不感兴趣">✕</button>'
+    + '<div class="rec-cover">'
+    + (cover ? '<img src="' + cover + '" alt="" loading="lazy">' : '<span class="ph">片</span>')
+    + '</div>'
+    + '<div class="rec-info">'
+    + '<div class="rec-h">' + name + '</div>'
+    + '<div class="rec-meta">' + meta.join(' · ') + '</div>'
+    + (blurb ? '<p class="rec-blurb">' + esc(blurb) + '</p>' : '')
+    + '<div class="rec-row">'
+    + '<button class="rec-cta" data-ract="play" data-i="' + i + '" type="button"><span>▶</span><span>观看完整短剧</span></button>'
+    + '<button class="rec-more" data-ract="detail" data-i="' + i + '" type="button">详情</button>'
+    + '</div></div></section>';
+}
+function recRender() {
+  const wrap = $('#recFlow'); if (!wrap) return;
+  const kind = sfKind();
+  // 这面流只铺当前分类：漫剧页就全是漫剧，别混着真人剧
+  const view = (SF.list || []).filter(function (x) { return sfKindOf(x) === kind; }).slice(0, 40);
+  window.__recView = view;
+  if (!view.length) {
+    wrap.innerHTML = '<div class="rec-loading"><i class="rec-spin"></i><span>正在取红果推荐…</span></div>';
+    try { sfKindGrow(true); } catch (e) { }
+    try { sfKindSync(); } catch (e) { }
+    return;
+  }
+  wrap.innerHTML = view.map(recCardHtml).join('');
+  if (!wrap.scrollTop) wrap.scrollTop = 0;
+  try { sfKindSync(); } catch (e) { }
+}
+(function recBind() {
+  const wrap = $('#recFlow'); if (!wrap) return;
+  wrap.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-ract]');
+    // 没点在按钮上（点在封面/标题/简介）：也当作「看这部」
+    if (!b) {
+      const card = e.target.closest('.rec-card'); if (!card) return;
+      const ci = Number(card.getAttribute('data-i')) || 0;
+      const cit = (window.__recView || [])[ci]; if (!cit) return;
+      if (recTapGuard(cit.id)) return;
+      // 队列下标要回到 SF.list：原生按这个位置对齐翻页
+      const li = (SF.list || []).indexOf(cit);
+      SF.i = li < 0 ? 0 : li; sfStartItem(cit); return;
+    }
+    const act = b.getAttribute('data-ract');
+    const i = Number(b.getAttribute('data-i')) || 0;
+    const it = (window.__recView || [])[i]; if (!it) return;
+    if (act === 'play' && recTapGuard(it.id)) return;
+    const li = (SF.list || []).indexOf(it);
+    if (li < 0) return;
+    if (act === 'nope') {
+      try { sfSkipAdd(it.id); } catch (err) { }
+      SF.list.splice(li, 1); recRender(); sfToast('已记「不感兴趣」');
+      return;
+    }
+    if (act === 'detail') { SF.i = li; try { window.__vodOpenList(it.id); } catch (err) { } return; }
+    SF.i = li;
+    sfStartItem(it);
+  });
+})();
+/* 搜索页：推荐流铺底，搜索框在上；不自动弹键盘，别把推荐挡掉 */
+function vodSearchTab() {
+  try { homeClose(); } catch (e) { }
+  try { sfMineClose(); } catch (e) { }
+  try { if ($('#sf') && $('#sf').classList.contains('on')) sfHide(); } catch (e) { }
+  try { if ($('#sfv') && $('#sfv').classList.contains('on')) sfvClose(true); } catch (e) { }
+  document.body.classList.remove('sf-full');
+  try { exitSearch(); } catch (e) { }
+  navSet('search');
+  recShow(true);
+  if (!SF.list.length) sfLoad(false).then(function () { recRender(); }, function () { recRender(); });
+}
+/* 底栏「搜索」：全源搜索页（红果 + 其他线路），不是红果推荐流 */
+function vodAllSearch() {
+  try { homeClose(); } catch (e) { }
+  try { sfMineClose(); } catch (e) { }
+  try { if ($('#sf') && $('#sf').classList.contains('on')) sfHide(); } catch (e) { }
+  try { if ($('#sfv') && $('#sfv').classList.contains('on')) sfvClose(true); } catch (e) { }
+  try { recShow(false); } catch (e) { }
+  try { stopPlayback(); } catch (e) { }
+  document.body.classList.remove('sf-full', 'rec-on', 'detail-on', 'is-playing');
+  document.body.classList.add('searching');
+  try {
+    $('#detail').style.display = 'none';
+    $('#playerBox').style.display = 'none';
+    $('#list').innerHTML = '';
+    $('#eps').innerHTML = '';
+    $('#listStat').textContent = '全源搜索';
+    $('#kw').value = '';
+    $('#hintNo').textContent = '—';
+    $('#hintTitle').textContent = '输入片名 / 演员 / 关键词';
+    $('#hintText').textContent = '红果 + 其他线路一起找';
+    $('#viewPane').scrollTop = 0;
+  } catch (e) { }
+  navSet('search');
+  setTimeout(function () { try { $('#kw').focus(); } catch (e) { } }, 180);
 }
 function homeLoadingHtml() {
   return '<div class="home-loading"><div class="home-spin"></div><b>正在取红果推荐…</b><span>红果 · 其他线路一起排</span></div>';
@@ -4868,7 +5347,7 @@ function homeActivate(i) {
         try {
           const d = await sfvDetailOf(it);
           homeFillBlurb(card, d);
-          const url = await window.__hgSource.prepare(d.vids[0]).then(function (r) { return r.playUrl; });
+          const url = await window.__hgSource.prepare(d.vids[0], false, true).then(function (r) { return r.playUrl; });
           if (HOME.i !== i || !document.body.contains(v)) return;
           v.dataset.playUrl = url;
           show(url);
@@ -4975,8 +5454,8 @@ function homeRefreshIfOpen() {
   if (nav) nav.addEventListener('click', function (e) {
     const b = e.target.closest('[data-dnav]'); if (!b) return;
     const k = b.getAttribute('data-dnav');
-    if (k === 'home') vodHomeStart();
-    else if (k === 'search') { homeClose(); vodSearchOpen(); }
+    if (k === 'home') { recShow(true); vodHomeStart(); }
+    else if (k === 'search') { vodAllSearch(); }
     else if (k === 'mine') { homeClose(); sfMineOpen('res'); }
   });
 })();
@@ -5060,6 +5539,7 @@ function mineSearchReset() {
     if (t.closest('#sfMinePromo')) { try { vodHomeStart(); } catch (e) { } return; }
     if (t.closest('#sfMineAllSearch')) { vodSearchOpen(); return; }
     if (t.closest('#sfMineMenu')) {
+      dfzNetSync();
       const p = $('#sfMineMenuPop'); if (p) p.classList.toggle('on');
       return;
     }
@@ -5067,6 +5547,15 @@ function mineSearchReset() {
     if (act) {
       const a = act.getAttribute('data-act');
       const p = $('#sfMineMenuPop'); if (p) p.classList.remove('on');
+      if (a === 'net') {
+        const next = dfzNetMode() === 'wifi' ? 'auto' : 'wifi';
+        try { localStorage.setItem(DFZ_NET_K, next); } catch (e) { }
+        dfzNetSync();
+        mineToast(next === 'wifi'
+          ? (dfzNetworkType() === 'mobile' ? '已设为仅 Wi‑Fi · 当前是移动数据，播放会暂停' : '已设为仅 Wi‑Fi')
+          : '已允许使用移动数据');
+        return;
+      }
       if (a === 'back') sfMineClose();
       else if (a === 'clearskip') { try { localStorage.removeItem(SF_SKIP); } catch (e) { } mineToast('已清空「不感兴趣」记录'); }
       else if (a === 'clearhistory') {
@@ -5132,12 +5621,15 @@ function sfDetailApi(it) {
 }
 
 /** 拿到某部剧第 1 集能直接播的地址（红果当初解好的本机流） */
+let SF_FIRST_OK = false;
 async function feedUrlOf(it, keep) {
+  // 首集还没起播：预取一律不做（这就是把首帧从 10 秒拖到 3 秒的那条线）
+  if (!keep && !SF_FIRST_OK) throw new Error('首集未起播，暂不预取');
   // 起播缓存命中：vid/集数/密钥都在本地，直接拿播放地址，详情放后台补，不挡起播
   const sc = sfStartRead(it.id);
   if (sc) {
     try {
-      const r = await window.__hgSource.prepare(sc.vid);
+      const r = await window.__hgSource.prepare(sc.vid, false, !!keep);
       if (keep) {
         S.cur = it; S.detail = null;
         S.usedSource = { id: it.id, source: 'hg', sourceName: '红果短剧' };
@@ -5166,7 +5658,7 @@ async function feedUrlOf(it, keep) {
     (d.sources || []).forEach(function (x) { x.__fid = String(it.id); });
   } catch (e) { }
   const ep = s0.episodes[0];
-  const r = await window.__hgSource.prepare(window.__hgSource.vidOf(ep.url));
+  const r = await window.__hgSource.prepare(window.__hgSource.vidOf(ep.url), false, !!keep);
   sfStartWrite(it.id, window.__hgSource.vidOf(ep.url), s0.episodes.length);
   // 正在播的这部才记进全局：后台备「下面两部」时不能把当前剧的选集上下文冲掉
   if (keep) {
@@ -5393,6 +5885,7 @@ window.__vodSeriesRes = function (id) {
  *  原生播放器盖在网页上，这里先把网页这层收起来，再把本机流交给它。 */
 async function sfStartItem(it) {
   if (!it) return false;
+  if (!dfzNetGuard()) return false;
   if (feedBusy) return false;
   feedBusy = true;
   sfToast('正在准备这部剧…');
@@ -5407,11 +5900,20 @@ async function sfStartItem(it) {
     try { window.__vodMark(SF.open ? 'feed' : 'board'); window.HG.hgOrigin(SF.open ? 'feed' : 'board'); } catch (e) { }
     // 带上下标：原生翻页/扩池都按这个位置对齐，不再靠 id 猜
     const _t = sfCleanTitle(it.name);
+    try { sfShownBump(it.id); } catch (e) { }
+    try { sfRecentBump(it.id); } catch (e) { }
+    try { if (window.HG && window.HG.hgFeedKind) window.HG.hgFeedKind(sfKind()); } catch (e) { }
     if (window.HG.hgFeedStartAt) window.HG.hgFeedStartAt(r.url, _t, cleanBlurb(it.blurb), r.total, it.id, SF.i);
     else window.HG.hgFeedStart(r.url, _t, cleanBlurb(it.blurb), r.total, it.id);
-    // 本剧第 2 集优先（播完第 1 集直接接上），刷剧队列紧随其后一起备
-    try { window.__vodFeedWarm(it.id); } catch (e) { }
-    try { sfFeedFill(); } catch (e) { }
+    SF_FIRST_OK = true;
+    // 这台机器上「下一次开 App」要播的那一部，就在这一刻定下来
+    try { sfLaunchWrite(); } catch (e) { }
+    try { console.log('[boot] play ok id=' + it.id + ' @' + Math.round(performance.now()) + 'ms'); } catch (e) { }
+    // 本剧第 2 集优先（播完第 1 集直接接上）。
+    // 刷剧队列延后 1.8 秒再备：冷启动时它一上来就并发解 3 部（每部 8~17MB），
+    // 把第一集的带宽抢没了 —— 实测首帧因此从 5 秒拖到 10 秒以上。
+    setTimeout(function () { try { window.__vodFeedWarm(it.id); } catch (e) { } }, 2500);
+    setTimeout(function () { try { sfFeedFill(); } catch (e) { } }, 3200);
     return true;
   } catch (e) {
     feedBusy = false;
@@ -5447,9 +5949,12 @@ async function sfPlayFeed() {
 /* 刷剧预取队列：原生按「列表下标」来取，一次备 4 部、2 部并发。
    先把标题/封面推过去（翻页立刻有占位页），解好地址再补一条 —
    所以滑得再快也只会看到封面，不会卡在「下一部马上来…」。 */
-const SFQ = { run: new Set(), done: new Set(), url: new Map(), filling: false };
-const SFQ_AHEAD = 6;          // 备 6 部：手指连滑三下也还在窗口里
-const SFQ_PAR = 3;            // 同时解 3 部（原来 2 部，快滑到第 4 部时有空档）
+const SFQ = { run: new Set(), done: new Set(), url: new Map(), filling: false, t0: Date.now() };
+/** 冷启动前 12 秒只允许 1 部并发：这段时间带宽要留给「正在播的这一集」。
+    实测 3 部并发时首集 5.6MB 要 4.1 秒，独占时只要 2 秒左右。 */
+function sfqPar() { return (Date.now() - SFQ.t0 < 8000) ? 1 : SFQ_PAR; }
+const SFQ_AHEAD = 4;          // 备 4 部：够连滑三下，又不至于把闸门排满
+const SFQ_PAR = 2;            // 一部只先占 ~1MB 就停车；2 部并行，前台永远优先
 
 /** 搜索池里的名字常是「#女频 #甜宠 …《岁岁年年等你》」，标题只留剧名。 */
 function sfCleanTitle(s) {
@@ -5474,10 +5979,18 @@ function sfPushCard(i, extra) {
   const meta = sfCardMeta(i);
   if (!meta) return;
   try { window.HG.hgFeedCard(i, JSON.stringify(Object.assign({ i: i }, meta, extra || {}))); } catch (e) { }
+  // 下一部的第 1 集刚备好：把开屏片单刷新一遍，让它带上 vid
+  if (i === SF.i + 1) { try { sfLaunchWrite(); } catch (e) { } }
 }
 
 async function sfFeedFill(ahead) {
+  if (window.__HG_NOPREF) return;   // 诊断开关：只解正在播的这一集
   if (SF.i < 0) return;
+  // 手指连滑时别每滑一部就重新排 4 个预取：1.5 秒内只排一次，
+  // 先把当前这一部的地址让出来（实测连续快滑会把闸门排到十几秒）。
+  const nowFill = Date.now();
+  if (nowFill - (SFQ.lastFill || 0) < 1500) return;
+  SFQ.lastFill = nowFill;
   ahead = Number(ahead) || SFQ_AHEAD;
   // 快滑到队尾：先扩池，别让原生滑到列表尽头就没得翻了
   if (SF.i + ahead >= SF.list.length - 2) {
@@ -5499,7 +6012,7 @@ async function sfFeedFill(ahead) {
     // 元数据 + 已知地址一起推（翻页时优先用缓存，没解好就是占位页）
     sfPushCard(i, known ? { url: known.url, total: known.total } : null);
     if (SFQ.done.has(key) || SFQ.run.has(key)) continue;
-    if (SFQ.run.size >= SFQ_PAR) continue;
+    if (SFQ.run.size >= sfqPar()) continue;
     SFQ.run.add(key);
     (async function () {
       try {
@@ -5511,6 +6024,9 @@ async function sfFeedFill(ahead) {
         console.warn('刷剧预取失败', it && it.name, e && e.message);
       } finally {
         SFQ.run.delete(key);
+        // 每备好一部就重算开屏片单：让「下次点开播哪部」跟着磁盘上真实存在的
+        // 成品走，而不是排队顺序里那部（那部最先被淘汰）
+        try { sfLaunchWrite(); } catch (e) { }
       }
       // 备好一部马上补下一部，窗口永远是满的
       setTimeout(function () { sfFeedFill(ahead); }, 40);
@@ -5549,6 +6065,14 @@ window.__vodReturn = function (page) {
       try { if (window.__vodMineShow) window.__vodMineShow(); } catch (e) { }
     } else {
       document.body.classList.remove('detail-on');
+      // 刷剧/推荐点进去的，退回来落在「推荐」那面卡片流上：
+      // 底栏高亮跟入口对齐，也不再回到之前那个没有出口的列表页。
+      // 这里不调 vodHomeStart，否则一关播放器就又被拉起来。
+      if (page === 'feed' || page === 'board') {
+        // 关掉播放器落在「搜索」那一页的推荐流（原来首页那块列表搬到这儿），
+        // 「推荐」这格永远是直接起播，不再夹一个列表页在中间。
+        try { vodSearchTab(); } catch (e) { }
+      }
     }
   } catch (e) { }
   setTimeout(function () { try { window.scrollTo(0, y); } catch (e) { } }, 40);
@@ -5607,9 +6131,15 @@ window.__vodFeedShown = function (id, idx) {
   try { sfFeedFill(); } catch (e) { }
   window.__vodFeedNeedNext();
 };
+try { document.addEventListener('DOMContentLoaded', dfzNetSync); } catch (e) { }
+
 /* 原生播放器右上角「我的」：回到网页打开红果式我的页 */
 window.__vodMine = function () {
   try { sfMineOpen('res'); } catch (e) { console.warn('open mine failed', e); }
+};
+/* 原生播放器底栏「搜索」：退出原生后打开网页的全源搜索页 */
+window.__vodAllSearch = function () {
+  try { vodAllSearch(); } catch (e) { console.warn('open all search failed', e); }
 };
 window.__vodFeedFav = function (id) {
   const it = SF.list.find(x => String(x.id) === String(id)) || SF_SERIES_ITEMS.get(String(id));
@@ -5641,7 +6171,7 @@ window.__vodEnterFull = function (id) {
   if (!sid) return Promise.resolve(false);
   // 推荐页已经后台备过这一部：直接用，别再拉一次详情（播完接第 2 集要的就是这一秒）
   if (String(S.fullId || '') === sid && vodFullReady()) {
-    try { prefetchAhead(2); } catch (e) {}
+    try { prefetchAhead(3); } catch (e) {}
     return Promise.resolve(true);
   }
   S.fullId = sid;
@@ -5654,11 +6184,11 @@ window.__vodFeedWarm = function (id) {
   const sid = String(id || '');
   if (!sid) return false;
   if (String(S.fullId || '') === sid && vodFullReady()) {
-    try { prefetchAhead(2); } catch (e) {}
+    try { prefetchAhead(3); } catch (e) {}
     return true;
   }
   const t = window.__vodEnterFull(sid);
-  if (t && t.then) t.then(function () { try { prefetchAhead(2); } catch (e) {} });
+  if (t && t.then) t.then(function () { try { prefetchAhead(3); } catch (e) {} });
   return true;
 };
 
@@ -5793,7 +6323,14 @@ function sfPoolRead() {
     const o = JSON.parse(localStorage.getItem(SF_POOL_K) || 'null');
     if (!o || !Array.isArray(o.items)) return [];
     if (Date.now() - (o.t || 0) > 3 * 24 * 3600 * 1000) return [];
-    return o.items.filter(function (x) { return x && x.id && x.name; });
+    return o.items.filter(function (x) {
+      if (!x || !x.id || !x.name) return false;
+      // 假漫剧标记（关键词搜回来的真人剧）就地抹掉
+      if (x.kind === 'comic' && !/(漫剧|动漫|国漫|动画|漫画|番剧|二次元|卡通)/.test((x.tags || []).join(' '))) {
+        delete x.kind;
+      }
+      return true;
+    });
   } catch (e) { return []; }
 }
 function sfPoolWrite(items) {
@@ -5849,6 +6386,76 @@ const SF_KWS = ['逆袭', '战神', '重生', '甜宠', '赘婿', '神医', '都
   '玄幻', '悬疑', '萌宝', '年代', '修仙', '豪门', '穿越', '末世'];
 const SF_KW_I = 'dfz_sf_kw_i';
 let sfGrowBusy = false;
+/* 漫剧这一侧，红果榜单基本不给货（榜里几乎没有带「漫剧」字样的），
+   只能拿「漫剧」这个词去搜一批回来补。搜回来的直接打 kind='comic'，
+   因为这个词搜出来的就是漫剧；真人剧那一侧不用管，榜单就够。 */
+let sfKindBusy = false;
+let SfKindPending = false;
+async function sfKindGrow(force) {
+  if (sfKind() !== 'comic') return 0;
+  const have = sfPoolRead().filter(sfKindMatch).length + (SF.list || []).filter(sfKindMatch).length;
+  if (!force && have >= 10) return 0;
+  if (sfKindBusy) return 0;
+  sfKindBusy = true;
+  try {
+    const hg = window.__hgSource;
+    if (!hg || !hg.feedSearch) return 0;
+    // 两个词一起搜：只搜「漫剧」命中很少，红果那边还有一批挂「动漫」的
+    const res = await Promise.all(['漫剧', '动漫'].map(function (kw) {
+      return hg.feedSearch(kw, 2).catch(function () { return []; });
+    }));
+    const arr = [].concat.apply([], res);
+    const add = (arr || []).map(function (x) { x.kind = 'comic'; return x; });
+    if (!add.length) return 0;
+    sfPoolMerge(add);
+    const have2 = new Set((SF.list || []).map(function (x) { return String(x.id); }));
+    add.forEach(function (x) { if (!have2.has(String(x.id))) { have2.add(String(x.id)); SF.list.push(x); } });
+    try { recRender(); } catch (e) { }
+    // 漫剧是「先切过去、再补货」：补到了就把刷剧重新拉起来，
+    // 否则停在「这一批看完了」那屏，看着像漫剧没内容
+    try {
+      if (SfKindPending && SF.open && (SF.list || []).filter(sfKindMatch).length) {
+        SfKindPending = false;
+        SF.i = 0; sfRender(); sfPlayFeed();
+      }
+    } catch (e) { }
+    return add.length;
+  } finally { sfKindBusy = false; }
+}
+
+/** 切换「漫剧 / 真人剧」：重排队列，保持当前分类，直接进刷剧。 */
+window.__dfzKind = function (k) {
+  if (k === 'comic' && !sfComicReady()) {
+    try { sfToast('漫剧这边红果还没给片源，先看真人剧'); } catch (e) { }
+    try { sfKindSync(); } catch (e) { }
+    return false;
+  }
+  // 漫剧这一侧红果没给可靠的货（榜单里没有标记，搜「漫剧」回来的是真人剧），
+  // 没货就不硬切，免得切过去只剩「这一批看完了」，看着像坏了
+  if (k === 'comic') {
+    const pool = sfPoolRead();
+    const n = pool.filter(function (x) { return sfKindOf(x) === 'comic'; }).length;
+    if (!n) {
+      try { sfToast('漫剧这边红果暂时没货，先看真人剧'); } catch (e) { }
+      try { sfKindSync(); } catch (e) { }
+      return false;
+    }
+  }
+  sfKindSet(k);
+  try {
+    const pool = sfPoolRead();
+    const mine = pool.filter(sfKindMatch);
+    if (mine.length >= 3) { SF.list = sfRank(pool); SF.i = 0; }
+    else { SF.list = sfRank(pool); SF.i = 0; }
+  } catch (e) { }
+  try { if (k === 'comic') { SfKindPending = true; sfKindGrow(true); } } catch (e) { }
+  try { recRender(); } catch (e) { }
+  // 开屏片单是按上一部算的，换了分类就作废，免得下次点开是另一个分类的剧
+  try { if (window.sfLaunchClear) sfLaunchClear(); } catch (e) { }
+  try { sfShow(); } catch (e) { }
+  return true;
+};
+
 async function sfGrowPool(take) {
   if (sfGrowBusy) return;
   const hg = window.__hgSource;
@@ -5914,6 +6521,116 @@ function sfStartWrite(id, vid, total) {
   } catch (err) { }
 }
 
+/* ── 开屏片单：这台机器「下次点开就播」的那一部 ─────────────────────
+   冷启动慢，慢的不是起播动作本身，是「不知道播哪部」——
+   现拉榜单、现取详情、现解第一集。边看边把下一部定下来、连同第 1 集 vid
+   一起落盘，下次开 App 照这份直接播；文件还在磁盘上就跳过下载与解密。 */
+const SF_LAUNCH_K = 'dfz_sf_launch_v2';
+const SF_LAUNCH_TTL = 48 * 3600 * 1000;   // 两天没用过就作废，别播一部已经不新鲜的
+let SF_LAUNCH_SIG = '';                    // 上次写盘的内容指纹，内容没变不重复写
+function sfLaunchItem(x) {
+  if (!x || !x.id) return null;
+  return {
+    id: String(x.id), name: String(x.name || ''), pic: String(x.pic || ''),
+    blurb: String(x.blurb || ''), episodes: Number(x.total || 0), heat: 0
+  };
+}
+function sfLaunchWrite() {
+  try {
+    const cur = SF.list[SF.i];
+    if (!cur) return;
+    // 下次开 App 播队列里的下一部（刷剧本来就一部接一部）；到底了就回到当前这部
+    const start = (SF.i + 1 < SF.list.length) ? SF.i + 1 : SF.i;
+    let q = [];
+    for (let k = 0; k < 4; k++) {
+      const it = SF.list[start + k];
+      if (!it) break;
+      const s2 = sfStartRead(it.id);
+      q.push({
+        id: String(it.id), name: sfCleanTitle(it.name), pic: String(it.pic || ''),
+        blurb: cleanBlurb(it.blurb), total: Number(it.episodes || 0),
+        vid: s2 ? s2.vid : '', eptotal: s2 ? s2.total : 0
+      });
+    }
+    if (!q.length) return;
+    // 关键：优先选「文件已经在磁盘上」的那一部。
+    // 预取是按顺序下的，队列最前面那部反而最先被淘汰；挑已经落盘的，
+    // 下次开 App 才是真的 1.5 秒（否则又要现下 8~23MB）。
+    if (typeof window.__hgCachedVid === 'function') {
+      for (let k = 0; k < q.length; k++) {
+        if (q[k].vid && window.__hgCachedVid(q[k].vid)) {
+          q = q.slice(k).concat(q.slice(0, k));
+          break;
+        }
+      }
+    }
+    try { if (q[0] && q[0].vid && window.__hgKeepVid) window.__hgKeepVid(q[0].vid); } catch (e) { }
+    const key = q.map(function (x) { return x.id + ':' + x.vid; }).join(',');
+    if (key === SF_LAUNCH_SIG) return;      // 内容没变就别每秒写一次 localStorage
+    SF_LAUNCH_SIG = key;
+    localStorage.setItem(SF_LAUNCH_K, JSON.stringify({ t: Date.now(), sig: key, kind: sfKind(), q: q }));
+  } catch (e) { }
+}
+function sfLaunchRead() {
+  try {
+    const o = JSON.parse(localStorage.getItem(SF_LAUNCH_K) || 'null');
+    if (!o || !Array.isArray(o.q) || !o.q.length) return null;
+    if (Date.now() - (o.t || 0) > SF_LAUNCH_TTL) return null;
+    return o;
+  } catch (e) { return null; }
+}
+function sfLaunchClear() { try { localStorage.removeItem(SF_LAUNCH_K); } catch (e) { } }
+/** 照开屏片单把队列铺出来（失败返回 false，调用方落回取榜单那条路）。 */
+function sfLaunchApply() {
+  const o = sfLaunchRead();
+  if (!o) return false;
+  // 片单是上一次那个分类的：分类换了就当它过期
+  if (o.kind && o.kind !== sfKind()) return false;
+  const items = [];
+  o.q.forEach(function (x) {
+    const it = sfLaunchItem(x); if (!it) return;
+    // 写盘那一刻下一部的直链可能还没解出来（vid 空）。这儿先按剧 id 从
+    // 24 小时的起播缓存里补一次，补上了就不用再走一次详情接口。
+    if (!x.vid) { const s2 = sfStartRead(it.id); if (s2 && s2.vid) x.vid = s2.vid; }
+    it.vid = x.vid || '';
+    items.push(it);
+  });
+  if (!items.length) return false;
+  // ★ 冷启动真正影响体验的只有第一格（要它够快）；第二格往后重新按池子随机排，
+  //   否则这份片单就是一份「固定顺序」，每次开 App 都是同一批老面孔。
+  let rest = [];
+  try {
+    const pool = sfRank(sfPoolRead());
+    const firstId = String(items[0].id);
+    rest = pool.filter(function (x) { return String(x.id) !== firstId; });
+  } catch (e) { }
+  SF.list = items.slice(0, 1).concat(rest.length ? rest : items.slice(1));
+  SF.i = 0;
+  try { recRender(); } catch (e) { }
+  try { console.log('[boot] snap hit id=' + items[0].id + ' vid=' + (o.q[0].vid || '-') + ' @' + Math.round(performance.now()) + 'ms'); } catch (e) { }
+  return true;
+}
+
+/* 冷启动直达：照开屏片单直接交给原生播放器，不再先铺刷剧卡片页。
+   第 1 集文件还在磁盘时，这条路只有「查索引 + 起播」两步。 */
+window.__dfzFeedFast = function () {
+  // 已经在起了（原生 280ms 和 onNewIntent 200ms 会各来一次）：别重复铺队列，
+  // 不然第二遍会把 SF.i 重置、把已经起播的那部顶掉，还会闪出卡片页
+  if (window.__dfzAutoHandled) return true;
+  try {
+    if (!sfLaunchApply()) { console.log('[boot] fast none'); return false; }
+    window.__dfzAutoHandled = true;
+    sfPlayFeed().then(function (ok) {
+      if (ok) return;
+      // 片单里的片子播不了（下架/文件被清）：作废这份，落回正常路径
+      try { sfLaunchClear(); } catch (e) { }
+      try { sfLoad(true); } catch (e) { }
+      try { sfShow(); } catch (e) { }
+    }, function () { try { sfShow(); } catch (e) { } });
+    return true;
+  } catch (e) { return false; }
+};
+
 async function sfLoadRun(force) {
   const stage = $('#sfStage');
   stage.style.transform = 'translateY(0)';
@@ -5929,8 +6646,9 @@ async function sfLoadRun(force) {
       try { if (window.__sfvWarmTop) window.__sfvWarmTop(); } catch (e) { }
     }
   }
-  // 扩池和榜单并行：扩池慢，不能挡起播
-  try { sfGrowPool(2); } catch (e) { }
+  // 扩池放后面：它一次并发搜两个题材（十几个请求），冷启动时抢首集的带宽
+  setTimeout(function () { try { sfGrowPool(4); } catch (e) { } }, 5000);
+  setTimeout(function () { try { sfGrowPool(3); } catch (e) { } }, 20000);
   try {
     const hg = window.__hgSource;
     if (!hg || !hg.recommend) throw new Error('红果适配层未加载');
@@ -5953,6 +6671,8 @@ async function sfLoadRun(force) {
     sfRender();
     // 列表一到位就在后台解前几部的第 1 集，等用户按「刷剧」时直接有画面
     try { if (window.__sfvWarmTop) window.__sfvWarmTop(); } catch (e) { }
+    // 搜索页那面推荐流跟着列表一起刷新
+    try { if (document.body.classList.contains('rec-on')) recRender(); } catch (err) { }
     // 不要封面墙：列表一到位就直接开播第一部（下面两部同时在后台备着）
     if (SF.open) setTimeout(function () { if (SF.open) sfPlayFeed(); }, 40);
   } catch (e) {
@@ -5966,6 +6686,17 @@ async function sfLoadRun(force) {
 }
 
 function sfShow() {
+  // 漫剧没货时不要把人关在空列表里：自动退回真人剧，并说明一句
+  try {
+    if (sfKind() === 'comic') {
+      const pool = sfPoolRead();
+      const n = pool.filter(function (x) { return sfKindOf(x) === 'comic'; }).length;
+      if (!n) {
+        sfKindSet('live');
+        sfToast('漫剧这边红果暂时没货，先看真人剧');
+      }
+    }
+  } catch (e) { }
   const sf = $('#sf');
   sf.classList.add('on');
   SF.open = true;
@@ -5977,9 +6708,15 @@ function sfShow() {
     SF.i = 0;
     sfRender(); sfRailSync(); sfPlayFeed();
   } else sfLoad(false);
-  // 面一开就开始解前几部的第 1 集，卡片点下去直接有画面，不再等解密
-  try { if (window.__sfvWarmTop) window.__sfvWarmTop(); } catch (e) { }
+  // 预热交给起播成功后的 sfFeedFill：这里不再额外并发解 3 部，
+  // 否则首集还在下的时候等于自己抢自己的带宽
 }
+/* 原生冷启动直接起播：不等用户点「刷剧」，页面一到位就进刷剧并播第一部。
+   桌面图标点开就是正在放的视频，不再先落在「放映室」列表上。 */
+window.__dfzFeedStart = function () {
+  try { window.__dfzAutoHandled = true; sfShow(); return true; }
+  catch (e) { console.warn('feedStart', e); return false; }
+};
 function sfHide() {
   const sf = $('#sf');
   VR.justOpened = Date.now();   // 挡住紧随其后的那次「补出来的 click」
@@ -6094,9 +6831,13 @@ $('#sfNope').onclick = () => {
    （fetch / 定时器全停），下一部的片源就没法提前解开，于是每次上滑都要等。
    这台机器的 WebView 能解 HEVC，所以刷剧干脆全部放在页面里：视频用真 <video>，
    预取（下一部第 1 集 + 本剧下一集）走同一套 hgPrepare，页面活着就能一直备好。 */
-const SFV_RATE_K = 'dfz_rate_v1';
+const SFV_RATE_K = 'dfz_rate_v2';
 function sfvSavedRate() {
-  try { const r = parseFloat(localStorage.getItem(SFV_RATE_K) || '1'); return (r >= 0.5 && r <= 5) ? r : 1; } catch (e) { return 1; }
+  try {
+    const raw = localStorage.getItem(SFV_RATE_K);
+    if (raw === null) { localStorage.setItem(SFV_RATE_K, '1'); return 1; }
+    const r = parseFloat(raw || '1'); return (r >= 0.5 && r <= 5) ? r : 1;
+  } catch (e) { return 1; }
 }
 const SFV = { open: false, i: 0, ep: 0, vids: [], total: 0, busy: false, it: null, drag: false, y0: null, x0: 0, dy: 0, t0: 0, seq: 0, rate: sfvSavedRate(), hold: false, holdTimer: 0 };
 const SFV_CSS = `
@@ -6326,6 +7067,17 @@ function sfvWarmEp(vids, k) {
   sfvQueue(async () => {
     try { await window.__hgSource.prepare(vid); } catch (e) { SFV_WARMED.delete(key); throw e; }
   });
+  // 再往后连备两集：看到第 N 集时，N+1/N+2 已经在盘上了
+  for (let j = k + 1; j <= k + 2 && j < vids.length; j++) {
+    (function (vid2) {
+      const k2 = 'ep:' + vid2;
+      if (SFV_WARMED.has(k2)) return;
+      SFV_WARMED.add(k2);
+      sfvQueue(async () => {
+        try { await window.__hgSource.prepare(vid2); } catch (e) { SFV_WARMED.delete(k2); throw e; }
+      });
+    })(vids[j]);
+  }
 }
 
 function sfvPlay(url) {
@@ -6351,7 +7103,7 @@ async function sfvLoad(i) {
   try {
     const d = await sfvDetailOf(it); if (my !== SFV.seq) return;
     SFV.vids = d.vids; SFV.total = d.total;
-    const url = await window.__hgSource.prepare(d.vids[0]).then(r => r.playUrl);
+    const url = await window.__hgSource.prepare(d.vids[0], false, true).then(r => r.playUrl);
     if (my !== SFV.seq) return;
     sfvPlay(url); SFV.ep = 0; SFV.busy = false;
     sfvRenderInfo(it, 1, SFV.total);
@@ -6371,7 +7123,7 @@ async function sfvNextEp() {
   const my = SFV.seq;
   SFV.ep = k; sfvEl('sfvSpin').classList.add('on');
   try {
-    const url = await window.__hgSource.prepare(SFV.vids[k]).then(r => r.playUrl);
+    const url = await window.__hgSource.prepare(SFV.vids[k], false, true).then(r => r.playUrl);
     if (my !== SFV.seq) return;
     sfvPlay(url); sfvRenderInfo(SFV.it, k + 1, SFV.total);
     sfvWarmEp(SFV.vids, k + 1);
@@ -6440,7 +7192,12 @@ function sfvClose(keepList) {
   if (!keepList) sfShow();
 }
 window.__sfvDirect = async function () {
-  // 每次点「首页」都按当天池子重排一次：今天刷过的已被 sfRank 挡掉，
+  // ① 开屏片单优先：上次看的时候就把「下一部」定下来了，照它播，
+  //    第 1 集文件还在磁盘上就是秒开，不用等榜单也不用等解密。
+  if (!SF.open) {
+    if (sfLaunchApply()) { window.__dfzAutoHandled = true; return sfPlayFeed(); }
+  }
+  // ② 没有片单：按当天池子重排一次。今天刷过的已被 sfRank 挡掉，
   // 所以每次进来第一集都不一样，不会老是那几部。
   if (!SF.open) {
     const pool = sfRank(sfPoolRead());
@@ -6463,6 +7220,7 @@ async function vodHomeStart() {
   try { if ($('#sfv') && $('#sfv').classList.contains('on')) sfvClose(true); } catch (e) { }
   document.body.classList.remove('sf-full');
   navSet('home');
+  window.__dfzAutoHandled = true;
   return window.__sfvDirect();
 }
 window.__dfzHomeStart = vodHomeStart;
@@ -6514,7 +7272,7 @@ window.__dfzHgPick = async function (id, title, total) {
     if (!eps.length) throw new Error('这部还没出分集');
     const url0 = String(eps[0].url || '');
     const vid = window.__hgSource.vidOf ? window.__hgSource.vidOf(url0) : url0.replace(/^hg:\/\//, '');
-    const r = await window.__hgSource.prepare(vid);
+    const r = await window.__hgSource.prepare(vid, false, true);
     const play = String((r && r.playUrl) || '');
     if (!play) throw new Error('没拿到播放地址');
     const n = Number(total || eps.length || 0);
@@ -6542,7 +7300,7 @@ function sfWarmUp(force) {
   SF.warmP = (async function () {
     try {
       if (!SF.list.length || force) await sfLoad(!!force);
-      if (window.__sfvWarmTop) window.__sfvWarmTop();
+      // 预解统一交给 sfStartItem 之后的 sfFeedFill，这里不再触发
     } catch (e) { }
     SF.warmP = null;
   })();
@@ -6552,12 +7310,19 @@ window.__sfWarmUp = sfWarmUp;
 window.__sfvOpen = sfvOpen;
 window.__sfvClose = sfvClose;
 
-setInterval(refreshPool, 30000);
+setInterval(function () { try { refreshPool(); } catch (e) { } try { sfLaunchWrite(); } catch (e) { } }, 30000);
+document.addEventListener('visibilitychange', function () {
+  try { if (document.visibilityState === 'hidden') sfLaunchWrite(); } catch (e) { }
+});
 setTimeout(function () { sfWarmUp(false); }, 0);
+/* 页面一活就先把「搜索」页那面推荐流铺上：原生播放器盖上来时它是背景，
+   关掉播放器就落在这里，不会是一片空页。 */
+try { recShow(true); } catch (e) { }
 /* 进「看视频」直接起原生刷剧第一集；带 query/hash 的深链保持原页面。
-   250ms 只是让页面脚本先跑完，榜单/缓存一到位就播，不再干等 750ms。 */
+   900ms：手机端原生 280ms 就会照开屏片单先起播，这一条只给桌面/兜底用。 */
 setTimeout(function () {
   try {
+    if (window.__dfzAutoHandled) return;
     if (location.search || location.hash) return;
     if (document.body.classList.contains('detail-on')) return;
     if (document.body.classList.contains('sf-full')) return;

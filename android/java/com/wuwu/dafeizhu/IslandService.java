@@ -40,6 +40,9 @@ public class IslandService extends Service {
     private WindowManager wm;
     private MusicIsland island;
     private WindowManager.LayoutParams lp;
+    private DshIsland dshIsland;
+    private WindowManager.LayoutParams dshLp;
+    private long lastPing;
     private MediaSession session;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long emptySince;
@@ -111,20 +114,34 @@ public class IslandService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CH)
                 : new Notification.Builder(this);
+
+        boolean music = NowPlaying.alive();
+        boolean dsh = DshWork.isWorking();
+        String title, text;
+        if (music) {
+            title = NowPlaying.title;
+            text = NowPlaying.artist;
+        } else {
+            title = "大肥猪";
+            text = "后台运行中";
+        }
+
         b.setSmallIcon(getApplicationInfo().icon)
-                .setContentTitle(NowPlaying.title.isEmpty() ? "灵动岛已开启" : NowPlaying.title)
-                .setContentText(NowPlaying.title.isEmpty() ? "播放音乐时显示在屏幕顶部" : NowPlaying.artist)
+                .setContentTitle(title)
+                .setContentText(text)
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(this, 0,
                         new Intent(this, RoomWebActivity.class),
-                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
-                .addAction(android.R.drawable.ic_media_previous, "上一首", pi(ACT_PREV))
-                .addAction(NowPlaying.playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
-                        NowPlaying.playing ? "暂停" : "播放", pi(ACT_TOGGLE))
-                .addAction(android.R.drawable.ic_media_next, "下一首", pi(ACT_NEXT));
-        if (art != null) b.setLargeIcon(art);
-        if (session != null) {
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        if (music) {
+            b.addAction(android.R.drawable.ic_media_previous, "上一首", pi(ACT_PREV))
+                    .addAction(NowPlaying.playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                            NowPlaying.playing ? "暂停" : "播放", pi(ACT_TOGGLE))
+                    .addAction(android.R.drawable.ic_media_next, "下一首", pi(ACT_NEXT));
+        }
+        if (art != null && music) b.setLargeIcon(art);
+        if (music && session != null) {
             try {
                 b.setStyle(new Notification.MediaStyle()
                         .setMediaSession(session.getSessionToken())
@@ -171,7 +188,8 @@ public class IslandService extends Service {
                         .build());
             } catch (Throwable ignored) {}
         }
-        String key = NowPlaying.title + "|" + NowPlaying.artist + "|" + NowPlaying.playing;
+        String key = NowPlaying.title + "|" + NowPlaying.artist + "|" + NowPlaying.playing
+                + "|" + NowPlaying.alive() + "|" + DshWork.isWorking() + "|" + DshWork.title();
         if (!key.equals(metaKey)) {
             metaKey = key;
             try {
@@ -240,7 +258,7 @@ public class IslandService extends Service {
     private void addIsland() {
         if (island != null || wm == null || !canOverlay()) return;
         lp = new WindowManager.LayoutParams(
-                Ui.dp(this, 208), Ui.dp(this, 42),
+                Ui.dp(this, 156), Ui.dp(this, 42),
                 Build.VERSION.SDK_INT >= 26
                         ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                         : WindowManager.LayoutParams.TYPE_PHONE,
@@ -259,17 +277,81 @@ public class IslandService extends Service {
         }
     }
 
+    /** 音乐胶囊：有人放歌且不是音乐页自己在眼前时挂上。 */
+    private void syncMusicIsland() {
+        // 只走系统：不再画自绘的音乐岛
+        boolean show = false;
+        if (show && island == null) addIsland();
+        if (!show && island != null) removeIsland();
+        if (island != null) island.syncNow();
+    }
+
     private void removeIsland() {
         if (island == null) return;
         try { wm.removeView(island); } catch (Throwable ignored) {}
         island = null;
     }
 
+    /** DSH 干活胶囊；音乐胶囊在的时候往下让一格，两个都看得见。 */
+    private void syncDshIsland() {
+        // 只走系统：DSH 干活状态用系统通知，不再画自绘岛
+        boolean show = false;
+        if (show && dshIsland == null) addDshIsland();
+        if (!show && dshIsland != null) removeDshIsland();
+        if (dshIsland == null) return;
+        dshIsland.syncNow();
+        int y = statusBarHeight() + Ui.dp(this, 6);
+        boolean music = (island != null && island.isShownNow())
+                || (NowPlaying.alive() && !NowPlaying.suppressed());
+        if (music) y += Ui.dp(this, 48);
+        if (dshLp.y != y) {
+            dshLp.y = y;
+            try { wm.updateViewLayout(dshIsland, dshLp); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void addDshIsland() {
+        if (dshIsland != null || wm == null || !canOverlay()) return;
+        dshLp = new WindowManager.LayoutParams(
+                Ui.dp(this, 216), Ui.dp(this, 40),
+                Build.VERSION.SDK_INT >= 26
+                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                        : WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        dshLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        dshLp.y = statusBarHeight() + Ui.dp(this, 6)
+                + ((island != null && island.isShownNow()) || (NowPlaying.alive() && !NowPlaying.suppressed())
+                ? Ui.dp(this, 48) : 0);
+        try {
+            dshIsland = new DshIsland(this, wm, dshLp);
+            wm.addView(dshIsland, dshLp);
+        } catch (Throwable t) {
+            dshIsland = null;
+        }
+    }
+
+    private void removeDshIsland() {
+        if (dshIsland == null) return;
+        try { wm.removeView(dshIsland); } catch (Throwable ignored) {}
+        dshIsland = null;
+    }
+
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            long now = System.currentTimeMillis();
+            if (NowPlaying.web && NowPlaying.alive() && now - lastPing > 900) {
+                lastPing = now;
+                NowPlaying.ping();   // 页面藏起来后定时器会懒：原生每秒敲一下，进度和胶囊不过期
+            }
             refreshArt();
             refreshMeta();   // 界面交给系统：MediaSession 一活，HyperOS 自己出灵动岛/媒体卡
-            if (NowPlaying.alive()) {
+            syncMusicIsland();
+            syncDshIsland();
+            if (NowPlaying.alive() || DshWork.showing()) {
                 emptySince = 0;
             } else {
                 if (emptySince == 0) emptySince = System.currentTimeMillis();
@@ -295,6 +377,7 @@ public class IslandService extends Service {
         ui.removeCallbacksAndMessages(null);
         pool.shutdownNow();
         removeIsland();
+        removeDshIsland();
         try { if (session != null) { session.setActive(false); session.release(); } } catch (Throwable ignored) {}
         super.onDestroy();
     }

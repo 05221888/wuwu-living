@@ -45,6 +45,71 @@ final class HgStream {
 
     private static final java.util.Map<String, File> FILES = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * 「边下边解边播」的成品：文件已经按最终长度建好，但只有前面一段是解密好的。
+     * 读取时若碰到还没解到的字节，就在这里等（最多等到超时），
+     * 而不是让播放器读到一堆 0 或直接 EOF —— 那正是「第二集播一半黑屏」的来源。
+     */
+    static final class Feed {
+        final File file;
+        final long total;
+        volatile long readyEnd = 0;       // [0, readyEnd) 已经解密完成，可以直接读
+        volatile boolean complete = false;
+        volatile String error = null;
+        /** 播放器读到这里发现还没解：叫醒原生任务去补下载（预取停在半路时用）。 */
+        volatile Runnable onDemand = null;
+        private final Object lock = new Object();
+
+        Feed(File file, long total, boolean complete) {
+            this.file = file;
+            this.total = Math.max(0, total);
+            if (complete) { this.readyEnd = this.total; this.complete = true; }
+        }
+
+        void markReady(long end) {
+            synchronized (lock) {
+                if (end > readyEnd) readyEnd = Math.min(total, end);
+                lock.notifyAll();
+            }
+        }
+
+        void markComplete() {
+            synchronized (lock) {
+                readyEnd = total;
+                complete = true;
+                lock.notifyAll();
+            }
+        }
+
+        void fail(String msg) {
+            synchronized (lock) {
+                error = msg == null ? "下载中断" : msg;
+                lock.notifyAll();
+            }
+        }
+
+        /** 等到 pos 之前的字节都解密好；超时返回 false（调用方关连接，让播放器重连）。 */
+        boolean await(long pos, long timeoutMs) {
+            long deadline = System.currentTimeMillis() + Math.max(0, timeoutMs);
+            synchronized (lock) {
+                while (readyEnd <= pos) {
+                    if (complete || error != null) return readyEnd > pos;
+                    long left = deadline - System.currentTimeMillis();
+                    if (left <= 0) return false;
+                    try { lock.wait(Math.min(left, 500)); } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+
+        boolean isComplete() { return complete; }
+    }
+
+    private static final java.util.Map<String, Feed> FEEDS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static ServerSocket server;
     private static int port = 0;
     // 以前固定 4 条线程：MediaPlayer 换集时会留下几条空闲连接，每条都要在读请求行上
@@ -153,12 +218,70 @@ final class HgStream {
     static Ready register(File file, String quality) {
         String token = Long.toHexString(System.nanoTime()) + Integer.toHexString((int) (Math.random() * 0xFFFF));
         FILES.put(token, file);
+        FEEDS.put(token, new Feed(file, file.length(), true));
         lastFile = file;
         try { probeSize(file); } catch (Exception ignore) {}
         return new Ready(token, file, file.length(), quality == null ? "" : quality);
     }
 
+    /**
+     * 登记一条「还在长」的流：长度按最终值算，读取时按 Feed.readyEnd 等数据。
+     * 必须在文件已经 setLength(total)、且首段已解密后调用。
+     */
+    static Ready registerGrowing(File file, long total, String quality) {
+        String token = Long.toHexString(System.nanoTime()) + Integer.toHexString((int) (Math.random() * 0xFFFF));
+        Feed feed = new Feed(file, total, false);
+        FILES.put(token, file);
+        FEEDS.put(token, feed);
+        lastFile = file;
+        try { probeSize(file); } catch (Exception ignore) {}
+        return new Ready(token, file, total, quality == null ? "" : quality);
+    }
+
+    static Feed feedOf(String token) { return token == null ? null : FEEDS.get(token); }
+
+    static Feed feedForUrl(String url) {
+        String tok = tokenOf(url);
+        return tok == null ? null : FEEDS.get(tok);
+    }
+
+    /** 这个本机地址背后是不是已经完整落地（完整才能直接 file:// 播）。 */
+    static boolean isComplete(String url) {
+        Feed f = feedForUrl(url);
+        return f != null && f.complete;
+    }
+
+    private static String tokenOf(String url) {
+        if (url == null) return null;
+        try {
+            int i = url.indexOf("127.0.0.1");
+            if (i < 0) return null;
+            int slash = url.indexOf('/', i + 9);
+            if (slash < 0) return null;
+            String tok = url.substring(slash + 1);
+            int q = tok.indexOf('?');
+            if (q >= 0) tok = tok.substring(0, q);
+            return tok;
+        } catch (Throwable e) { return null; }
+    }
+
     static File fileOf(String token) { return FILES.get(token); }
+
+    /**
+     * 从本机播放地址反查解密好的文件。播放器优先直接放文件，走 http 那条路
+     * 会让系统解析器用「流式」分支，小米 Android 10 的 libmmparser 在这条分支上
+     * 解析带 colr 的 mp4 会直接 SIGSEGV（media.extractor 死掉，播放器白屏且不回错）。
+     */
+    static File fileForUrl(String url) {
+        String tok = tokenOf(url);
+        if (tok == null) return null;
+        File f = FILES.get(tok);
+        Feed feed = FEEDS.get(tok);
+        // 还在边下边解的流不能给 file://：播放器会读到文件尾部还没写的 0，
+        // 必须走本机 HTTP，由 Feed.await 等数据。
+        if (feed != null && !feed.complete) return null;
+        return (f != null && f.exists()) ? f : null;
+    }
 
     /* 播放器正在播 / 已经排队等着播的片子，钉住不让缓存淘汰删。
        删掉的后果不是「重新取一下」而是本机服务 404，MediaPlayer 会卡在那儿
@@ -183,6 +306,21 @@ final class HgStream {
     }
 
     static boolean pinned(File f) { return f != null && PIN.contains(f.getAbsolutePath()); }
+
+    /** 文件已经删了：把 FILES/FEEDS/PIN 里的残留一起清掉，别让地址还指向空文件。 */
+    static void forget(File f) {
+        if (f == null) return;
+        String path = f.getAbsolutePath();
+        java.util.Iterator<java.util.Map.Entry<String, File>> it = FILES.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<String, File> e = it.next();
+            if (path.equals(e.getValue().getAbsolutePath())) {
+                FEEDS.remove(e.getKey());
+                it.remove();
+            }
+        }
+        PIN.remove(path);
+    }
 
     /** 起本机监听（幂等）。只绑 127.0.0.1，外网碰不到。 */
     static synchronized int ensure(Context ctx) throws IOException {
@@ -245,6 +383,7 @@ final class HgStream {
             int q = token.indexOf('?');
             if (q >= 0) token = token.substring(0, q);
             File f = FILES.get(token);
+            Feed feed = FEEDS.get(token);
             android.util.Log.d("DFZSTREAM", "req " + method + " " + token + " range=" + range
                     + " found=" + (f != null && f.exists()) + " size=" + (f == null ? -1 : f.length()));
 
@@ -260,7 +399,7 @@ final class HgStream {
                 return;
             }
 
-            long total = f.length();
+            long total = feed != null ? feed.total : f.length();
             long start = 0, end = total - 1;
             boolean partial = false;
             if (range != null && range.startsWith("bytes=")) {
@@ -278,7 +417,24 @@ final class HgStream {
                     } catch (NumberFormatException ignored) { }
                 }
             }
-            long len = end - start + 1;
+            // 还没解到的位置：等一会儿（最多 20 秒）。等不到就回 503 让播放器重连，
+            // 绝不把 0 字节或半截文件喂给它。
+            if (!"HEAD".equalsIgnoreCase(method) && feed != null && start < total) {
+                if (feed.readyEnd <= start && feed.onDemand != null) {
+                    try { feed.onDemand.run(); } catch (Throwable ignored) { }
+                }
+                if (!feed.await(start, 20000)) {
+                    byte[] body = "wait".getBytes("UTF-8");
+                    out.write(("HTTP/1.1 503 Service Unavailable\r\nContent-Length: " + body.length
+                            + "\r\nRetry-After: 1\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n")
+                            .getBytes("ISO-8859-1"));
+                    out.write(body);
+                    out.flush();
+                    s.close();
+                    return;
+                }
+            }
+            long len = Math.max(0, end - start + 1);
             StringBuilder head = new StringBuilder();
             head.append(partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
             head.append("Content-Type: video/mp4\r\n");
@@ -313,6 +469,19 @@ final class HgStream {
                     byte[] buf = new byte[65536];
                     long left = len;
                     while (left > 0) {
+                        // 正在长的文件：这一块还没解出来就等，等到再发。
+                        // ★ 要等到「这一块的最后一个字节」ready，而不是只等开头：
+                        //   否则最后 64KB 会伸进还没解密的区域，播放器读到 0，
+                        //   表现就是 Invalid NAL length / 花屏。
+                        if (feed != null) {
+                            long pos = start + (len - left);
+                            int want = (int) Math.min(buf.length, left);
+                            long need = pos + want - 1;
+                            if (feed.readyEnd <= need && feed.onDemand != null) {
+                                try { feed.onDemand.run(); } catch (Throwable ignored) { }
+                            }
+                            if (!feed.await(need, 20000)) break;
+                        }
                         int want = (int) Math.min(buf.length, left);
                         int n = fis.read(buf, 0, want);
                         if (n <= 0) break;

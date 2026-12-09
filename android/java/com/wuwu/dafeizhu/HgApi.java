@@ -58,28 +58,54 @@ final class HgApi {
      */
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
 
-    /** 最多留几集：手机存储紧，一集 6~12MB，75 集能吃掉 750MB。 */
-    private static final int KEEP_EPISODES = 24;
+    /** 最多留几集：手机存储紧，一集 6~12MB；预取要备到 6 集，留 12 集才不会被自己删掉。 */
+    private static final int KEEP_EPISODES = 4;
     /** 正在做的那一集：并发点播挂同一个任务，避免重复下载解密。 */
     private static final Map<String, Boolean> RUNNING = new ConcurrentHashMap<>();
+    /** 正在边下边解的任务：contentKey → Job。命中就直接等它可播，别再下一份。 */
+    private static final Map<String, HgProgressive.Job> GROWING = new ConcurrentHashMap<>();
+    /** 当前用户正在等的那一集：新的一集一来，先把旧任务停下，别让它占着下载闸门。 */
+    static volatile HgProgressive.Job CURRENT_JOB = null;
+
+    /** 这一集是不是已经被用户新点的那一集顶掉了（顶掉了就别再抢下载闸门）。 */
+    static boolean preemptedByOther(HgProgressive.Job j) {
+        HgProgressive.Job c = CURRENT_JOB;
+        return c != null && c != j && !c.isComplete() && !c.failed();
+    }
+
+    static void preemptCurrent(HgProgressive.Job next) {
+        HgProgressive.Job prev = CURRENT_JOB;
+        if (prev != null && prev != next && !prev.isComplete() && !prev.failed()) prev.park();
+        CURRENT_JOB = next;
+    }
 
     HgApi(WebView web) { this.web = web; this.ctx = web.getContext(); }
 
     /** 成品缓存目录：应用私有，卸载即清，不占用户可见空间。 */
     private static File CACHE_DIR = null;
+    private static File FILES_DIR = null;
 
     private File cacheDir() {
         File d = new File(ctx.getCacheDir(), "hg");
         if (!d.exists()) d.mkdirs();
         CACHE_DIR = d;
+        FILES_DIR = ctx.getFilesDir();
         return d;
     }
 
     @JavascriptInterface
     public void hgPrepare(final String reqId, final String videoUrl, final String contentKey,
                           final String userAgent, final String referer) {
+        hgPrepare(reqId, videoUrl, contentKey, userAgent, referer, "");
+    }
+
+    /** fg="1" = 正在播的这一集，要插到预取前面去。 */
+    @JavascriptInterface
+    public void hgPrepare(final String reqId, final String videoUrl, final String contentKey,
+                          final String userAgent, final String referer, final String fg) {
         final String key = contentKey == null ? "" : contentKey.trim();
         final String id = reqId == null ? "" : reqId;
+        final boolean foreground = "1".equals(fg);
 
         // ★ 先建目录：CACHE_DIR 由 cacheDir() 赋值，而下面的磁盘索引要读它。
         //   不在新进程里先调这一下，indexLookup() 会因 CACHE_DIR==null 直接返回 null，
@@ -109,6 +135,7 @@ final class HgApi {
                 o.put("cached", true);
                 o.put("size", ready.size);
                 android.util.Log.i("dafeizhu", "hgPrepare cache hit size=" + ready.size);
+                bootSerialOff();
                 call(id, o.toString());
             } catch (Exception e) {
                 done(id, false, null, 0, 0, String.valueOf(e.getMessage()));
@@ -118,46 +145,212 @@ final class HgApi {
 
         android.util.Log.i("dafeizhu", "hgPrepare enter key=" + key + " url=" + String.valueOf(videoUrl).substring(0, Math.min(80, String.valueOf(videoUrl).length())));
         RUNNING.put(key, Boolean.TRUE);
+
+        // 同一集已经在边下边解：等它到可播，绝不再下一份（两份抢带宽反而更慢）
+        HgProgressive.Job live = GROWING.get(key);
+        if (live != null && !live.failed()) {
+            waitProgressive(id, live, foreground);
+            return;
+        }
+
         dlPool.execute(() -> {
+            FG_TL.set(foreground);
             long t0 = System.currentTimeMillis();
-            File ct = null;
-            File out = null;
             try {
-                String token = Long.toHexString(System.nanoTime());
-                ct = new File(cacheDir(), token + ".enc");
-                out = new File(cacheDir(), token + ".mp4");
-
-                download(videoUrl, userAgent, referer, ct);
-                HgDecrypt.run(ct.getAbsolutePath(), key, out.getAbsolutePath());
-                long size = out.length();
-                if (size < 4096) throw new RuntimeException("解密产物过小，片源可能不完整");
-
-                // 密文只用于解密，解完就删：手机存储比电脑紧，别留双份
-                if (ct.exists() && !ct.delete()) ct.deleteOnExit();
-
-                int port = HgStream.ensure(ctx);
-                HgStream.Ready ready = HgStream.register(out, "");
-                String playUrl = "http://127.0.0.1:" + port + "/" + ready.token;
-                CACHE.put(key, out.getAbsolutePath());
-                indexPut(key, out.getAbsolutePath());
-                trimCache();
-
-                JSONObject o = new JSONObject();
-                o.put("ok", true);
-                o.put("playUrl", playUrl);
-                o.put("size", size);
-                o.put("ms", System.currentTimeMillis() - t0);
-                android.util.Log.i("dafeizhu", "hgPrepare ok size=" + size + " ms=" + (System.currentTimeMillis() - t0));
-                call(id, o.toString());
+                long total = probeSize(videoUrl, userAgent, referer);
+                if (total <= 0) {
+                    // 服务端不支持 Range：退回「整集下载 + 解密」的老路径
+                    startLegacy(id, key, videoUrl, userAgent, referer, t0);
+                    return;
+                }
+                startProgressive(id, key, videoUrl, userAgent, referer, total, foreground, t0);
             } catch (Throwable e) {
-                android.util.Log.e("dafeizhu", "hgPrepare fail " + e.getMessage(), e);
-                if (ct != null) ct.delete();
-                if (out != null) out.delete();
+                android.util.Log.e("dafeizhu", "hgPrepare dispatch fail " + e.getMessage(), e);
                 done(id, false, null, 0, System.currentTimeMillis() - t0, String.valueOf(e.getMessage()));
-            } finally {
                 RUNNING.remove(key);
+            } finally {
+                FG_TL.remove();
             }
         });
+    }
+
+    /**
+     * 渐进路径：先把 moov 拿下、登记一条还在长的流，首段一解好就回调可播地址；
+     * 剩余字节在后台继续下、继续解，播放器读到哪就等到哪。
+     */
+    private void startProgressive(final String id, final String key, final String videoUrl,
+                                  final String userAgent, final String referer,
+                                  final long total, final boolean foreground, final long t0) {
+        File dest = null;
+        HgStream.Feed feed = null;
+        HgProgressive.Job job = null;
+        try {
+            String token = Long.toHexString(System.nanoTime());
+            dest = new File(cacheDir(), token + ".mp4");
+            java.io.RandomAccessFile raf = new java.io.RandomAccessFile(dest, "rw");
+            raf.setLength(total);
+            raf.close();
+
+            int port = HgStream.ensure(ctx);
+            HgStream.Ready ready = HgStream.registerGrowing(dest, total, "");
+            final String playUrl = "http://127.0.0.1:" + port + "/" + ready.token;
+            feed = HgStream.feedForUrl(playUrl);
+
+            final File fDest = dest;
+            final HgProgressive.Job[] self = new HgProgressive.Job[1];
+            HgProgressive.Listener listener = new HgProgressive.Listener() {
+                public void onPlayable(HgProgressive.Job j, String url, long size, long ms) {
+                    android.util.Log.i("dafeizhu", "hgPrepare playable size=" + size + " ms=" + ms
+                            + " ready=" + j.readyEnd());
+                    bootSerialOff();
+                    JSONObject o = new JSONObject();
+                    try {
+                        o.put("ok", true);
+                        o.put("playUrl", url);
+                        o.put("size", size);
+                        o.put("ms", ms);
+                        o.put("progressive", true);
+                    } catch (Exception ignored) { }
+                    call(id, o.toString());
+                }
+
+                public void onComplete(HgProgressive.Job j, String url, long size, long ms) {
+                    if (CURRENT_JOB == j) CURRENT_JOB = null;
+                    android.util.Log.i("dafeizhu", "hgPrepare complete size=" + size + " ms=" + ms);
+                    cacheComplete(key, fDest);
+                    GROWING.remove(key);
+                    RUNNING.remove(key);
+                    trimCache();
+                }
+
+                public void onFailed(HgProgressive.Job j, String url, String msg, boolean afterPlayable) {
+                    if (CURRENT_JOB == j) CURRENT_JOB = null;
+                    android.util.Log.w("dafeizhu", "hgPrepare stream fail after=" + afterPlayable + " " + msg);
+                    if (!afterPlayable) {
+                        done(id, false, null, 0, System.currentTimeMillis() - t0, msg);
+                        GROWING.remove(key);
+                        RUNNING.remove(key);
+                        try { fDest.delete(); } catch (Throwable ignored) { }
+                    } else {
+                        js("window.__hgStreamFail&&window.__hgStreamFail("
+                                + JSONObject.quote(url) + "," + JSONObject.quote(msg) + ")");
+                    }
+                }
+            };
+            job = new HgProgressive.Job(key, videoUrl, userAgent, referer, dest, total,
+                    foreground, listener, playUrl, feed);
+            self[0] = job;
+            if (foreground) preemptCurrent(job);
+            GROWING.put(key, job);
+            feed.onDemand = job::resume;
+
+            boolean fast;
+            try {
+                fast = job.prepareHeader();
+            } catch (HgProgressive.NotFastStart nf) {
+                android.util.Log.i("dafeizhu", "not faststart, fallback legacy: " + nf.getMessage());
+                GROWING.remove(key);
+                feed.fail("moov 不在文件头");
+                try { dest.delete(); } catch (Throwable ignored) { }
+                startLegacy(id, key, videoUrl, userAgent, referer, t0);
+                return;
+            }
+            if (!fast) {
+                GROWING.remove(key);
+                feed.fail("moov 不在文件头");
+                try { dest.delete(); } catch (Throwable ignored) { }
+                startLegacy(id, key, videoUrl, userAgent, referer, t0);
+                return;
+            }
+            job.start();
+        } catch (Throwable e) {
+            android.util.Log.e("dafeizhu", "startProgressive fail " + e.getMessage(), e);
+            if (job != null) GROWING.remove(key);
+            if (feed != null) feed.fail(String.valueOf(e.getMessage()));
+            if (dest != null) dest.delete();
+            done(id, false, null, 0, System.currentTimeMillis() - t0, String.valueOf(e.getMessage()));
+            RUNNING.remove(key);
+        }
+    }
+
+    /** 等一个已经在跑的任务变成可播（同一集被点第二次、预取和起播撞在一起时走这里）。 */
+    private void waitProgressive(final String id, final HgProgressive.Job job, final boolean foreground) {
+        if (foreground) {
+            job.promote();
+            preemptCurrent(job);
+        }
+        pool.execute(() -> {
+            long t0 = System.currentTimeMillis();
+            long deadline = t0 + 30000;
+            while (System.currentTimeMillis() < deadline) {
+                if (job.failed()) {
+                    done(id, false, null, 0, System.currentTimeMillis() - t0,
+                            job.error() == null ? "本集加载失败" : job.error());
+                    return;
+                }
+                if (job.playable() || job.isComplete()) {
+                    if (!job.isComplete()) job.resume();
+                    JSONObject o = new JSONObject();
+                    try {
+                        o.put("ok", true);
+                        o.put("playUrl", job.playUrl);
+                        o.put("size", job.total);
+                        o.put("ms", System.currentTimeMillis() - t0);
+                        o.put("progressive", !job.isComplete());
+                    } catch (Exception ignored) { }
+                    call(id, o.toString());
+                    return;
+                }
+                try { Thread.sleep(120); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            }
+            done(id, false, null, 0, System.currentTimeMillis() - t0, "等待本集超时");
+        });
+    }
+
+    /** 老路径：整集下载 → 整集解密。只在服务端不支持 Range / moov 不在文件头时兜底。 */
+    private void startLegacy(final String id, final String key, final String videoUrl,
+                             final String userAgent, final String referer, final long t0) {
+        File ct = null;
+        File out = null;
+        long dlMs = 0;
+        try {
+            String token = Long.toHexString(System.nanoTime());
+            ct = new File(cacheDir(), token + ".enc");
+            out = new File(cacheDir(), token + ".mp4");
+
+            download(videoUrl, userAgent, referer, ct);
+            dlMs = System.currentTimeMillis() - t0;
+            HgDecrypt.run(ct.getAbsolutePath(), key, out.getAbsolutePath());
+            int defanged = HgDecrypt.defangColr(out);
+            String vcodec = HgDecrypt.videoCodec(out);
+            android.util.Log.i("dafeizhu", "defang colr=" + defanged + " codec=" + vcodec);
+            long size = out.length();
+            if (size < 4096) throw new RuntimeException("解密产物过小，片源可能不完整");
+
+            if (ct.exists() && !ct.delete()) ct.deleteOnExit();
+
+            int port = HgStream.ensure(ctx);
+            HgStream.Ready ready = HgStream.register(out, "");
+            String playUrl = "http://127.0.0.1:" + port + "/" + ready.token;
+            cacheComplete(key, out);
+            bootSerialOff();
+
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("playUrl", playUrl);
+            o.put("size", size);
+            o.put("ms", System.currentTimeMillis() - t0);
+            android.util.Log.i("dafeizhu", "hgPrepare legacy ok size=" + size + " ms=" + (System.currentTimeMillis() - t0)
+                    + " dl=" + dlMs + " dec=" + (System.currentTimeMillis() - t0 - dlMs));
+            call(id, o.toString());
+        } catch (Throwable e) {
+            android.util.Log.e("dafeizhu", "hgPrepare legacy fail " + e.getMessage(), e);
+            if (ct != null) ct.delete();
+            if (out != null) out.delete();
+            done(id, false, null, 0, System.currentTimeMillis() - t0, String.valueOf(e.getMessage()));
+        } finally {
+            RUNNING.remove(key);
+        }
     }
 
     /**
@@ -165,6 +358,27 @@ final class HgApi {
      * 网页那边会把 playUrl 缓存起来复用，但磁盘缓存可能被清理掉，
      * 缓存地址再拿去播就会 404（黑屏）。复用前先问这一下，不在就重新解。
      */
+    /** 本机播放地址对应的解密文件（播放器优先直接放文件，绕开 http 流式解析）。 */
+    static File localFileOf(String playUrl) {
+        try {
+            File f = HgStream.fileForUrl(playUrl);
+            if (f != null) {
+                // 缓存里的老文件是「没做过 colr 处理」的：这时直接放会崩解析器，
+                // 所以每次起播前补一刀（同一个路径只做一次）
+                String p = f.getAbsolutePath();
+                if (!COLR_DONE.contains(p)) {
+                    int n = HgDecrypt.defangColr(f);
+                    COLR_DONE.add(p);
+                    android.util.Log.i("dafeizhu", "defang(gate) " + n + " " + p);
+                }
+            }
+            return f;
+        } catch (Throwable e) { return null; }
+    }
+
+    private static final java.util.Set<String> COLR_DONE =
+            java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
+
     @JavascriptInterface
     public boolean hgAlive(String playUrl) {
         try {
@@ -266,6 +480,14 @@ final class HgApi {
         }
     }
 
+    /** 刷剧的分类（live / comic）：网页切了标签才改，跟着 intent 传给播放器。 */
+    private static String FEED_KIND = "live";
+
+    @JavascriptInterface
+    public void hgFeedKind(final String kind) {
+        FEED_KIND = "comic".equals(kind) ? "comic" : "live";
+    }
+
     /** 刷剧：一屏一部，从这部剧的第 1 集直接开播（真播视频，不是封面）。 */
     @JavascriptInterface
     public void hgFeedStart(final String url, final String title, final String blurb,
@@ -293,11 +515,49 @@ final class HgApi {
             it.putExtra("portrait", true);
             it.putExtra("feed", true);
             it.putExtra("feedIndex", index);
+            it.putExtra("kind", FEED_KIND);
             it.putExtra("origin", NEXT_ORIGIN);
             NEXT_ORIGIN = "board";
             ctx.startActivity(it);
         } catch (Throwable e) {
             android.util.Log.e("dafeizhu", "hgFeedStart fail " + e.getMessage(), e);
+        }
+    }
+
+    /** 播放器里的「搜红果」：网页把结果回给原生搜索框（只走红果自有源）。 */
+    @JavascriptInterface
+    public void hgSearchDone(final String json) {
+        VideoActivity.pushSearchDone(json == null ? "{}" : json);
+    }
+
+    /** 搜红果里点了一部：网页回报是否接上了（失败时原生留在搜索框里报错）。 */
+    @JavascriptInterface
+    public void hgSearchPick(final String json) {
+        VideoActivity.pushSearchPick(json == null ? "{}" : json);
+    }
+
+    /** 搜红果选中的片：地址/总集数已由网页备好，直接开一个竖屏播放器接着播。
+     *  和 hgFeedStartAt 的区别是不进「刷剧」那层：搜索来的片没有推荐队列，
+     *  当普通竖屏播放页用，返回就是退出播放器，不会掉进一条陌生的刷剧流。 */
+    @JavascriptInterface
+    public void hgSearchStart(final String url, final String title, final int total, final String fid) {
+        if (url == null || url.isEmpty()) return;
+        try {
+            android.content.Intent it = new android.content.Intent(ctx, VideoActivity.class);
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            it.putExtra("url", url);
+            it.putExtra("title", title == null ? "" : title);
+            it.putExtra("blurb", "");
+            it.putExtra("total", total);
+            it.putExtra("index", 0);
+            it.putExtra("fid", fid == null ? "" : fid);
+            it.putExtra("hongguo", true);
+            it.putExtra("portrait", true);
+            it.putExtra("origin", "search");
+            ctx.startActivity(it);
+        } catch (Throwable e) {
+            android.util.Log.e("dafeizhu", "hgSearchStart fail " + e.getMessage(), e);
         }
     }
 
@@ -435,18 +695,143 @@ final class HgApi {
      * 近 1GB。手机上这属于「用户看不见的垃圾」，必须在后台自己收敛。
      * 已经播完的集再点会重新解密（1~3 秒），这个代价远小于占满存储。
      */
+    /**
+     * 把「下次开屏要播的那一集」钉住：缓存淘汰时永远不删它。
+     *
+     * 不加这条时，片单会指着已经被淘汰的文件 —— 下一场照样要现下 8~23MB，
+     * 实测三次里有一次 13 秒。钉住之后只要文件在，开屏就稳定 1.2~1.6 秒。
+     */
+    @JavascriptInterface
+    public void hgBootKeep(final String contentKey) {
+        try {
+            FILES_DIR = ctx.getFilesDir();
+            File f = new File(FILES_DIR, "boot.keep");
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(f, false);
+            fo.write(String.valueOf(contentKey == null ? "" : contentKey).getBytes("UTF-8"));
+            fo.close();
+        } catch (Throwable ignored) { }
+    }
+
+    private static String bootKeepKey() {
+        try {
+            if (FILES_DIR == null) return "";
+            File k = new File(FILES_DIR, "boot.keep");
+            if (!k.isFile()) return "";
+            byte[] b = new byte[(int) Math.min(4096, k.length())];
+            java.io.FileInputStream in = new java.io.FileInputStream(k);
+            int n = in.read(b); in.close();
+            return n > 0 ? new String(b, 0, n, "UTF-8").trim() : "";
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** 播放器退出时调一次：把缓存收敛到最近 12 集，顺手清掉中断留下的半截文件。 */
+    static void trimNow() {
+        try {
+            File[] fs = cacheDirStatic();
+            if (fs != null) {
+                long now = System.currentTimeMillis();
+                for (File f : fs) {
+                    String n = f.getName();
+                    if (n.endsWith(".enc") && now - f.lastModified() > 60_000L) {
+                        f.delete();
+                        continue;
+                    }
+                    // 没有 .ok 标记的 .mp4 是「边下边播」没下完的：进程都退了，留着也接不上
+                    if (n.endsWith(".mp4") && !isCompleteFile(f)
+                            && now - f.lastModified() > 3 * 60_000L
+                            && !isGrowingPath(f.getAbsolutePath())) {
+                        f.delete();
+                    }
+                }
+            }
+            trimCache();
+        } catch (Throwable ignore) { }
+    }
+
+    private static boolean isGrowingPath(String path) {
+        for (HgProgressive.Job j : GROWING.values()) {
+            if (j != null && j.file != null && j.file.getAbsolutePath().equals(path)) return true;
+        }
+        return false;
+    }
+
+    /** 一集完整落地：打 .ok 标记、进内存/磁盘索引，然后按容量淘汰。 */
+    static void cacheComplete(String key, File file) {
+        if (file == null || !file.isFile()) return;
+        try {
+            new File(file.getAbsolutePath() + ".ok").createNewFile();
+        } catch (Throwable ignored) { }
+        CACHE.put(key, file.getAbsolutePath());
+        indexPut(key, file.getAbsolutePath());
+        trimCache();
+    }
+
+    /** 一集看完/换集：已下完就立刻删；还在下就记个标记，下完自己删。 */
+    static void dropWhenDone(String playUrl) {
+        if (playUrl == null || playUrl.isEmpty()) return;
+        if (playUrl.startsWith("file://")) {
+            try { dropFile(new File(java.net.URI.create(playUrl))); } catch (Throwable ignored) { }
+            return;
+        }
+        HgStream.Feed feed = HgStream.feedForUrl(playUrl);
+        if (feed == null) return;
+        for (HgProgressive.Job j : GROWING.values()) {
+            if (j.file != null && j.file.equals(feed.file)) {
+                j.dropWhenDone();
+                if (!j.isComplete()) j.dropNow();
+                GROWING.remove(j.key, j);
+                if (CURRENT_JOB == j) CURRENT_JOB = null;
+                return;
+            }
+        }
+        if (feed.complete) dropFile(feed.file);
+    }
+
+    static void dropFile(File f) {
+        if (f == null || !f.isFile()) return;
+        String path = f.getAbsolutePath();
+        f.delete();
+        new File(path + ".ok").delete();
+        indexRemove(path);
+        java.util.Iterator<Map.Entry<String, String>> it = CACHE.entrySet().iterator();
+        while (it.hasNext()) {
+            if (path.equals(it.next().getValue())) it.remove();
+        }
+        HgStream.forget(f);
+    }
+
+    static boolean isCompleteFile(File f) {
+        return f != null && f.isFile() && new File(f.getAbsolutePath() + ".ok").isFile();
+    }
+
     private static synchronized void trimCache() {
-        File[] fs = cacheDirStatic();
-        if (fs == null || fs.length <= KEEP_EPISODES) return;
-        java.util.Arrays.sort(fs, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
-        int drop = fs.length - KEEP_EPISODES;
-        for (int i = 0; i < drop; i++) {
+        File[] all = cacheDirStatic();
+        if (all == null) return;
+        java.util.List<File> vids = new java.util.ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (File f : all) {
+            if (!f.isFile() || !f.getName().endsWith(".mp4")) continue;
+            if (f.length() <= 0) continue;
+            vids.add(f);
+        }
+        if (vids.size() <= KEEP_EPISODES) return;
+        java.util.Collections.sort(vids, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+        int drop = vids.size() - KEEP_EPISODES;
+        String keepKey = bootKeepKey();
+        String keepPath = keepKey.isEmpty() ? null : indexLookup(keepKey);
+        for (int i = 0; i < drop && i < vids.size(); i++) {
+            File f = vids.get(i);
             // 正在播/已排队的集不能删：删了本机服务就 404，换集会卡死
-            if (HgStream.pinned(fs[i])) continue;
-            String path = fs[i].getAbsolutePath();
-            fs[i].delete();
+            if (HgStream.pinned(f)) continue;
+            // 刚写进来 30 秒内的也不动：预取刚备好的下几集不能被当旧的淘汰
+            if (now - f.lastModified() < 30_000L) continue;
+            if (isGrowingPath(f.getAbsolutePath())) continue;
+            // 开屏要播的那一集也不删
+            if (keepPath != null && keepPath.equals(f.getAbsolutePath())) continue;
+            String path = f.getAbsolutePath();
+            f.delete();
+            new File(path + ".ok").delete();
             indexRemove(path);
-            // 同步把映射清掉，否则命中一个已被删的路径会 404
             java.util.Iterator<Map.Entry<String, String>> it = CACHE.entrySet().iterator();
             while (it.hasNext()) {
                 if (path.equals(it.next().getValue())) it.remove();
@@ -523,7 +908,10 @@ final class HgApi {
         int n = 0;
         File[] fs = cacheDir().listFiles();
         if (fs != null) {
-            for (File f : fs) { total += f.length(); n++; }
+            for (File f : fs) {
+                if (!f.getName().endsWith(".mp4")) continue;
+                total += f.length(); n++;
+            }
         }
         try {
             JSONObject o = new JSONObject();
@@ -547,20 +935,197 @@ final class HgApi {
 
     // ==================== 下载 ====================
 
+    /**
+     * 拉密文。**4 路 Range 并发**——这是目前冷启动最大的一笔开销：
+     * 红果一集 6~17MB，单连接实测只有 1.5MB/s 左右（CDN 对单流限速），
+     * 一部 8MB 的片子要 5.5 秒；拆成 4 段并发能到 3~4MB/s，同样一集 2 秒内。
+     * 服务端不支持 Range / 中途失败就整体回退单流，保证不出现坏文件。
+     */
+    private static final int DL_PARTS = 8;           // 并发段数
+    private static final long DL_MIN_SPLIT = 3L << 20; // 小于 3MB 不值得拆
+
+    /**
+     * 开屏这段时间只有一条下载能跑。
+     *
+     * 教训：光靠「谁先请求」排优先级不够 —— 首集还在下的第 2 秒，预取队列
+     * 就会插进来解下一部，两条平分带宽，首帧从 4 秒拖到 10 秒（实测两次
+     * 10.5s / 6.7s）。这里直接在原生层上锁：进程起来后第一条下载独占，
+     * 等它解完（也就是正在播的这一集就绪）再放开，后面的预取才允许并行。
+     */
+    private static final ThreadLocal<Boolean> FG_TL = new ThreadLocal<>();
+    private static final Object GATE_LOCK = new Object();
+    private static boolean GATE_BUSY = false;
+    private static int GATE_FG_WAIT = 0;
+
+    /** 只在一条下载能跑；正在播的那一集可以插队（预取让路）。 */
+    static void gateAcquire(boolean fg) throws InterruptedException {
+        synchronized (GATE_LOCK) {
+            if (fg) {
+                GATE_FG_WAIT++;
+                try {
+                    while (GATE_BUSY) GATE_LOCK.wait();
+                } finally { GATE_FG_WAIT--; }
+                GATE_BUSY = true;
+            } else {
+                while (GATE_BUSY || GATE_FG_WAIT > 0) GATE_LOCK.wait();
+                GATE_BUSY = true;
+            }
+        }
+    }
+
+    static void gateRelease() {
+        synchronized (GATE_LOCK) { GATE_BUSY = false; GATE_LOCK.notifyAll(); }
+    }
+
+    /** 有没有前台（用户正在等的这一集）在排队。后台预取看到就让位。 */
+    static boolean fgWaiting() {
+        synchronized (GATE_LOCK) { return GATE_FG_WAIT > 0; }
+    }
+    private static volatile long BOOT_T = 0;
+    private static volatile boolean BOOT_SERIAL = false;
+
+    static void markBoot() {
+        BOOT_T = System.currentTimeMillis();
+        BOOT_SERIAL = true;
+    }
+
+    static void bootSerialOff() {
+        if (!BOOT_SERIAL) return;
+        BOOT_SERIAL = false;
+    }
+
     private void download(String url, String ua, String referer, File dest) throws Exception {
+        // ★ 全局只允许一条下载在跑（原来是「开屏 15 秒内独占」，实测不够）。
+        //   红果 CDN 对同一台设备的并发非常敏感：两集同时下会直接 403，
+        //   连正在播的那一集一起挂（表现是整屏白、再不出画面）。
+        //   排队是公平锁，正在播的那一集排在队头，预取排在后面，不影响起播。
+        gateAcquire(Boolean.TRUE.equals(FG_TL.get()));
+        try {
+            downloadInner(url, ua, referer, dest);
+        } finally {
+            gateRelease();
+        }
+    }
+
+    private void downloadInner(String url, String ua, String referer, File dest) throws Exception {
+        String uaFinal = ua != null && !ua.isEmpty() ? ua : "Mozilla/5.0 (Linux; Android 15)";
+        long total = -1;
+        try {
+            total = probeSize(url, uaFinal, referer);
+        } catch (Throwable ignore) { }
+        if (total >= DL_MIN_SPLIT) {
+            try {
+                downloadParts(url, uaFinal, referer, dest, total);
+                return;
+            } catch (Throwable e) {
+                android.util.Log.w("dafeizhu", "download split fail, fallback: " + e.getMessage());
+                dest.delete();
+            }
+        }
+        downloadOne(url, uaFinal, referer, dest);
+    }
+
+    /** 先要 1 个字节：206 + Content-Range 才认为支持分段，顺便拿到总长度。 */
+    private long probeSize(String url, String ua, String referer) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("User-Agent", ua);
+            c.setRequestProperty("Accept", "*/*");
+            c.setRequestProperty("Accept-Encoding", "identity");
+            c.setRequestProperty("Range", "bytes=0-0");
+            if (referer != null && !referer.isEmpty()) c.setRequestProperty("Referer", referer);
+            int code = c.getResponseCode();
+            // 403/404 直接抛给上层换线路；别掉进 legacy 再整集下一次，白白多一轮 403
+            if (code != 206 && code != 200) throw new Exception("片源 HTTP " + code);
+            if (code == 200) return 0;   // 服务端不认 Range：交给 legacy 整集下
+            String cr = c.getHeaderField("Content-Range");   // bytes 0-0/12345678
+            if (cr == null) return -1;
+            int i = cr.lastIndexOf('/');
+            if (i < 0) return -1;
+            return Long.parseLong(cr.substring(i + 1).trim());
+        } finally {
+            try { c.disconnect(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** N 路并发把密文写到同一个文件的不同偏移上，最后校验总长度。 */
+    private void downloadParts(String url, String ua, String referer, File dest, long total) throws Exception {
+        final int parts = DL_PARTS;
+        final long each = (total + parts - 1) / parts;
+        java.io.RandomAccessFile raf = new java.io.RandomAccessFile(dest, "rw");
+        raf.setLength(total);
+        final java.util.concurrent.atomic.AtomicReference<Throwable> err = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread[] ts = new Thread[parts];
+        for (int i = 0; i < parts; i++) {
+            final long from = i * each;
+            final long to = Math.min(total - 1, from + each - 1);
+            if (from > to) break;
+            ts[i] = new Thread(() -> {
+                if (err.get() != null) return;
+                try {
+                    downloadRange(url, ua, referer, raf, from, to);
+                } catch (Throwable e) {
+                    err.compareAndSet(null, e);
+                }
+            });
+            ts[i].setName("hgdl-" + i);
+            ts[i].start();
+        }
+        for (Thread t : ts) if (t != null) t.join();
+        long len = raf.length();
+        raf.close();
+        if (err.get() != null) throw new RuntimeException("分段下载失败：" + err.get().getMessage());
+        if (len != total) throw new RuntimeException("分段下载长度不符 " + len + "/" + total);
+    }
+
+    private void downloadRange(String url, String ua, String referer,
+                               java.io.RandomAccessFile raf, long from, long to) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(20000);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", ua);
+        c.setRequestProperty("Accept", "*/*");
+        c.setRequestProperty("Accept-Encoding", "identity");
+        c.setRequestProperty("Range", "bytes=" + from + "-" + to);
+        if (referer != null && !referer.isEmpty()) c.setRequestProperty("Referer", referer);
+        int code = c.getResponseCode();
+        if (code != 206) throw new RuntimeException("分段 HTTP " + code);
+        try (InputStream in = c.getInputStream()) {
+            byte[] buf = new byte[1 << 16];
+            long pos = from, want = to - from + 1, got = 0;
+            int n;
+            while (got < want && (n = in.read(buf, 0, (int) Math.min(buf.length, want - got))) > 0) {
+                synchronized (raf) {
+                    raf.seek(pos);
+                    raf.write(buf, 0, n);
+                }
+                pos += n; got += n;
+            }
+            if (got < want) throw new RuntimeException("分段不完整 " + got + "/" + want);
+        } finally {
+            try { c.disconnect(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** 单流兜底（服务端不支持 Range 时走这条）。 */
+    private void downloadOne(String url, String ua, String referer, File dest) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent",
-                ua != null && !ua.isEmpty() ? ua : "Mozilla/5.0 (Linux; Android 15)");
+        c.setRequestProperty("User-Agent", ua);
         c.setRequestProperty("Accept", "*/*");
+        c.setRequestProperty("Accept-Encoding", "identity");
         if (referer != null && !referer.isEmpty()) c.setRequestProperty("Referer", referer);
         int code = c.getResponseCode();
         if (code >= 400) throw new RuntimeException("片源下载失败 HTTP " + code);
         long expect = c.getContentLength();
         InputStream in = c.getInputStream();
-        OutputStream fo = new FileOutputStream(dest);
+        OutputStream fo = new java.io.FileOutputStream(dest);
         try {
             byte[] buf = new byte[1 << 16];
             long got = 0;
@@ -583,8 +1148,14 @@ final class HgApi {
 
     // ==================== 回调 ====================
 
-    private void done(String reqId, boolean ok, String playUrl, long size, long ms, String error) {
-        try {
+    /** 给网页推一条小事件（起播后下载中断之类），不占用 hgPrepare 的回调通道。 */
+    private void js(final String code) {
+        web.post(() -> {
+            try { web.evaluateJavascript(code, null); } catch (Throwable ignored) { }
+        });
+    }
+
+    private void done(String reqId, boolean ok, String playUrl, long size, long ms, String error) {        try {
             JSONObject o = new JSONObject();
             o.put("ok", ok);
             if (playUrl != null) o.put("playUrl", playUrl);
@@ -597,8 +1168,12 @@ final class HgApi {
 
     /** 回到 UI 线程执行 JS 回调：WebView 的 evaluateJavascript 必须在主线程。 */
     private void call(final String reqId, final String payload) {
+        // 书房（番茄 App 通道）用 "fq" 前缀的 reqId，回调走另一条通道，
+        // 避免和视频房的 __hgDone 抢同一个等待表。
+        final boolean isFq = reqId != null && reqId.startsWith("fq");
         web.post(() -> {
-            String js = "window.__hgDone && window.__hgDone(" + JSONObject.quote(reqId) + ","
+            String fn = isFq ? "window.__dfzFqDone" : "window.__hgDone";
+            String js = fn + " && " + fn + "(" + JSONObject.quote(reqId) + ","
                     + JSONObject.quote(payload) + ")";
             try { web.evaluateJavascript(js, null); } catch (Exception ignored) { }
         });

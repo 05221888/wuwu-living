@@ -1,281 +1,883 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="bento">
 <head>
-<script>(function(){try{var k=localStorage.getItem("ww-theme")||"bento",r=document.documentElement;if(k==="classic")r.removeAttribute("data-theme");else r.setAttribute("data-theme",k);}catch(e){}})();</script>
+<script>(function(){try{var k=localStorage.getItem("ww-theme")||"bento",r=document.documentElement;r.setAttribute("data-theme",k);}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f3eee4">
+<meta name="theme-color" content="#f3ede2">
 <title>大肥猪</title>
 <link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-pig.png">
-<link rel="stylesheet" href="/assets/home-v5.css?v=5.7">
-<link rel="stylesheet" href="/assets/themes.css?v=2">
+<link rel="stylesheet" href="/assets/dfz-2.css?v=8">
 <style>
-  html,body{min-height:100%}
-  .page{padding:0 20px 40px}
-  .layout{display:block}
-  .directory{width:auto}
-  .top{padding:14px 0 16px;gap:10px;flex-wrap:nowrap}
-  .brand .seal{width:42px;height:42px}
-  .brand-text b{font-size:19px}
-  .brand-text i{font-size:10.5px}
-  .top-right{gap:8px}
-  .net{padding:7px 10px}
-  .clock b{font-size:15px}
-  .intro{margin:18px 0 20px;padding:0;display:block}
-  .intro h1{font-size:34px;line-height:1.16;margin:0 0 12px;letter-spacing:-.02em}
-  .intro h1 span{display:block}
-  .intro-copy{font-size:14px;line-height:1.7;margin:0 0 14px;max-width:none}
-  .intro-note{font-size:12.5px;margin:0}
-  .dir-head{margin:16px 0 8px}
-  .dir-head h2{font-size:15px}
-  .dir-meta{display:none}
-  .group-head h3{font-size:13px}
-  .room-row{padding:15px 16px;margin:0 0 12px;border-radius:22px;min-height:0;justify-content:center;align-items:stretch}
-  .room-row h3{font-size:19px}
-  .room-row .line{font-size:12.5px}
-  .fig b{font-size:26px}
-  .status em{font-size:11.5px}
-  .go{display:none}
-  .group{display:block}
-  .room-row{width:100%;box-sizing:border-box}
-  .room-row .room-main{flex:1 1 auto;min-width:0;gap:14px;align-items:center}
-  .room-row .room-copy{padding-left:2px}
-  .room-row .fig-wrap{display:none}
-  .fig-wrap{flex:none;margin-left:8px}
-  .foot-note{font-size:11.5px;color:var(--faint);text-align:center;padding:18px 0 6px}
-  .pet-thumb{width:52px;height:52px;object-fit:contain;flex:none;margin-right:2px;filter:drop-shadow(0 4px 8px rgba(150,80,60,.16))}
-  .room-row#petRow #petState{color:var(--faint)}
-  .room-row#petRow.on #petState{color:var(--accent)}
-  /* 桌宠大小：三档，往右是大，最大不超过 108dp */
-  .petsize{display:flex;align-items:center;gap:6px;margin:-2px 2px 12px;padding:0 2px}
-  .petsize[hidden]{display:none}
-  .petsize .lb{font-size:11.5px;color:var(--faint);letter-spacing:.06em}
-  .petsize button{font-size:12px;color:#6f685c;background:#fffdfa;border:1px solid rgba(27,24,19,.1);
-    border-radius:999px;padding:5px 13px;line-height:1.2;outline:none;-webkit-tap-highlight-color:transparent}
-  .petsize button.sel{background:linear-gradient(180deg,#ff7a45,#e9541f);border-color:transparent;color:#fff;font-weight:600}
-  .petsize button:focus,.petsize button:active{outline:none}
+/* ═══════════════════════════════════════════════════════════════════
+   大肥猪 · 客厅 4.0
+   色板、阴影、圆角全部来自 dfz-2.css 的 token；这里只管客厅自己的骨架。
+   ═══════════════════════════════════════════════════════════════════ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{
+  color:var(--ink);background:transparent;
+  font:15px/1.55 var(--sans);
+  overflow-x:hidden;
+}
+
+/* ── 底：三层柔光 + 纸纹 ── */
+.bg{position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;pointer-events:none;overflow:hidden}
+.bg i{position:absolute;border-radius:50%;filter:blur(60px);will-change:transform}
+.bg .o1{width:120vw;height:120vw;right:-46vw;top:-52vw;background:radial-gradient(closest-side,var(--orb1),transparent 72%)}
+.bg .o2{width:100vw;height:100vw;left:-52vw;top:14vh;background:radial-gradient(closest-side,var(--orb2),transparent 72%)}
+.bg .o3{width:130vw;height:130vw;left:-10vw;bottom:-70vw;background:radial-gradient(closest-side,var(--orb3),transparent 72%)}
+.bg::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;
+  background:linear-gradient(178deg,var(--bg2) 0%,transparent 34%,transparent 70%,var(--bg) 100%);opacity:.55}
+.grain{position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;opacity:var(--grain);
+  mix-blend-mode:var(--grain-blend);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='n' opacity='.3'/%3E%3C/svg%3E")}
+
+.page{max-width:620px;margin:0 auto;padding:0 18px calc(30px + var(--bot))}
+
+/* ── 顶栏：吸顶毛玻璃 ── */
+.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;
+  margin:0 -18px;padding:calc(10px + var(--top)) 18px 10px;
+  background:var(--bg2);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--bg2) 92%,transparent) 0%,color-mix(in srgb,var(--bg2) 74%,transparent) 100%);
+  -webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);
+  border-bottom:1px solid transparent;transition:border-color .25s,box-shadow .25s}
+.top.stuck{border-bottom-color:var(--line2);box-shadow:0 14px 30px -28px rgba(50,35,15,.5)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;flex:1;min-width:0}
+.seal{position:relative;width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(180deg,#fff,var(--card-solid));border:1px solid var(--line);
+  box-shadow:0 8px 18px -12px rgba(190,80,60,.55),inset 0 1px 0 var(--hi)}
+.seal img{width:34px;height:34px;display:block}
+.bt{min-width:0}
+.bt b{display:block;font-size:17.5px;line-height:1.15;letter-spacing:.01em;font-weight:700}
+.bt i{display:block;font-style:normal;font-size:10.5px;color:var(--faint);letter-spacing:.03em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font-variant-numeric:tabular-nums}
+.top-acts{display:flex;align-items:center;gap:8px;flex:none}
+.net{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 10px;font-size:11px;color:var(--muted);
+  background:var(--card);border:1px solid var(--line2);border-radius:999px;box-shadow:inset 0 1px 0 var(--hi)}
+.net i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+.gear{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  color:var(--ink);background:var(--card);border:1px solid var(--line2);box-shadow:inset 0 1px 0 var(--hi);
+  transition:transform .22s var(--spring),background .2s}
+.gear svg{width:19px;height:19px}
+.gear:active{transform:scale(.9) rotate(30deg)}
+
+/* ── 问候 ── */
+.hello{padding:18px 2px 0}
+.eyebrow{font:600 10.5px/1 var(--sans);letter-spacing:.22em;color:var(--faint);text-transform:uppercase}
+.hello h1{margin:12px 0 0;font:700 35px/1.14 var(--serif);letter-spacing:-.01em}
+.hello h1 em{font-style:normal;background:linear-gradient(118deg,var(--accent2) 0%,var(--accent) 62%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}
+.hello p{margin:9px 0 0;font-size:13.5px;line-height:1.6;color:var(--muted);max-width:30em}
+
+/* ── 全屋搜索：聚光胶囊 + 滑块分段 ── */
+.finder{margin-top:20px}
+.searchbox{position:relative;display:flex;align-items:center;gap:10px;height:56px;padding:0 7px 0 18px;
+  background:var(--card);border:1px solid var(--line);border-radius:999px;
+  box-shadow:var(--shadow),inset 0 1px 0 var(--hi);
+  -webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
+  transition:border-color .2s,box-shadow .25s var(--ease)}
+.searchbox:focus-within{border-color:color-mix(in srgb,var(--accent) 52%,transparent);
+  box-shadow:0 0 0 4px var(--accent-soft),var(--shadow-lg)}
+.searchbox>svg{width:19px;height:19px;color:var(--faint);flex:none;transition:color .2s}
+.searchbox:focus-within>svg{color:var(--accent)}
+.searchbox input{flex:1;min-width:0;height:100%;border:0;background:transparent;outline:none;color:var(--ink);
+  font:500 15px/1.4 var(--sans);padding:0}
+.searchbox input::placeholder{color:var(--faint);font-weight:400}
+.searchbox input::-webkit-search-cancel-button{display:none}
+.searchbox .go{flex:none;width:42px;height:42px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;
+  color:var(--on-brass);background:linear-gradient(180deg,var(--accent2),var(--accent));
+  box-shadow:0 10px 20px -10px var(--accent),inset 0 1px 0 rgba(255,255,255,.4);
+  transition:transform .2s var(--spring),filter .2s}
+.searchbox .go svg{width:18px;height:18px}
+.searchbox .go:active{transform:scale(.88)}
+.modes{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:10px;padding:4px;
+  background:var(--card);border:1px solid var(--line2);border-radius:999px;box-shadow:inset 0 1px 0 var(--hi)}
+.thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/4);border-radius:999px;
+  background:linear-gradient(180deg,var(--accent2),var(--accent));
+  box-shadow:0 8px 18px -10px var(--accent),inset 0 1px 0 rgba(255,255,255,.4);
+  transition:transform .38s var(--spring)}
+.mode{position:relative;z-index:1;height:38px;border:0;background:transparent;border-radius:999px;padding:0;
+  font:600 12.5px/1 var(--sans);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  cursor:pointer;transition:color .22s;-webkit-appearance:none;appearance:none}
+.mode svg{width:14px;height:14px;flex:none;transition:transform .3s var(--spring)}
+.mode.on{color:var(--on-brass)}
+.mode.on svg{transform:scale(1.12)}
+.mode:active svg{transform:scale(.86)}
+
+/* ── 分组头 ── */
+.sec{display:flex;align-items:baseline;justify-content:space-between;padding:28px 4px 12px}
+.sec h2{margin:0;font:600 21px/1 var(--serif);letter-spacing:.01em}
+.sec span{font:600 9.5px/1 var(--sans);letter-spacing:.22em;color:var(--faint)}
+
+/* ── 正在发生：一张会呼吸的大卡 ── */
+.hero{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;
+  min-height:214px;padding:18px;border-radius:var(--r-xl);color:#fff;text-decoration:none;
+  background:linear-gradient(155deg,#2c2356 0%,#1b1634 56%,#120e22 100%);
+  box-shadow:0 30px 60px -32px rgba(40,22,70,.62),0 2px 6px rgba(40,22,70,.12);
+  transition:transform .22s var(--spring),box-shadow .3s}
+.hero:active{transform:scale(.982)}
+.hero .art{position:absolute;top:-6px;right:-6px;bottom:-6px;left:-6px;z-index:-3;background-size:cover;background-position:center 22%;
+  opacity:0;transform:scale(1.03);transition:opacity .5s,transform 1.2s var(--ease)}
+.hero.has-art .art{opacity:1;transform:none}
+.hero .veil{position:absolute;top:0;right:0;bottom:0;left:0;z-index:-2;
+  background:
+    linear-gradient(100deg,rgba(12,8,20,.9) 0%,rgba(12,8,20,.6) 38%,rgba(12,8,20,.18) 72%,rgba(12,8,20,.05) 100%),
+    linear-gradient(180deg,rgba(12,8,20,0) 28%,rgba(12,8,20,.3) 62%,rgba(10,6,16,.86) 100%)}
+.hero .glyph{position:absolute;z-index:-2;right:14px;top:-6px;font:700 170px/1 var(--serif);color:#fff;opacity:.07;
+  pointer-events:none;user-select:none;transition:opacity .4s}
+.hero:not([data-mode="book"]) .glyph,.hero.has-art .glyph{opacity:0}
+.hero .glow{position:absolute;z-index:-3;width:260px;height:260px;right:-70px;top:-110px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(150,120,255,.55),transparent 70%)}
+.hero .posters{position:absolute;z-index:-2;right:-22px;top:20px;width:176px;height:136px;pointer-events:none;
+  transition:opacity .4s,transform .6s var(--ease)}
+.hero .posters i{position:absolute;width:70px;height:100px;border-radius:13px;
+  box-shadow:0 16px 30px -14px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.3)}
+.hero .posters i::before{content:"";position:absolute;left:10px;top:10px;width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.62)}
+.hero .posters i::after{content:"";position:absolute;left:10px;right:24px;bottom:13px;height:4px;border-radius:2px;background:rgba(255,255,255,.74);
+  box-shadow:0 -8px 0 -1px rgba(255,255,255,.36)}
+.hero .posters i:nth-child(1){right:2px;top:0;transform:rotate(10deg);background:linear-gradient(155deg,#9a86ff,#4a35b8)}
+.hero .posters i:nth-child(2){right:56px;top:8px;transform:rotate(-6deg);background:linear-gradient(155deg,#ffa178,#e0455f)}
+.hero .posters i:nth-child(3){right:108px;top:20px;transform:rotate(-17deg);background:linear-gradient(155deg,#ffd682,#e08a2c)}
+.hero[data-mode="vod"] .posters,.hero[data-mode="music"] .posters,.hero[data-mode="book"] .posters{opacity:0;transform:translateX(20px) scale(.96)}
+.hero[data-mode="vod"] .glow,.hero[data-mode="music"] .glow{opacity:0}
+.hero[data-mode="book"]{background:linear-gradient(155deg,#5a3a1c 0%,#33200f 58%,#1f1309 100%)}
+.hero[data-mode="book"] .glow{background:radial-gradient(closest-side,rgba(255,196,120,.4),transparent 70%)}
+.hero[data-mode="idle"] .veil{background:
+  linear-gradient(100deg,rgba(18,12,36,.84) 0%,rgba(18,12,36,.42) 42%,rgba(18,12,36,.06) 74%,transparent 100%),
+  linear-gradient(180deg,rgba(12,8,20,0) 34%,rgba(12,8,20,.3) 62%,rgba(10,6,16,.8) 100%)}
+.hero[data-mode="book"] .veil{background:
+  linear-gradient(100deg,rgba(20,12,6,.92) 0%,rgba(20,12,6,.64) 38%,rgba(20,12,6,.2) 72%,rgba(20,12,6,.06) 100%),
+  linear-gradient(180deg,rgba(20,12,6,0) 28%,rgba(20,12,6,.3) 62%,rgba(12,8,4,.88) 100%)}
+.hero[data-mode="music"]{background:linear-gradient(155deg,#4a1d2e 0%,#2a1220 58%,#170a12 100%)}
+.hero[data-mode="music"] .veil{background:
+  linear-gradient(100deg,rgba(20,6,12,.92) 0%,rgba(20,6,12,.62) 38%,rgba(20,6,12,.2) 72%,rgba(20,6,12,.06) 100%),
+  linear-gradient(180deg,rgba(20,6,12,0) 28%,rgba(20,6,12,.3) 62%,rgba(10,4,8,.88) 100%)}
+.hero .kicker{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 9px;
+  border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font:600 11px/1 var(--sans);letter-spacing:.06em}
+.hero .kicker i{width:6px;height:6px;border-radius:50%;background:#ffb38a;box-shadow:0 0 0 3px rgba(255,179,138,.22)}
+.hero[data-mode="music"] .kicker i{background:#ff8fa3;box-shadow:0 0 0 3px rgba(255,143,163,.24);animation:dfz-pulse 1.6s infinite}
+.hero[data-mode="music"].paused .kicker i{animation:none;opacity:.6}
+.hero .play{position:absolute;bottom:16px;right:16px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  color:#fff;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.36);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:0 12px 28px -14px rgba(0,0,0,.6);transition:transform .22s var(--spring),background .2s}
+.hero .play svg{width:20px;height:20px;margin-left:2px}
+.hero .play:active{transform:scale(.9);background:rgba(255,255,255,.32)}
+.hero .copy{position:relative;max-width:calc(100% - 62px)}
+.hero h3{margin:0;font:600 25px/1.22 var(--serif);letter-spacing:.01em;text-shadow:0 2px 16px rgba(0,0,0,.5);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.hero p{margin:7px 0 0;font-size:12.5px;line-height:1.5;color:rgba(255,246,236,.8);text-shadow:0 1px 8px rgba(0,0,0,.4);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .prog{display:flex;align-items:center;gap:10px;margin-top:13px;font-size:11px;color:rgba(255,246,236,.74);
+  font-variant-numeric:tabular-nums}
+.hero .prog .bar{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+.hero .prog .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ffc391,#ff6a3d);
+  transition:width .6s var(--ease)}
+.hero .chip{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;margin-top:12px;
+  font:600 10.5px/1 var(--sans);letter-spacing:.04em;color:#fff;background:rgba(255,255,255,.16);
+  border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 10px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero .eq{position:absolute;right:18px;top:20px;display:flex;align-items:flex-end;gap:3px;height:26px}
+.hero .eq s{width:4px;border-radius:2px;background:linear-gradient(180deg,#ffb0bd,#ff6f8a);animation:eq .9s ease-in-out infinite alternate}
+.hero .eq s:nth-child(1){height:10px;animation-delay:-.2s}
+.hero .eq s:nth-child(2){height:22px;animation-delay:-.5s}
+.hero .eq s:nth-child(3){height:15px;animation-delay:-.35s}
+.hero .eq s:nth-child(4){height:26px;animation-delay:-.1s}
+.hero.paused .eq s{animation-play-state:paused;opacity:.5}
+@keyframes eq{from{height:5px}to{height:26px}}
+
+/* ── 房间：两列磁贴，每格一幅小画 ── */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{position:relative;overflow:hidden;min-height:154px;padding:14px 15px 15px;border-radius:var(--r-lg);
+  display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;color:inherit;
+  background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow),inset 0 1px 0 var(--hi);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  transition:transform .22s var(--spring),box-shadow .3s var(--ease),border-color .2s}
+.tile:active{transform:scale(.962)}
+.tile .ico{position:relative;z-index:1;width:38px;height:38px;border-radius:13px;display:grid;place-items:center;
+  background:var(--tint-soft);border:1px solid var(--tint-edge);color:var(--tint)}
+.tile .ico svg{width:19px;height:19px}
+.tile .ill{position:absolute;right:-14px;top:-8px;width:112px;height:112px;pointer-events:none;
+  transition:transform .6s var(--ease);transform-origin:70% 25%}
+.tile:active .ill{transform:scale(1.08) rotate(-5deg)}
+.tile .copy{position:relative;z-index:1;min-width:0}
+.tile .copy b{display:block;font:600 20px/1.2 var(--serif);letter-spacing:.01em}
+.tile .copy i{display:block;font-style:normal;font-size:11.5px;line-height:1.45;color:var(--muted);margin-top:4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .copy u{display:inline-flex;align-items:center;gap:4px;text-decoration:none;margin-top:9px;
+  font:600 10.5px/1 var(--sans);letter-spacing:.03em;color:var(--tint);background:var(--tint-soft);
+  border:1px solid var(--tint-edge);border-radius:999px;padding:5px 9px;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .state{position:absolute;bottom:16px;right:14px;height:22px;padding:0 8px 0 7px;border-radius:999px;
+  font:600 10px/1 var(--sans);letter-spacing:.04em;color:var(--faint);background:var(--card-solid);
+  border:1px solid var(--line2);display:inline-flex;align-items:center;gap:5px}
+.tile .state::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--faint)}
+.tile.on .state{color:var(--tint);border-color:var(--tint-edge)}
+.tile.on .state::before{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+
+/* 桌宠：小猪自己就是插画 */
+.tile.pet .pig{position:absolute;right:-10px;top:-8px;width:100px;height:100px;object-fit:contain;
+  filter:drop-shadow(0 10px 16px rgba(189,72,100,.26));transition:transform .5s var(--spring)}
+.tile.pet.on .pig{transform:translateY(2px) rotate(-5deg)}
+.tile.pet .copy{padding-right:0}
+.petsize{display:flex;align-items:center;gap:8px;padding:12px 2px 0}
+.petsize span{font:600 10px/1 var(--sans);color:var(--faint);letter-spacing:.14em;margin-right:2px}
+.petsize button{flex:1;height:40px;border-radius:999px;border:1px solid var(--line2);background:var(--card);color:var(--muted);
+  font:600 12.5px/1 var(--sans);cursor:pointer;box-shadow:inset 0 1px 0 var(--hi);transition:all .2s var(--spring)}
+.petsize button.on{color:#fff;border-color:transparent;background:linear-gradient(180deg,#f77a9c,var(--pet));
+  box-shadow:0 10px 20px -12px var(--pet),inset 0 1px 0 rgba(255,255,255,.4)}
+
+/* DSH：通栏一条，说一句实话 */
+.tile.dsh{grid-column:span 2;min-height:96px;flex-direction:row;align-items:center;justify-content:flex-start;gap:13px;padding:15px 16px}
+.tile.dsh .body{flex:1;min-width:0;position:relative;z-index:1;padding-right:82px}
+.tile.dsh .body b{display:flex;align-items:center;gap:7px;font:600 18px/1.2 var(--serif)}
+.tile.dsh .body b i{width:6px;height:6px;border-radius:50%;background:var(--faint);font-style:normal}
+.tile.dsh .body p{margin:4px 0 0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.dsh .dbar{height:4px;border-radius:99px;background:var(--line2);margin-top:9px;overflow:hidden}
+.tile.dsh .dbar i{display:block;height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,var(--dsh),#63d7c4);transition:width .5s var(--ease)}
+.tile.dsh .dbar i.indet{width:100%!important;background:linear-gradient(90deg,transparent 0%,var(--dsh) 35%,#63d7c4 55%,transparent 100%);
+  background-size:220% 100%;animation:sweep 1.5s linear infinite}
+@keyframes sweep{from{background-position:120% 0}to{background-position:-120% 0}}
+.tile.dsh.live{border-color:color-mix(in srgb,var(--dsh) 36%,transparent)}
+.tile.dsh.live .ico{color:var(--dsh);background:color-mix(in srgb,var(--dsh) 14%,transparent);border-color:color-mix(in srgb,var(--dsh) 34%,transparent)}
+.tile.dsh.live .body b i{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent);animation:dfz-pulse 1.6s infinite}
+.tile.dsh .ill{right:56px;bottom:-14px;width:100px;height:100px;opacity:.94}
+.tile.dsh .go{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:2px;font:600 11px/1 var(--sans);
+  letter-spacing:.06em;color:var(--tint)}
+.tile.dsh .go svg{width:12px;height:12px}
+
+/* ── 页脚 ── */
+.foot{display:flex;align-items:center;gap:12px;padding:30px 4px 6px;color:var(--faint);font-size:10.5px;letter-spacing:.04em}
+.foot .dotline{height:1px;flex:1;background:linear-gradient(90deg,var(--line),transparent)}
+
+/* ── 舞台：音乐 iframe 常驻，回客厅不销毁 ── */
+.mstage{position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;background:var(--bg);display:flex;flex-direction:column}
+.mstage.off{display:none}
+.mbar{flex:none;display:flex;align-items:center;gap:8px;height:calc(48px + var(--top));
+  padding:var(--top) 12px 0;background:var(--bg2);border-bottom:1px solid var(--line2);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.mback{border:1px solid var(--line2);background:var(--card);color:var(--ink);font:600 13px/1 var(--sans);
+  height:36px;padding:0 13px 0 10px;border-radius:999px;box-shadow:inset 0 1px 0 var(--hi)}
+.mback:active{background:var(--accent-soft)}
+.mtitle{flex:1;text-align:center;font:600 15px/1 var(--serif);letter-spacing:.06em}
+.mlive{width:62px;text-align:right;font-size:9.5px;color:var(--faint);letter-spacing:.1em}
+#stageFrame{flex:1;width:100%;border:0;background:var(--bg)}
+
+/* ── 吐司 ── */
+.snack{position:fixed;left:50%;bottom:calc(30px + var(--bot));transform:translateX(-50%);z-index:90;max-width:84vw;
+  padding:11px 18px;border-radius:999px;background:rgba(28,23,18,.94);color:#fbf6ee;font-size:12.5px;font-weight:500;
+  box-shadow:0 18px 38px -14px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  transition:opacity .22s,transform .22s var(--ease);white-space:nowrap}
+.snack[hidden]{display:none}
+.snack.out{opacity:0;transform:translate(-50%,10px)}
+
+/* ── 设置：底部抽屉 ── */
+.mask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:95;background:rgba(24,18,12,.4);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .25s}
+.mask.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:96;max-height:86vh;overflow:auto;
+  background:var(--card-solid);border-radius:30px 30px 0 0;padding:8px 20px calc(22px + var(--bot));
+  box-shadow:0 -30px 70px -30px rgba(40,25,10,.6);transform:translateY(104%);
+  transition:transform .34s var(--ease)}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:99px;background:var(--line);margin:4px auto 14px}
+.shead{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.shead h3{margin:0;font:600 22px/1 var(--serif);letter-spacing:.02em}
+.shead button{border:1px solid var(--line2);background:var(--card);color:var(--muted);width:38px;height:38px;border-radius:50%;
+  font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 1px 0 var(--hi)}
+.sgroup{font:600 10.5px/1 var(--sans);color:var(--faint);letter-spacing:.18em;margin:22px 0 8px}
+.skins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.skin{display:flex;flex-direction:column;align-items:stretch;gap:7px;border:1.5px solid var(--line2);background:var(--card);
+  border-radius:18px;padding:8px 8px 10px;font:inherit;color:var(--muted);cursor:pointer;text-align:left;
+  transition:border-color .2s,box-shadow .2s,transform .2s var(--spring)}
+.skin:active{transform:scale(.96)}
+.skin b{font-size:13px;font-weight:600;color:var(--ink);padding:0 3px}
+.skin i{font-style:normal;font-size:10px;color:var(--faint);padding:0 3px;margin-top:-3px}
+.skin .sw{position:relative;height:56px;border-radius:12px;overflow:hidden;background:var(--sw-bg);border:1px solid var(--line2)}
+.skin .sw::before{content:"";position:absolute;left:9px;right:9px;top:10px;height:18px;border-radius:7px;background:var(--sw-card);
+  box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.skin .sw::after{content:"";position:absolute;left:9px;bottom:9px;width:20px;height:20px;border-radius:50%;background:var(--sw-accent)}
+.skin[data-skin="bento"]{--sw-bg:#f3ede2;--sw-card:#fffdf9;--sw-accent:linear-gradient(135deg,#ff8446,#ef5a1f)}
+.skin[data-skin="classic"]{--sw-bg:#0b0d0c;--sw-card:#1b201d;--sw-accent:linear-gradient(135deg,#ffb06a,#f08a45)}
+.skin[data-skin="aurora"]{--sw-bg:#070b16;--sw-card:#141e33;--sw-accent:linear-gradient(135deg,#5cc8ff,#8a7bff)}
+.skin.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.srow{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line2);cursor:pointer}
+.srow:last-of-type{border-bottom:0}
+.scopy{flex:1;min-width:0}
+.scopy b{display:block;font-size:14px;font-weight:600}
+.scopy i{display:block;font-style:normal;font-size:11px;line-height:1.5;color:var(--faint);margin-top:3px}
+.srow input{position:absolute;opacity:0;pointer-events:none}
+.sw{flex:none;width:48px;height:28px;border-radius:99px;background:var(--line);position:relative;transition:.22s var(--ease)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 6px rgba(60,40,20,.24);transition:.22s var(--spring)}
+.srow input:checked + .sw{background:linear-gradient(180deg,var(--accent2),var(--accent))}
+.srow input:checked + .sw::after{transform:translateX(20px)}
+.sfoot{text-align:center;font-size:10.5px;color:var(--faint);margin-top:24px;letter-spacing:.06em}
+
+/* ── 入场：一次错峰上浮 ── */
+.hello,.finder,.sec,.hero,.tile{animation:dfz-rise .6s var(--ease) backwards;animation-delay:calc(var(--i,0)*55ms)}
+@media (max-width:340px){
+  .hello h1{font-size:29px}
+  .hero h3{font-size:21px}
+  .tile .copy b{font-size:18px}
+  .mode{font-size:11.5px;gap:3px}
+}
 </style>
-<link rel="stylesheet" href="/assets/dfz-m.css?v=1">
 </head>
 <body>
+<div class="bg" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
 <div class="grain" aria-hidden="true"></div>
+
 <div class="page">
-  <header class="top">
+  <header class="top" id="top">
     <a class="brand" href="/" aria-label="大肥猪首页">
-      <span class="seal"><img src="/assets/icon-pig.png" alt="" width="42" height="42"></span>
-      <span class="brand-text"><b>大肥猪</b><i>dafeizhu's living room</i></span>
+      <span class="seal"><img src="/assets/icon-pig.png" alt="" width="34" height="34"></span>
+      <span class="bt"><b>大肥猪</b><i id="sub">—</i></span>
     </a>
-    <div class="top-right">
-      <div class="net"><i></i><span>手机直连</span></div>
-      <div class="clock">
-        <b id="clock">--:--</b>
-        <span id="date">—</span>
-      </div>
+    <div class="top-acts">
+      <span class="net" id="net"><i></i><span>直连</span></span>
+      <button class="gear" id="gear" type="button" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.96 4.6H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+      </button>
     </div>
   </header>
 
-  <main class="layout">
-    <section class="intro" style="--i:0">
-      <h1><span>多个标签，</span><span>一套服务。</span></h1>
-      <p class="intro-copy">听歌、看片、找片、看书，都在这一台手机里。不用电脑，打开就用。</p>
-      <div class="intro-note"><i aria-hidden="true"></i><span>全部在手机上直接取源，数据不经过电脑</span></div>
-    </section>
+  <section class="hello" style="--i:0">
+    <div class="eyebrow" id="dayline">—</div>
+    <h1 id="greet">你好，<em>五五</em>。</h1>
+    <p id="summary">正在看看客厅里有什么在跑…</p>
+  </section>
 
-    <section class="directory">
-      <div class="group">
-        <div class="group-head" style="--i:1"><span class="group-dot" aria-hidden="true"></span><h3>内容</h3></div>
+  <section class="finder" style="--i:1">
+    <form class="searchbox" id="searchForm">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.6" cy="10.6" r="6.4"/><path d="M15.4 15.4L21 21"/></svg>
+      <input id="q" type="search" placeholder="今晚想看点什么？" autocomplete="off" enterkeyhint="search">
+      <button class="go" type="submit" aria-label="搜索">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+    <div class="modes" id="modes" role="tablist">
+      <i class="thumb" id="modeThumb" aria-hidden="true"></i>
+      <button class="mode on" type="button" role="tab" data-room="vod" data-path="/vod/index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="2.6"/><path d="M10.2 9.4l4.8 2.6-4.8 2.6z" fill="currentColor" stroke="none"/></svg>看视频
+      </button>
+      <button class="mode" type="button" role="tab" data-room="book" data-path="/book/index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 4.6h6.6a2.4 2.4 0 0 1 2.4 2.4v12.4a2 2 0 0 0-2-2H5z"/><path d="M19 4.6h-2.6a2.4 2.4 0 0 0-2.4 2.4v12.4a2 2 0 0 1 2-2H19z"/></svg>找书
+      </button>
+      <button class="mode" type="button" role="tab" data-room="music" data-path="/music/index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18V5l10-2v13"/><circle cx="6.2" cy="18" r="2.4"/><circle cx="16.2" cy="16" r="2.4"/></svg>听歌
+      </button>
+      <button class="mode" type="button" role="tab" data-room="magnet" data-path="/magnet/index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 4v8.2a5 5 0 0 0 10 0V4"/><path d="M7 8.2h3.2M13.8 8.2H17"/></svg>种子
+      </button>
+    </div>
+  </section>
 
-        <div class="room-row door" data-href="/music/index.html" data-room="music" style="--i:2" role="button" tabindex="0">
-          <div class="room-main">
-            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4.6 14.4v-2.2a7.4 7.4 0 0 1 14.8 0v2.2"/><path d="M4.6 14.4h2.1v4.4H4.6zM17.3 14.4h2.1v4.4h-2.1z"/></svg></span>
-            <div class="room-copy"><h3>听音乐</h3><p class="line">一张唱片，一副耳机。</p><div class="chips"><span>千万曲库</span></div></div>
-          </div>
-          <div class="fig-wrap"><div class="fig"><b>2</b><span>个音源</span></div><div class="status"><i></i><em>直连中</em></div></div>
-          <span class="go"><span>打开</span></span>
-        </div>
+  <div class="sec" style="--i:2"><h2>正在发生</h2><span id="secNow">TONIGHT</span></div>
+  <a class="hero" id="hero" href="/vod/index.html" data-mode="idle" style="--i:2">
+    <div class="art" id="heroArt"></div>
+    <div class="glow"></div>
+    <div class="posters" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span class="glyph" id="heroGlyph" aria-hidden="true"></span>
+    <div class="veil"></div>
+    <span class="kicker"><i></i><span id="heroKicker">放映室</span></span>
+    <button class="play" id="heroPlay" type="button" aria-label="播放">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.4v13.2l11-6.6z"/></svg>
+    </button>
+    <div class="copy">
+      <h3 id="heroTitle">今晚，挑一部。</h3>
+      <p id="heroMeta">8 个片源 · m3u8 直连 · 打开就走</p>
+      <div class="prog" id="heroProg" hidden><span id="heroL">—</span><div class="bar"><i id="heroBar"></i></div><span id="heroR">0%</span></div>
+      <span class="chip" id="heroChip">片库每日更新</span>
+    </div>
+    <div class="eq" id="heroEq" hidden><s></s><s></s><s></s><s></s></div>
+  </a>
 
-        <div class="room-row door" data-href="/vod/index.html" data-room="vod" style="--i:3" role="button" tabindex="0">
-          <div class="room-main">
-            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="2.6"/><path d="M10.2 9.4l4.8 2.6-4.8 2.6z" fill="currentColor" stroke="none"/></svg></span>
-            <div class="room-copy"><h3>看视频</h3><p class="line">一部片子，不必等。</p><div class="chips"><span>m3u8 直连</span></div></div>
-          </div>
-          <div class="fig-wrap"><div class="fig"><b>8</b><span>个站</span></div><div class="status"><i></i><em>直连中</em></div></div>
-          <span class="go"><span>打开</span></span>
-        </div>
+  <div class="sec" style="--i:3"><h2>房间</h2><span>ROOMS</span></div>
+  <div class="grid">
+    <a class="tile book" href="/book/index.html" id="bookTile" data-room="book" style="--i:3;--tint:var(--book);--tint-soft:rgba(180,105,28,.11);--tint-edge:rgba(180,105,28,.26)">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 4.6h6.6a2.4 2.4 0 0 1 2.4 2.4v12.4a2 2 0 0 0-2-2H5z"/><path d="M19 4.6h-2.6a2.4 2.4 0 0 0-2.4 2.4v12.4a2 2 0 0 1 2-2H19z"/></svg></span>
+      <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+        <path d="M60 40c-10-8-24-10-35-7v50c11-3 25-1 35 7 10-8 24-10 35-7V33c-11-3-25-1-35 7z" fill="#e3ab68"/>
+        <path d="M60 40v50" stroke="#fff" stroke-opacity=".75" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M35 52c7-1.5 13 0 19 3.2M35 64c7-1.5 13 0 19 3.2M66 55.2c6-3.2 12-4.7 19-3.2M66 67.2c6-3.2 12-4.7 19-3.2" stroke="#fff" stroke-opacity=".7" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M86 22h9v28l-4.5-4.5L86 50z" fill="#ef5a1f"/>
+      </svg>
+      <div class="copy"><b>书房</b><i id="bookSub">2,800+ 书源 · 番茄榜</i><u id="bookChip">翻两本</u></div>
+    </a>
 
-        <div class="room-row door" data-href="/magnet/index.html" data-room="magnet" style="--i:4" role="button" tabindex="0">
-          <div class="room-main">
-            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 4v8.2a5 5 0 0 0 10 0V4"/><path d="M7 4h3.2M13.8 4H17"/><path d="M7 8.2h3.2M13.8 8.2H17" opacity=".45"/></svg></span>
-            <div class="room-copy"><h3>搜磁力</h3><p class="line">找一个种子，直接看。</p><div class="chips"><span>多站聚合</span></div></div>
-          </div>
-          <div class="fig-wrap"><div class="fig"><b>10</b><span>个源</span></div><div class="status"><i></i><span>直连中</span></div></div>
-          <span class="go"><span>打开</span></span>
-        </div>
+    <a class="tile music" href="/music/index.html" data-room="music" id="musicTile" style="--i:4;--tint:var(--music);--tint-soft:rgba(224,69,95,.1);--tint-edge:rgba(224,69,95,.26)">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18V5l10-2v13"/><circle cx="6.2" cy="18" r="2.4"/><circle cx="16.2" cy="16" r="2.4"/></svg></span>
+      <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+        <circle cx="62" cy="64" r="44" fill="#211c19"/>
+        <circle cx="62" cy="64" r="35" stroke="#fff" stroke-opacity=".1" stroke-width="1.6"/>
+        <circle cx="62" cy="64" r="26" stroke="#fff" stroke-opacity=".1" stroke-width="1.6"/>
+        <path d="M62 20a44 44 0 0 1 44 44" stroke="#fff" stroke-opacity=".16" stroke-width="12" stroke-linecap="round"/>
+        <circle cx="62" cy="64" r="14" fill="#e0455f"/>
+        <circle cx="62" cy="64" r="3.4" fill="#fff"/>
+      </svg>
+      <div class="copy"><b>听音乐</b><i id="musicSub">千万曲库 · 精选歌单</i><u id="musicChip">去听一张</u></div>
+    </a>
 
-        <div class="room-row door" data-href="/book/index.html" data-room="book" style="--i:5" role="button" tabindex="0">
-          <div class="room-main">
-            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 4.6h6.6a2.4 2.4 0 0 1 2.4 2.4v12.4a2 2 0 0 0-2-2H5z"/><path d="M19 4.6h-2.6a2.4 2.4 0 0 0-2.4 2.4v12.4a2 2 0 0 1 2-2H19z"/></svg></span>
-            <div class="room-copy"><h3>书房</h3><p class="line">一章接一章，看到困。</p><div class="chips"><span>在线书源</span></div></div>
-          </div>
-          <div class="fig-wrap"><div class="fig"><b>1</b><span>个书源</span></div><div class="status"><i></i><em>直连中</em></div></div>
-          <span class="go"><span>打开</span></span>
-        </div>
+    <a class="tile magnet" href="/magnet/index.html" data-room="magnet" style="--i:5;--tint:var(--magnet);--tint-soft:rgba(47,107,255,.1);--tint-edge:rgba(47,107,255,.26)">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 4v8.2a5 5 0 0 0 10 0V4"/><path d="M7 8.2h3.2M13.8 8.2H17"/></svg></span>
+      <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+        <path d="M30 26v36a30 30 0 0 0 60 0V26H72v36a12 12 0 0 1-24 0V26z" fill="#2f6bff"/>
+        <rect x="30" y="18" width="18" height="14" rx="4" fill="#dbe5ff"/>
+        <rect x="72" y="18" width="18" height="14" rx="4" fill="#dbe5ff"/>
+        <path d="M63 88l-10 15h8l-3 11 12-17h-8l3-9z" fill="#ffb020"/>
+      </svg>
+      <div class="copy"><b>搜磁力</b><i>10 个源 · 按热度排</i><u>复制即走</u></div>
+    </a>
+
+    <a class="tile pet" href="#" id="petTile" data-room="pet" style="--i:6;--tint:var(--pet);--tint-soft:rgba(239,95,138,.1);--tint-edge:rgba(239,95,138,.26)">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.6 13.4c0-4 3.1-7 7.4-7s7.4 3 7.4 7"/><path d="M8 13.6a4 4 0 0 0 8 0"/><path d="M9 8.2l-.8-1.6M15 8.2l.8-1.6"/></svg></span>
+      <span class="state" id="petState">未开启</span>
+      <img class="pig" src="/pet/stand.png" alt="">
+      <div class="copy"><b>桌宠</b><i>趴在屏幕上，会溜达</i><u>点一下召唤</u></div>
+    </a>
+
+    <a class="tile dsh" href="/dsh/index.html" data-room="dsh" id="dshTile" style="--i:7;--tint:var(--dsh);--tint-soft:rgba(12,156,134,.1);--tint-edge:rgba(12,156,134,.26)">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="4.6" width="17.2" height="14.8" rx="3.2"/><path d="M7.6 9.4l2.6 2.4-2.6 2.4"/><path d="M12.6 14.4h4"/></svg></span>
+      <div class="body">
+        <b>DSH 工作台 <i></i></b>
+        <p id="dshText">待命 · 任务跑在本机 Linux</p>
+        <div class="dbar" id="dshBarWrap" hidden><i id="dshBar"></i></div>
       </div>
-      <div class="group">
-        <div class="group-head" style="--i:6"><span class="group-dot" aria-hidden="true"></span><h3>工具</h3></div>
+      <svg class="ill" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+        <rect x="14" y="24" width="92" height="68" rx="14" fill="#0f2a27"/>
+        <circle cx="28" cy="38" r="3.2" fill="#ff6b5e"/><circle cx="39" cy="38" r="3.2" fill="#ffbe3d"/><circle cx="50" cy="38" r="3.2" fill="#2bcb74"/>
+        <path d="M28 56l9 6.5-9 6.5" stroke="#5fe0c8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="43" y="59.5" width="34" height="6" rx="3" fill="#5fe0c8" opacity=".85"/>
+        <rect x="28" y="76" width="50" height="5" rx="2.5" fill="#fff" opacity=".22"/>
+      </svg>
+      <span class="go">进入 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+  </div>
 
-        <div class="room-row" id="petRow" data-room="pet" style="--i:7" role="button" tabindex="0">
-          <div class="room-main">
-            <img class="pet-thumb" src="/pet/stand.png" alt="">
-            <div class="room-copy"><h3>桌宠</h3><p class="line">一只粉猪趴在屏幕上，会溜达、会打盹。</p><div class="chips"><span>悬浮全屏</span><span id="petState">未开启</span></div></div>
-          </div>
-        </div>
+  <div class="petsize" id="petSize" hidden>
+    <span>大小</span>
+    <button type="button" data-s="60">小</button>
+    <button type="button" data-s="84">中</button>
+    <button type="button" data-s="108">大</button>
+  </div>
 
-        <div class="petsize" id="petSize" hidden>
-          <span class="lb">大小</span>
-          <button data-s="60">小</button>
-          <button data-s="84">中</button>
-          <button data-s="108">大</button>
-        </div>
-
-        <div class="room-row door" data-href="/agent/index.html" data-room="agent" style="--i:8" role="button" tabindex="0">
-          <div class="room-main">
-            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4.2" y="7.6" width="15.6" height="11.2" rx="3.4"/><path d="M12 4v3.6"/><circle cx="9" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><path d="M9.4 16h5.2"/></svg></span>
-            <div class="room-copy"><h3>手机 Agent</h3><p class="line">说一句，它自己看着屏幕动手，做完还会自己核对。</p><div class="chips"><span>无障碍操控</span><span>能做会核对</span></div></div>
-          </div>
-          <div class="fig-wrap"><div class="fig"><b>27</b><span>个动作</span></div><div class="status"><i></i><em>待命</em></div></div>
-          <span class="go"><span>打开</span></span>
-        </div>
-      </div>
-      <div class="foot-note">大肥猪 · 手机版</div>
-      <div class="skinbar" id="skinbar" role="group" aria-label="切换皮肤">
-        <span class="lb">皮肤</span>
-        <button type="button" data-skin="bento" aria-label="奶油"></button>
-        <button type="button" data-skin="classic" aria-label="原版"></button>
-        <button type="button" data-skin="aurora" aria-label="极光"></button>
-      </div>
-    </section>
-  </main>
+  <footer class="foot">
+    <span>大肥猪 · 手机版 4.97</span><span class="dotline"></span><span>全部在本机取源</span>
+  </footer>
 </div>
+
+<div class="mstage off" id="stage" hidden>
+  <div class="mbar">
+    <button class="mback" id="stageBack" type="button">‹ 客厅</button>
+    <span class="mtitle">听音乐</span>
+    <span class="mlive" id="stageLive">可后台</span>
+  </div>
+  <iframe id="stageFrame" title="听音乐" allow="autoplay; encrypted-media; fullscreen"></iframe>
+</div>
+
+<div class="snack" id="snack" hidden></div>
+<div class="mask" id="mask"></div>
+<section class="sheet" id="sheet" aria-label="设置">
+  <div class="grab"></div>
+  <div class="shead"><h3>设置</h3><button type="button" id="close" aria-label="关闭">×</button></div>
+
+  <div class="sgroup">客厅皮肤</div>
+  <div class="skins" id="skins">
+    <button class="skin" type="button" data-skin="bento"><span class="sw"></span><b>奶油</b><i>暖瓷纸</i></button>
+    <button class="skin" type="button" data-skin="classic"><span class="sw"></span><b>午夜</b><i>墨与黄铜</i></button>
+    <button class="skin" type="button" data-skin="aurora"><span class="sw"></span><b>极光</b><i>深空紫青</i></button>
+  </div>
+
+  <div class="sgroup">音乐</div>
+  <label class="srow">
+    <span class="scopy"><b>回客厅后继续播放</b><i>离开音乐页，歌声留在后台和系统媒体控制里</i></span>
+    <input type="checkbox" id="setMusicKeep"><span class="sw"></span>
+  </label>
+
+  <div class="sgroup">DSH 工作台</div>
+  <label class="srow">
+    <span class="scopy"><b>干完通知我</b><i>任务结束发一条通知，点开直接看结果</i></span>
+    <input type="checkbox" id="setNotify"><span class="sw"></span>
+  </label>
+
+  <div class="sgroup">手感</div>
+  <label class="srow">
+    <span class="scopy"><b>按下有触感</b><i>轻震一下，确认真的点到了</i></span>
+    <input type="checkbox" id="setHaptic" checked><span class="sw"></span>
+  </label>
+
+  <div class="sfoot">大肥猪 · 手机版 4.97 · 本机直连</div>
+</section>
+
 <script>
-  document.querySelectorAll('.room-row[data-href]').forEach(function (el) {
-    var go = function () { location.href = el.getAttribute('data-href'); };
-    el.addEventListener('click', go);
-    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-  });
-  var paWait = {}, pseq = 0;
-  window.__paDone = function (id, payload) {
-    var w = paWait[id]; if (!w) return; delete paWait[id];
-    try { w(JSON.parse(payload)); } catch (e) { w({ ok: false }); }
-  };
-  function pa(method, args) {
-    return new Promise(function (resolve) {
-      if (!window.DFZ || !DFZ.pa) { resolve({ ok: false, err: '不在 App 里' }); return; }
-      var id = 'h' + (++pseq);
-      paWait[id] = resolve;
-      DFZ.pa(id, method, JSON.stringify(args || {}));
-      setTimeout(function () { if (paWait[id]) { delete paWait[id]; resolve({ ok: false, err: '超时' }); } }, 8000);
-    });
-  }
-  var petRow = document.getElementById('petRow');
-  var petState = document.getElementById('petState');
-  var petOn = false, petBusy = false;
-  function paintPet() {
-    petRow.classList.toggle('on', petOn);
-    petState.textContent = petOn ? '陪着你' : '未开启';
-    var ps = document.getElementById('petSize');
-    if (ps) ps.hidden = !petOn;
-  }
-  var petSize = document.getElementById('petSize');
-  var petSizeN = 0;
-  function paintSize(n) {
-    if (n > 0) petSizeN = n;
-    petSize.hidden = !petOn;
-    var btns = petSize.querySelectorAll('button');
-    var idx = 1, dmin = 999;
-    for (var k = 0; k < btns.length; k++) {
-      var d = Math.abs((+btns[k].dataset.s) - petSizeN);
-      if (d < dmin) { dmin = d; idx = k; }
-    }
-    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('sel', i === idx);
-  }
-  petSize.addEventListener('click', async function (ev) {
-    var b = ev.target.closest('button');
-    if (!b) return;
-    ev.stopPropagation();
-    var sz = +b.dataset.s;
-    petSizeN = sz;
-    paintSize(sz);
-    var r = await pa('petsize', { size: sz });
-    if (!(r && r.ok)) petState.textContent = '改不了大小';
-  });
-  async function petInit() {
-    var r = await pa('petstate', {});
-    if (r && r.ok) { petOn = !!r.on; petSizeN = r.size || 84; paintPet(); paintSize(0); }
-  }
-  petRow.addEventListener('click', async function () {
-    if (petBusy) return;
-    petBusy = true;
-    var want = !petOn;
-    var r = await pa('pet', { on: want });
-    if (r && r.ok && r.perm === false) {
-      petState.textContent = '要先授权';
-      await pa('petperm', {});
-      petBusy = false;
-      return;
-    }
-    if (r && r.ok) { petOn = !!r.on; paintPet(); }
-    else { petBusy = false; petState.textContent = '没启动'; return; }
-    petBusy = false;
-  });
-  window.addEventListener('focus', petInit);
-  petInit();
+(function(){
+  var $ = function(s){ return document.querySelector(s); };
+  var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  function ls(k, d){ try{ var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }
 
-  /* 皮肤：与电脑版同一个 key（ww-theme），默认奶油 */
-  var SKIN = { bento: '#f4efe6', classic: '#0a0d0b', aurora: '#0a0f1f' };
-  var sb = document.getElementById('skinbar');
-  function curSkin() { try { return localStorage.getItem('ww-theme') || 'bento'; } catch (e) { return 'bento'; } }
-  function paintSkin(k) {
-    sb.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.skin === k); });
-    var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', SKIN[k] || SKIN.bento);
-  }
-  sb.addEventListener('click', function (ev) {
-    var b = ev.target.closest('button[data-skin]'); if (!b) return;
-    var k = b.dataset.skin;
-    if (k === 'classic') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', k);
-    try { localStorage.setItem('ww-theme', k); } catch (e) {}
-    paintSkin(k);
-  });
-  paintSkin(curSkin());
-
-  /* 顶栏吸顶：滚动后加一条细底线 */
-  var topEl = document.querySelector('.top');
-  window.addEventListener('scroll', function () {
-    if (topEl) topEl.classList.toggle('is-stuck', window.scrollY > 4);
-  }, { passive: true });
-
-  function tick() {
+  /* ── 时间：顶部副标题 + 问候 ── */
+  var WEEK = ['日','一','二','三','四','五','六'], MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  var DAYS = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+  function tick(){
     var d = new Date();
-    document.getElementById('clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-    document.getElementById('date').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + '日一二三四五六'[d.getDay()];
+    var h = d.getHours();
+    var greet = h < 5 ? '夜里好' : h < 11 ? '早上好' : h < 14 ? '午后好' : h < 18 ? '下午好' : h < 23 ? '晚上好' : '夜深了';
+    $('#greet').innerHTML = greet + '，<em>五五</em>。';
+    $('#sub').textContent = (d.getMonth()+1) + '月' + d.getDate() + '日 周' + WEEK[d.getDay()] + ' · ' + ('0'+h).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
+    $('#dayline').textContent = DAYS[d.getDay()] + ' · ' + MON[d.getMonth()] + ' ' + ('0'+d.getDate()).slice(-2);
   }
   tick(); setInterval(tick, 20000);
 
-  /* 断网时说真话：所有卡片的状态点转灰、文案改「离线」 */
-  function netState() {
-    var on = navigator.onLine !== false;
-    document.querySelectorAll('.room-row .status i').forEach(function (i) {
-      i.style.background = on ? '' : 'var(--faint)';
+  /* ── 舞台：音乐 iframe 常驻 ── */
+  var stage = $('#stage'), frame = $('#stageFrame'), stageOpen = false;
+  var MUSIC_KEEP = 'dfz.music.keep';
+  function pref(k, d){ try{ var v = DFZ.pref(k); if(v==='1'||v==='0') return v==='1'; }catch(e){} return d; }
+  function putPref(k, v){ try{ DFZ.setPref(k, v?'1':'0'); }catch(e){} try{ localStorage.setItem('dfz.pref.'+k, v?'1':'0'); }catch(e){} }
+  function keepMusic(){ try{ var v = localStorage.getItem(MUSIC_KEEP); if(v==='1'||v==='0') return v==='1'; }catch(e){} return pref('music_keep', true); }
+  function openStage(){
+    if (stageOpen) return;
+    if (!frame.getAttribute('src') || frame.dataset.dead === '1') {
+      frame.dataset.dead = '0';
+      frame.src = '/music/index.html?stage=1';
+    }
+    stage.hidden = false; stage.classList.remove('off'); stageOpen = true;
+    try{ DFZ.stageVisible(true); }catch(e){}
+    document.documentElement.style.overflow = 'hidden';
+    tap();
+  }
+  function killFrame(){ try{ frame.src = 'about:blank'; }catch(e){} frame.dataset.dead = '1'; frame.removeAttribute('src'); }
+  function closeStage(keep){
+    if (!stageOpen) return;
+    stageOpen = false;
+    try{ DFZ.stageVisible(false); }catch(e){}
+    document.documentElement.style.overflow = '';
+    var ms = ls('dfz_music_now_v1', null);
+    if (keep && keepMusic()) {
+      stage.classList.add('off');
+      if (ms && ms.t) toast('音乐还在，点「听音乐」回来');
+    } else { stage.classList.add('off'); stage.hidden = true; killFrame(); if (ms && ms.t) toast('音乐已停'); }
+  }
+  $('#stageBack').addEventListener('click', function(){ closeStage(keepMusic()); });
+  $('#musicTile').addEventListener('click', function(e){ e.preventDefault(); openStage(); });
+  window.addEventListener('message', function(e){ if(e && e.data && e.data.type === 'wuwu:close') closeStage(keepMusic()); });
+  window.__dfzMusicTick = function(){ try{ frame.contentWindow.postMessage({type:'wuwu:tick'}, location.origin); }catch(e){} };
+  window.__dfzMusicCmd = function(cmd){ try{ frame.contentWindow.postMessage({type:'wuwu:cmd',cmd:cmd}, location.origin); }catch(e){} };
+  window.__dfzBack = function(){ var sh=$('#sheet'); if(sh && sh.classList.contains('on')){ closeSheet(); return true; } if(stageOpen){ closeStage(keepMusic()); return true; } return false; };
+
+  /* ── 吐司 + 触感 ── */
+  var snack = $('#snack'), snackTimer = null;
+  function toast(t){
+    snack.textContent = t; snack.hidden = false; snack.classList.remove('out');
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(function(){ snack.classList.add('out'); setTimeout(function(){ snack.hidden = true; }, 240); }, 2400);
+  }
+  function hapticOn(){ try{ return localStorage.getItem('dfz.haptic') !== '0'; }catch(e){ return true; } }
+  function tap(){ if(!hapticOn()) return; try{ if(navigator.vibrate) navigator.vibrate(6); }catch(e){} }
+
+  /* ── 全屋搜索：滑块分段，记住上次选的房 ── */
+  var selectedRoom = 'vod', MAP = {}, modeBtns = $$('.mode'), thumb = $('#modeThumb');
+  function paintModes(){
+    var i = 0;
+    modeBtns.forEach(function(b, n){ if (b.dataset.room === selectedRoom) i = n; });
+    thumb.style.transform = 'translateX(' + (i * 100) + '%)';
+    modeBtns.forEach(function(b){ b.classList.toggle('on', b.dataset.room === selectedRoom); });
+  }
+  modeBtns.forEach(function(b){
+    MAP[b.dataset.room] = b.dataset.path;
+    b.addEventListener('click', function(){
+      selectedRoom = b.dataset.room;
+      paintModes();
+      var ph = { vod:'今晚想看点什么？', book:'想读哪本书？', music:'想听谁的歌？', magnet:'想找什么种子？' }[selectedRoom];
+      $('#q').placeholder = ph; $('#q').focus(); tap();
     });
-    document.querySelectorAll('.room-row .status em, .room-row .status span').forEach(function (e) {
-      if (!on && e.textContent.trim() === '直连中') e.textContent = '离线';
+  });
+  try{ var lastRoom = localStorage.getItem('dfz.lastRoom'); if (lastRoom && MAP[lastRoom]) { selectedRoom = lastRoom; $('#q').placeholder = { vod:'今晚想看点什么？', book:'想读哪本书？', music:'想听谁的歌？', magnet:'想找什么种子？' }[lastRoom]; } }catch(e){}
+  paintModes();
+  $('#searchForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var q = $('#q').value.trim();
+    var url = MAP[selectedRoom] || '/vod/index.html';
+    if (q) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'q=' + encodeURIComponent(q);
+    try{ localStorage.setItem('dfz.lastRoom', selectedRoom); }catch(err){}
+    tap(); location.href = url;
+  });
+  $('#q').addEventListener('focus', function(){ setTimeout(function(){ try{ DFZ.showKeyboard(); }catch(e){} }, 80); });
+
+  /* ── 图像代理：远程图统一走原生，带缓存 ── */
+  function b64u(s){
+    try{ return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }catch(e){ return ''; }
+  }
+  function img(u){
+    if (!u) return '';
+    if (!/^https?:/i.test(u)) return u;
+    return '/api/img?u=' + b64u(u);
+  }
+  function fmt(s){
+    s = Math.max(0, Number(s)||0);
+    var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), x = Math.floor(s%60);
+    return (h?h+':':'') + ('0'+m).slice(-2) + ':' + ('0'+x).slice(-2);
+  }
+  function fmtShort(s){ s = Math.max(0, s|0); return s < 60 ? s + 's' : Math.floor(s/60) + 'm'; }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  /* ── 现在播放：音乐页每秒写一次小状态 ── */
+  function musicLive(s){
+    if (!s || !s.t) return false;
+    var age = Date.now() - (s.at || 0);
+    /* 正在放就信久一点：切回客厅后音乐页不再写状态，但歌还在后台放 */
+    return age < (s.p ? 3*3600*1000 : 15*60*1000);
+  }
+
+  /* ── 正在发生：接着看 > 正在放 > 接着读 > 空闲 ── */
+  var hero = $('#hero'), heroArt = $('#heroArt'), heroMode = '';
+  function setHero(mode, o){
+    hero.dataset.mode = mode;
+    hero.classList.toggle('has-art', !!o.art);
+    hero.classList.toggle('paused', !!o.paused);
+    heroArt.style.backgroundImage = o.art ? "url('" + String(o.art).replace(/'/g, "\\'") + "')" : '';
+    $('#heroKicker').textContent = o.kicker;
+    $('#heroTitle').textContent = o.title;
+    $('#heroMeta').textContent = o.meta;
+    $('#heroProg').hidden = !o.prog;
+    if (o.prog) {
+      $('#heroL').textContent = o.prog.l; $('#heroR').textContent = o.prog.r;
+      $('#heroBar').style.width = Math.max(2, o.prog.pct) + '%';
+    }
+    $('#heroChip').hidden = !o.chip;
+    if (o.chip) $('#heroChip').textContent = o.chip;
+    $('#heroEq').hidden = !(mode === 'music' && !o.paused);
+    $('#heroGlyph').textContent = mode === 'book' ? String(o.title).slice(0, 1) : '';
+    $('#secNow').textContent = o.sec;
+    hero.href = o.href;
+    heroPlay.onclick = function(e){ e.preventDefault(); e.stopPropagation(); tap(); if (o.act) o.act(); else location.href = o.href; };
+  }
+  var heroPlay = $('#heroPlay');
+  function paintHero(){
+    var v = ls('dfz_vod_now_v1', null);
+    var m = ls('dfz_music_now_v1', null);
+    var bk = ls('dfz_books_v1', []);
+    var vOk = !!(v && v.name && Date.now() - (v.at||0) < 30*86400000);
+    var mOk = musicLive(m);
+    var bOk = Array.isArray(bk) && bk.length && bk[0] && bk[0].name;
+    var mode = vOk ? 'vod' : mOk ? 'music' : bOk ? 'book' : 'idle';
+    if (mode === 'vod') {
+      var pct = (v.d > 0 && v.t > 0) ? Math.min(99, Math.round(v.t / v.d * 100)) : 0;
+      var flag = String(v.flag || '');
+      var line = /^线路/.test(flag) && !/m3u8|gsm|http/i.test(flag) ? flag : (flag && !/m3u8|gsm|http/i.test(flag) ? '线路 ' + flag : '接着看');
+      setHero('vod', {
+        art: v.pic ? img(v.pic) : '', kicker: '接着看', title: v.name,
+        meta: (v.ep ? v.ep + ' · ' : '') + '看到 ' + fmt(v.t) + ' / ' + fmt(v.d),
+        prog: { l: v.d > v.t ? '还差 ' + fmt(v.d - v.t) : '看完了', r: pct + '%', pct: pct },
+        chip: line, sec: 'CONTINUE WATCHING',
+        href: '/vod/index.html?q=' + encodeURIComponent(v.name)
+      });
+    } else if (mode === 'music') {
+      var mp = m.p ? 0 : (m.d > 0 && m.pos > 0 ? Math.min(99, Math.round(m.pos / m.d * 100)) : 0);
+      setHero('music', {
+        art: m.art ? img(m.art) : '', kicker: m.p ? '正在播放' : '已暂停', title: m.t,
+        meta: (m.a || '未知歌手') + (m.pos ? ' · ' + fmt(m.pos) : ''),
+        prog: m.d > 0 ? { l: fmt(m.pos || 0), r: fmt(m.d), pct: mp } : null,
+        chip: '', paused: !m.p, sec: 'NOW PLAYING',
+        href: '/music/index.html', act: openStage
+      });
+    } else if (mode === 'book') {
+      var b = bk.slice().sort(function(x,y){ return (y.at||0)-(x.at||0); })[0];
+      setHero('book', {
+        art: b.cover ? img(b.cover) : '', kicker: '接着读', title: b.name,
+        meta: b.chapterName || ('读到第 ' + (b.chapter||1) + ' 章'),
+        prog: null, chip: '书房', sec: 'CONTINUE READING',
+        href: '/book/index.html?q=' + encodeURIComponent(b.name)
+      });
+    } else {
+      setHero('idle', {
+        art: '', kicker: '放映室', title: '今晚，挑一部。',
+        meta: '8 个片源 · m3u8 直连 · 打开就走', prog: null, chip: '片库每日更新',
+        sec: 'TONIGHT', href: '/vod/index.html'
+      });
+    }
+    heroMode = mode;
+  }
+
+  /* ── 房间磁贴上的小字 ── */
+  function paintTiles(){
+    var bk = ls('dfz_books_v1', []);
+    if (Array.isArray(bk) && bk.length) {
+      var b = bk.slice().sort(function(x,y){ return (y.at||0)-(x.at||0); })[0];
+      if (b && b.name) {
+        $('#bookSub').textContent = b.name;
+        $('#bookChip').textContent = b.chapterName || ('读到第 ' + (b.chapter||1) + ' 章');
+        $('#bookTile').href = '/book/index.html?q=' + encodeURIComponent(b.name);
+      }
+    }
+    var s = ls('dfz_music_now_v1', null);
+    var tile = $('#musicTile');
+    if (!musicLive(s)) {
+      $('#musicSub').textContent = '千万曲库 · 精选歌单';
+      $('#musicChip').textContent = '去听一张';
+      tile.classList.remove('on');
+    } else {
+      var msub = s.t;
+      if (s.a && String(s.t).length + String(s.a).length <= 12) msub += ' · ' + s.a;
+      $('#musicSub').textContent = msub;
+      $('#musicChip').textContent = s.p ? '正在播放 ' + fmt(s.pos) : '暂停在 ' + fmt(s.pos);
+      tile.classList.toggle('on', !!s.p);
+    }
+  }
+  paintTiles(); setInterval(paintTiles, 1600);
+  paintHero(); setInterval(paintHero, 2000);
+
+  /* ── DSH 状态 + 一句话摘要 ── */
+  var petOn = false;
+  function paintDsh(){
+    var st = null, wk = null;
+    try{ st = JSON.parse(DFZ.dshState()); }catch(e){}
+    try{ wk = JSON.parse(DFZ.dshWork()); }catch(e){}
+    var live = !!(wk && wk.working);
+    var text = $('#dshText'), tile = $('#dshTile');
+    tile.classList.toggle('live', live);
+    $('#dshBarWrap').hidden = !live;
+    if (live) {
+      text.textContent = (wk.title || '正在干活') + ' · 已跑 ' + fmtShort(wk.elapsed);
+      var p = Number(wk.percent);
+      if (Number.isFinite(p) && p > 0 && p <= 100) {
+        $('#dshBar').classList.remove('indet');
+        $('#dshBar').style.width = Math.max(3, p) + '%';
+      } else {
+        $('#dshBar').classList.add('indet');
+        $('#dshBar').style.width = '100%';
+      }
+    } else if (st && st.ready) {
+      text.textContent = '待命 · 引擎已就绪';
+    } else if (st && (st.state === 'installing' || st.state === 'starting')) {
+      text.textContent = (st.percent > 0 ? '解压 ' + st.percent + '%' : '启动中') + ' · 只装一次';
+    } else if (st && st.state === 'error') {
+      text.textContent = '出错了 · 进来看日志';
+    } else {
+      text.textContent = '待命 · 任务跑在本机';
+    }
+    var sum = [];
+    if (live) sum.push('DSH 在跑');
+    var ns = ls('dfz_music_now_v1', null);
+    if (musicLive(ns) && ns.p) sum.push('「' + ns.t + '」在放');
+    var vs = ls('dfz_vod_now_v1', null);
+    if (vs && vs.name && Date.now() - (vs.at||0) < 30*86400000 && vs.t > 3) {
+      sum.push('放映室停在《' + vs.name + '》' + fmt(vs.t));
+    }
+    if (petOn) sum.push('桌宠陪着你');
+    $('#summary').textContent = sum.length ? ('现在' + sum.join('，') + '。') : '客厅安静着。想看点东西，直接在上面搜。';
+  }
+
+  /* ── 桌宠 ── */
+  var petBusy = false, petSizeN = 84;
+  var petTile = $('#petTile'), petState = $('#petState'), petSize = $('#petSize');
+  function paintPet(){
+    petTile.classList.toggle('on', petOn);
+    petState.textContent = petOn ? '陪着你' : '未开启';
+    petSize.hidden = !petOn;
+    $$('#petSize button').forEach(function(b){ b.classList.toggle('on', Math.abs((+b.dataset.s) - petSizeN) < 8); });
+  }
+  function pa(method, args){
+    return new Promise(function(resolve){
+      if (!window.DFZ || !DFZ.pa) { resolve({ok:false}); return; }
+      var id = 'h' + Date.now() + Math.random().toString(16).slice(2,6);
+      var done = false;
+      var wait = window.__paWait = window.__paWait || {};
+      wait[id] = function(payload){
+        if (done) return; done = true; delete wait[id];
+        try{ resolve(JSON.parse(payload)); }catch(e){ resolve({ok:false}); }
+      };
+      try{ DFZ.pa(id, method, JSON.stringify(args||{})); }catch(e){ resolve({ok:false}); return; }
+      setTimeout(function(){ if(!done){ done = true; delete wait[id]; resolve({ok:false,err:'timeout'}); } }, 8000);
     });
   }
+  window.__paDone = function(id, payload){
+    var wait = window.__paWait || {};
+    if (wait[id]) { wait[id](payload); return; }
+  };
+  petTile.addEventListener('click', function(e){
+    e.preventDefault();
+    if (petBusy) return;
+    petBusy = true; tap();
+    pa('pet', { on: !petOn }).then(function(r){
+      petBusy = false;
+      if (r && r.ok && r.perm === false) { toast('要先给悬浮窗权限'); pa('petperm', {}); return; }
+      if (r && r.ok) { petOn = !!r.on; paintPet(); paintDsh(); toast(petOn ? '小猪出来了' : '小猪回去睡了'); }
+      else toast('没启动');
+    });
+  });
+  petSize.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    e.preventDefault(); e.stopPropagation(); tap();
+    petSizeN = +b.dataset.s; paintPet();
+    pa('petsize', { size: petSizeN });
+  });
+  function petInit(){
+    pa('petstate', {}).then(function(r){
+      if (r && r.ok) { petOn = !!r.on; petSizeN = r.size || 84; paintPet(); }
+    });
+  }
+  petInit();
+  window.addEventListener('focus', petInit);
+
+  /* ── 设置 ── */
+  var mask = $('#mask'), sheet = $('#sheet');
+  function openSheet(){ mask.classList.add('on'); sheet.classList.add('on'); }
+  function closeSheet(){ mask.classList.remove('on'); sheet.classList.remove('on'); }
+  $('#gear').addEventListener('click', function(){ tap(); openSheet(); });
+  $('#close').addEventListener('click', closeSheet);
+  mask.addEventListener('click', closeSheet);
+  var cbMusic = $('#setMusicKeep'), cbNotify = $('#setNotify');
+  cbMusic.checked = keepMusic();
+  cbMusic.addEventListener('change', function(){
+    var v = cbMusic.checked;
+    try{ localStorage.setItem(MUSIC_KEEP, v?'1':'0'); }catch(e){}
+    putPref('music_keep', v);
+    if (!v && !stageOpen) { killFrame(); toast('音乐已停'); }
+  });
+  var dshNotify = pref('dsh_notify', true);
+  cbNotify.checked = dshNotify;
+  cbNotify.addEventListener('change', function(){ putPref('dsh_notify', cbNotify.checked); toast(cbNotify.checked ? '干完会通知你' : '完成通知已关'); });
+  try{ $('#setHaptic').checked = localStorage.getItem('dfz.haptic') !== '0'; }catch(e){}
+  $('#setHaptic').addEventListener('change', function(){
+    try{ localStorage.setItem('dfz.haptic', this.checked ? '1' : '0'); }catch(e){}
+    if (this.checked) tap();
+  });
+
+  /* ── 皮肤：三档，立即生效 ── */
+  var THEME_COLOR = { bento:'#f3ede2', classic:'#0b0d0c', aurora:'#070b16' };
+  function curSkin(){ try{ return localStorage.getItem('ww-theme') || 'bento'; }catch(e){ return 'bento'; } }
+  function paintSkin(k){
+    $$('.skin').forEach(function(b){ b.classList.toggle('on', b.dataset.skin === k); });
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', THEME_COLOR[k] || THEME_COLOR.bento);
+  }
+  $('#skins').addEventListener('click', function(e){
+    var b = e.target.closest('.skin'); if(!b) return;
+    var k = b.dataset.skin;
+    document.documentElement.setAttribute('data-theme', k);
+    try{ localStorage.setItem('ww-theme', k); }catch(e){}
+    paintSkin(k); tap();
+  });
+  paintSkin(curSkin());
+
+  /* ── 顶栏吸顶 + 断网说真话 ── */
+  window.addEventListener('scroll', function(){ $('#top').classList.toggle('stuck', window.scrollY > 4); }, {passive:true});
+  function netState(){
+    var on = navigator.onLine !== false;
+    $('#net').innerHTML = on ? '<i></i><span>直连</span>' : '<i style="background:var(--faint);box-shadow:none"></i><span>离线</span>';
+  }
   netState();
-  window.addEventListener('online', function () { location.reload(); });
+  window.addEventListener('online', function(){ toast('网络回来了'); netState(); });
   window.addEventListener('offline', netState);
+
+  /* ── 启动：先画本地的，再问原生的 ── */
+  paintPet(); paintDsh(); setInterval(paintDsh, 2200);
+  window.addEventListener('focus', function(){ paintDsh(); paintHero(); paintTiles(); });
+})();
 </script>
 </body>
 </html>

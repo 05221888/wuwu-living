@@ -2,3 +2,8 @@ keystore/
 dist/
 build/
 *.apk
+
+# 本机私有运行时：内置 agent2api（含 key.txt / data.tgz 账号库）与记忆库（含凭据文档）
+# 打包时本机拷贝，不入公开仓库
+assets/agent2api/
+assets/memories/

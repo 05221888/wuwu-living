@@ -27,7 +27,7 @@ import android.widget.TextView;
  */
 final class MusicIsland extends FrameLayout {
 
-    private static final int W_PILL = 208;
+    private static final int W_PILL = 156;
     private static final int H_PILL = 42;
     private static final int W_CARD = 300;
     private static final int H_CARD = 152;
@@ -37,11 +37,10 @@ final class MusicIsland extends FrameLayout {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private final LinearLayout row, card;
-    private final TextView rowTitle, rowGlyph;
+    private final TextView pillPrev, pillPlay, pillNext;
     private final TextView cardTitle, cardArtist, cardTime;
     private final ProgressBar bar;
     private final TextView btnPrev, btnPlay, btnNext;
-    private final Bars bars;
 
     private boolean expanded;
     private boolean visible;
@@ -53,39 +52,28 @@ final class MusicIsland extends FrameLayout {
         this.wm = wm;
         this.lp = lp;
         setVisibility(GONE);
-        setBackground(round(0xF20E0F12, 0x33C9A26B, H_PILL / 2f));
+        setBackground(round(0xF20E0F12, 0x1FFFFFFF, H_PILL / 2f));
 
+        // 收起态：上一首 / 播放暂停 / 下一首 三键整组居中，不放边上
         row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(12), 0, dp(10), 0);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(dp(6), 0, dp(6), 0);
         addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        bars = new Bars(c);
-        row.addView(bars, new LinearLayout.LayoutParams(dp(20), dp(18)));
+        pillPrev = glyph("◀◀", 11f);
+        pillPlay = glyph("❚❚", 14f);
+        pillNext = glyph("▶▶", 11f);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.MATCH_PARENT);
+        row.addView(pillPrev, plp);
+        LinearLayout.LayoutParams ccp = new LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT);
+        row.addView(pillPlay, ccp);
+        LinearLayout.LayoutParams nrp = new LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.MATCH_PARENT);
+        row.addView(pillNext, nrp);
 
-        rowTitle = new TextView(c);
-        rowTitle.setTextColor(0xFFF3EDE3);
-        rowTitle.setTextSize(13f);
-        rowTitle.setSingleLine(true);
-        rowTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tp.leftMargin = dp(10);
-        tp.rightMargin = dp(6);
-        row.addView(rowTitle, tp);
-
-        rowGlyph = new TextView(c);
-        rowGlyph.setText("❚❚");
-        rowGlyph.setTextSize(12f);
-        rowGlyph.setTextColor(Ui.BRASS);
-        rowGlyph.setGravity(Gravity.CENTER);
-        rowGlyph.setPadding(dp(8), dp(6), dp(4), dp(6));
-        row.addView(rowGlyph);
-        rowGlyph.setOnClickListener(v -> {
-            NowPlaying.toggle();
-            touchAt = System.currentTimeMillis();
-            ui.postDelayed(this::syncNow, 150);
-        });
+        pillPrev.setOnClickListener(v -> { NowPlaying.prev(); bump(); });
+        pillPlay.setOnClickListener(v -> { NowPlaying.toggle(); bump(); });
+        pillNext.setOnClickListener(v -> { NowPlaying.next(); bump(); });
 
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -188,6 +176,8 @@ final class MusicIsland extends FrameLayout {
 
     private int dp(float v) { return Ui.dp(getContext(), v); }
 
+    boolean isShownNow() { return visible; }
+
     /** 服务每 500ms 调一次：同步文案/进度，决定显示还是收起。 */
     void syncNow() {
         if (!NowPlaying.alive() || NowPlaying.suppressed()) {
@@ -197,12 +187,10 @@ final class MusicIsland extends FrameLayout {
         String key = NowPlaying.title + "|" + NowPlaying.artist;
         if (!key.equals(lastKey)) { lastKey = key; touchAt = System.currentTimeMillis(); }
 
-        rowTitle.setText(NowPlaying.title);
         cardTitle.setText(NowPlaying.title);
         cardArtist.setText(NowPlaying.artist == null || NowPlaying.artist.isEmpty() ? "未知歌手" : NowPlaying.artist);
-        rowGlyph.setText(NowPlaying.playing ? "❚❚" : "▶");
+        pillPlay.setText(NowPlaying.playing ? "❚❚" : "▶");
         btnPlay.setText(NowPlaying.playing ? "❚❚" : "▶");
-        bars.setActive(NowPlaying.playing);
 
         int d = NowPlaying.dur, p = NowPlaying.pos;
         bar.setProgress(d > 0 ? (int) (1000L * Math.min(p, d) / d) : 0);

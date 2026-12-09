@@ -18,6 +18,14 @@
   const HG_NAME = '红果短剧';
   const SCHEME = 'hongguo://';
 
+  /** 「仅 Wi‑Fi」时在移动数据下拒绝联网；拿不到网络类型时放行，避免旧壳误伤。 */
+  function netBlocked() {
+    try { return !!(window.__dfzNetAllowed && !window.__dfzNetAllowed()); } catch (e) { return false; }
+  }
+  function assertNet() {
+    if (netBlocked()) throw new Error('已设为「仅 Wi‑Fi」，当前是移动数据');
+  }
+
   // ==================== 原生通道 ====================
 
   /** 等原生回调：reqId → resolve。超时自己清掉，避免表越长越大。 */
@@ -141,6 +149,7 @@
   async function search(wd, opt) {
     const kw = String(wd || '').trim();
     if (!kw) return { list: [] };
+    if (netBlocked()) return { ok: false, list: [], ms: 0, error: '已设为「仅 Wi‑Fi」，当前是移动数据' };
     const t0 = Date.now();
     // 系列剧一季一个 series_id，同名搜索第一页常常只给 8~10 个；
     // 要凑齐十几季得顺着 cursor 再翻一两页（万妖图录传就到第 15 季）。
@@ -263,7 +272,19 @@
   /** 同一集正在解时，预载和起播共用同一个任务，别让手机同时下两份 6MB。 */
   const preparing = new Map();
 
-  async function prepare(vid, force) {
+  /** 这一集解好的成品还在不在磁盘上（不触发下载）。给开屏片单挑目标用。 */
+  function isCached(vid) {
+    try {
+      const key = String(vid || '');
+      if (!key) return false;
+      if (ready.has(key)) return true;
+      const ck = ckRead()[key];
+      if (!ck || !window.HG || !window.HG.hgCached) return false;
+      return !!window.HG.hgCached(ck);
+    } catch (e) { return false; }
+  }
+
+  async function prepare(vid, force, fg) {
     const key = String(vid || '');
     if (!key) throw new Error('缺少分集编号');
     // force：原生说这一集卡住/放不了，缓存和磁盘成品都别信，重新取直链重解
@@ -273,7 +294,7 @@
         const ck = ckRead();
         if (ck[key]) { delete ck[key]; localStorage.setItem(CK_K, JSON.stringify(ck)); }
       } catch (e) {}
-      const task0 = prepareNow(key);
+      const task0 = prepareNow(key, fg);
       preparing.set(key, task0);
       try { return await task0; } finally { if (preparing.get(key) === task0) preparing.delete(key); }
     }
@@ -299,33 +320,95 @@
         }
       } catch (e) { }
     }
-    const task = prepareNow(key);
+    const task = prepareNow(key, fg);
     preparing.set(key, task);
     try { return await task; } finally { if (preparing.get(key) === task) preparing.delete(key); }
   }
 
-  async function prepareNow(key) {
+  async function prepareNow(key, fg) {
+    assertNet();
     const H = await app();
-    let info = await H.fetchAppPlayUrl(key, {});
+    // ★ 带上 includeFallback：主接口（multi_video_model）这批剧只给 H.265，
+    //   而这台机器（小米 Android 10 / libmmparser）一碰 H.265 的 fragmented mp4
+    //   就直接 SIGSEGV，media.extractor 死掉、播放器整屏白且不出错。
+    //   fallback_api 那条带 codec_type=1，能拿到 H.264 档，下面挑档会优先选它。
+    let info = await H.fetchAppPlayUrl(key);
     if (!info || !info.url) throw new Error('这一集没有拿到片源地址');
-    // 网页里的 <video> 只吃 H.264；红果 auto 会先挑最高分辨率，经常给 HEVC，
-    // 结果是网页里只有声音没有画面。同一集一般同时带 H.264 变体，优先切过去。
+    // 挑片源：兼容性第一（H.264），然后在体积预算内挑最大的一档。
+    //   红果一集 1080p 常常 15~32MB，单连接 1.5MB/s 要下 10~20 秒 —— 这是
+    //   冷启动慢的主要原因，不是解码也不是起播。720p 一般 4~9MB，同一集
+    //   两三秒就够，6.7 寸屏上看不出差别；同时磁盘占用也小一半以上。
     try {
-      const vs = Array.isArray(info.variants) ? info.variants : [];
+      const cap = 6 * 1024 * 1024;
+      const vs = (Array.isArray(info.variants) ? info.variants : [])
+        .filter(function (v) { return v && v.url && v.contentKey; });
+      // 1080p 的 H.265 只有硬解扛得住，软解一定卡死；有小档就别挑 1080p
+      const is1080 = function (v) { return /1080/.test(String((v && v.quality) || '')); };
       const isH264 = function (v) {
         const c = String((v && v.codec) || '').toLowerCase();
         return /^(h264|avc|avc1)$/.test(c) || (!c && /^(mp4|mpeg)$/i.test(String((v && v.vtype) || '')));
       };
-      const alt = vs.find(function (v) { return v && v.url && v.contentKey && isH264(v); });
-      const curHevc = /^(hevc|h265|hvc1|hev1|bytevc1)$/i.test(String(info.codec || ''));
-      if (alt && curHevc && alt.url !== info.url) {
+      const sized = vs.filter(function (v) { return Number(v.mediaBytes) > 0; });
+      let pool = sized.length ? sized : vs;
+      const only264 = pool.filter(isH264);
+      if (only264.length) pool = only264;
+      // 一行 H.264 都没有（红果现在就是全 H.265）：软解 1080p 跑不动，
+      // 直接挑 360~540 那两档，画面够看、解码和下载都跟得上
+      const allHevc = pool.length > 0 && !only264.length && pool.every(function (v) {
+        return /hevc|h265|hvc1|hev1|bytevc1/i.test(String((v && v.codec) || ''));
+      });
+      if (allHevc) {
+        // 同一清晰度常常重复出现（两条一样的档）：按清晰度去重，留体积最小的那条，
+        // 再按体积排一次。别按「最小 N 条」硬裁 —— 那样会把 720p 整档裁掉，
+        // 结果明明有 720p 却挑了 540p。
+        const byQ = {};
+        pool.forEach(function (v) {
+          const q = String((v && v.quality) || '');
+          const b = Number(v && v.mediaBytes) || 0;
+          if (!byQ[q] || b < Number(byQ[q].mediaBytes || 0)) byQ[q] = v;
+        });
+        pool = Object.keys(byQ).map(function (q) { return byQ[q]; });
+      }
+      const no1080 = pool.filter(function (v) { return !is1080(v); });
+      if (no1080.length) pool = no1080;
+      // ★ 挑档策略（2026-12-08）：8 路并发之后带宽够用了，不再一味挑最小档。
+      //   720p 一集 6~10MB，实测 1.5 秒上下就能到盘，画质比 360p 明显清楚；
+      //   1080p 只在这部剧没有别的档时才用（HEVC 1080p 硬解最容易配置失败）。
+      const qnum = function (v) {
+        const q = String((v && v.quality) || '').toLowerCase();
+        if (/1080|fhd/.test(q)) return 1080;
+        if (/720|hd/.test(q)) return 720;
+        if (/540/.test(q)) return 540;
+        if (/480/.test(q)) return 480;
+        if (/360|sd/.test(q)) return 360;
+        return Number(v && v.mediaBytes) ? 480 : 720;   // 没标清晰度的按中等算
+      };
+      let pick = null;
+      if (pool.length && !window.__HG_NOPICK) {
+        const ok720 = pool.filter(function (v) { return qnum(v) === 720 && Number(v.mediaBytes) > 0 && Number(v.mediaBytes) <= 12 * 1024 * 1024; })
+          .sort(function (a, b) { return Number(a.mediaBytes) - Number(b.mediaBytes); });
+        const ok540 = pool.filter(function (v) { return qnum(v) <= 540 && Number(v.mediaBytes) > 0; })
+          .sort(function (a, b) { return qnum(b) - qnum(a); });
+        const smallest = pool.slice().sort(function (a, b) {
+          return (Number(a.mediaBytes) || 0) - (Number(b.mediaBytes) || 0);
+        });
+        // 720p（体积优先挑同一清晰度里最小的）→ 540/480/360 里最高的 → 最小的
+        pick = ok720[0] || ok540[0] || smallest[0];
+      }
+      if (pick && pick.url && pick.url !== info.url) {
         info = Object.assign({}, info, {
-          url: alt.url, contentKey: alt.contentKey, codec: alt.codec || 'h264',
-          quality: alt.quality || info.quality,
-          userAgent: alt.userAgent || info.userAgent,
-          referer: alt.referer || info.referer
+          url: pick.url, contentKey: pick.contentKey, codec: pick.codec || 'h264',
+          quality: pick.quality || info.quality, mediaBytes: pick.mediaBytes,
+          userAgent: pick.userAgent || info.userAgent,
+          referer: pick.referer || info.referer
         });
       }
+      try {
+        if (window.__HG_NOPICK) console.log('[dl] pick default ' + (info.quality || '?'));
+        else console.log('[dl] pick ' + (info.quality || '?') + ' ' +
+          Math.round((Number(info.mediaBytes) || 0) / 1048576) + 'MB / 候选 ' +
+          vs.map(function (v) { return (v.quality || '?') + ':' + Math.round((Number(v.mediaBytes) || 0) / 1048576); }).join(' '));
+      } catch (e) { }
     } catch (e) { }
     if (!info.contentKey) throw new Error('这一集没有拿到内容密钥（付费或下架集）');
 
@@ -339,7 +422,8 @@
       for (let i = 0; i < list.length; i++) {
         // 一集 6MB 上下，下载 + 解密在手机上通常 10~25 秒；给足 90 秒再判超时
         const r = await callNative('hgPrepare',
-          [list[i], String(info.contentKey), String(info.userAgent || ''), String(info.referer || '')],
+          [list[i], String(info.contentKey), String(info.userAgent || ''), String(info.referer || ''),
+            fg ? '1' : ''],
           90000);
         if (r && r.ok && r.playUrl) {
           const out = {
@@ -373,7 +457,15 @@
     { key: 'new', title: '新剧上线', sub: 'comic_series_new_rank' }
   ];
   const RANK_CELL = '7470092475068071998';
-  let feedCache = null;
+  const FEED_DISK = 'dfz_hg_feed_v1';
+  function feedDiskRead() {
+    try {
+      const o = JSON.parse(localStorage.getItem(FEED_DISK) || 'null');
+      if (o && o.v && Array.isArray(o.v.rows) && Date.now() - (o.t || 0) < 24 * 3600 * 1000) return o;
+    } catch (e) { }
+    return null;
+  }
+  let feedCache = feedDiskRead();
   const FEED_TTL = 10 * 60 * 1000;
 
   function uuid() {
@@ -382,6 +474,16 @@
   }
 
   function feedItem(v) {
+    if (false) {
+      try {
+        console.log('[t] ' + JSON.stringify({
+          n: String(v.title || '').slice(0, 12), ct: v.content_type, uv: v.use_video_model,
+          vp: v.video_platform, vertical: v.vertical,
+          cs: (v.category_schema || []).map(function (x) { return String(x && (x.name || x.title || x.text) || x); }).join('/'),
+          hc: !!v.horiz_cover, dur: v.duration, ec: v.episode_cnt, ri: (v.recommend_info && Object.keys(v.recommend_info)) || 0
+        }).slice(0, 320));
+      } catch (e) { }
+    }
     const sid = String(v.series_id || v.book_id || '');
     if (!/^\d{8,}$/.test(sid)) return null;
     const name = String(v.title || v.series_title || '').trim();
@@ -400,6 +502,11 @@
       total: eps,
       isNew: /新剧/.test(tag),
       blurb: String(v.series_intro || v.video_desc || '').slice(0, 160),
+      // 题材树（灾难/玄幻/甜宠…）与主演，前端用来分类和过滤
+      tags: (Array.isArray(v.category_schema) ? v.category_schema : [])
+        .map(function (x) { return String((x && (x.name || x.title)) || ''); })
+        .filter(Boolean),
+      actor: String(v.sub_title || '').split('·').pop() || '',
       playFrom: '', playUrl: ''
     };
   }
@@ -434,6 +541,16 @@
 
   function recommend(force) {
     if (!force && feedCache && Date.now() - feedCache.t < FEED_TTL) return Promise.resolve(feedCache.v);
+    if (!force && feedCache && feedCache.v) {
+      // 有旧盘就先上桌，后台悄悄换新的：冷启动不再盯着转圈等三个榜
+      if (!feedPromise) {
+        const bg = recommendNow(true);
+        feedPromise = bg;
+        bg.then(function () { if (feedPromise === bg) feedPromise = null; },
+          function () { if (feedPromise === bg) feedPromise = null; });
+      }
+      return Promise.resolve(feedCache.v);
+    }
     if (!force && feedPromise) return feedPromise;   // 进场预热和推荐板同时要，共用一次请求
     const task = recommendNow(force);
     if (!force) {
@@ -445,6 +562,7 @@
   }
 
   async function recommendNow(force) {
+    assertNet();
     const H = await app();
     // 三个榜并行拉：以前串行 for，一个榜一秒三个榜就三秒，冷启动干等。
     // Promise.all 保持 FEEDS 顺序，去重仍按「推荐→热播→新剧」的优先级。
@@ -483,6 +601,7 @@
     }
     const out = { ok: true, rows: rows, heroes: (rows[0] ? rows[0].items.slice(0, 4) : []) };
     feedCache = { t: Date.now(), v: out };
+    try { localStorage.setItem(FEED_DISK, JSON.stringify({ t: feedCache.t, v: out })); } catch (e) { }
     return out;
   }
 
@@ -523,6 +642,14 @@
 
   // ==================== 对外接口 ====================
 
+  window.__hgCachedVid = isCached;
+  /** 把这一集钉住（缓存淘汰不删它）。开屏片单的目标用它。 */
+  window.__hgKeepVid = function (vid) {
+    try {
+      const ck = ckRead()[String(vid || '')];
+      if (ck && window.HG && window.HG.hgBootKeep) window.HG.hgBootKeep(ck);
+    } catch (e) { }
+  };
   window.__hgSource = {
     id: HG_ID,
     name: HG_NAME,
@@ -533,6 +660,7 @@
     recommend: recommend,
     feedSearch: feedSearch,
     prepare: prepare,
+    isCached: isCached,
     danmaku: danmaku,
     /** 判定某个地址是不是红果的 */
     owns: function (u) { return String(u || '').indexOf(SCHEME) === 0; },
