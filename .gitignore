@@ -15,3 +15,6 @@ docs/screens/
 *.bak-*
 *.bak.*
 public/dafeizhu.apk
+
+# 视频/动画产物（1.2GB，已移出仓库，改存 _archive-docs-视频-2026-11-27）
+docs/视频-*/
