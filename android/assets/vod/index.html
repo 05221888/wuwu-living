@@ -138,13 +138,17 @@ body::before{
 #top,#main,.ww-foot{position:relative;z-index:2}
 button,select,input{font-family:var(--sans)}
 button{cursor:pointer}
+/* 触摸高亮：Android WebView 默认给可点元素画一圈淡蓝矩形，点「观看完整短剧」时特别明显。
+   视频页原本只在 3 处局部关掉（#sfMine button / .kindchip / .hall-link），其余按钮全露着。
+   这里统一关掉；只关 tap highlight，不动 outline —— 键盘焦点仍由 html.kbd-nav 那条负责。 */
+*{-webkit-tap-highlight-color:transparent}
 a{color:inherit}
 ::selection{background:var(--a-soft);color:var(--ink)}
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:rgba(27,24,19,.14);border-radius:99px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(27,24,19,.24)}
-:focus-visible{outline:2px solid var(--a-edge);outline-offset:2px}
+html.kbd-nav :focus-visible{outline:2px solid var(--a-edge);outline-offset:2px}
 
 /* ── 与客厅外壳共存：视频房只保留页面自己的顶栏，消除双层头栏 ── */
 html body[data-room="vod"].ww-shell{
@@ -1512,12 +1516,25 @@ body.is-fullscreen #video{height:100vh}
 .home-meta span.hot{color:var(--m-orange);background:var(--m-orange-soft)}
 .home-info p{font-size:12.5px;line-height:1.7;color:var(--m-sub);margin:0 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .home-actions{display:flex;align-items:center;margin-top:auto;padding:10px 0 10px}
+.home-cta:focus,.home-cta:focus-visible{outline:none!important}
 .home-cta{flex:1 1 auto;height:47px;border:0;border-radius:14px;background:var(--m-orange);color:#fff;font-family:inherit;font-size:13.5px;font-weight:700;display:flex;align-items:center;padding:0 14px;box-shadow:0 8px 22px rgba(217,100,47,.22)}
 .home-cta-play{font-size:11px;margin-right:9px}
 .home-cta-txt{flex:1 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .home-cta-arrow{font-size:20px;line-height:1;opacity:.8;margin-left:6px}
 .home-fav{flex:0 0 76px;height:47px;margin-left:8px;border:1px solid var(--m-line);border-radius:14px;background:var(--m-card);color:var(--m-sub);font-family:inherit;font-size:12px;font-weight:600}
 .home-fav.on{color:var(--m-orange);border-color:rgba(217,100,47,.38);background:var(--m-orange-soft)}
+/* ── 横屏：短剧卡片改成左画右文，别把一屏竖着塞扁 ── */
+@media (orientation:landscape) and (min-width:640px){
+  .home-card{flex-direction:row;align-items:stretch}
+  .home-hero{flex:0 0 42%;height:auto}
+  .home-info{flex:1 1 auto;padding:16px 24px 0;justify-content:center}
+  .home-info h2{font-size:22px;margin-bottom:7px}
+  .home-info p{-webkit-line-clamp:3;font-size:12px}
+  .home-actions{padding:8px 0 10px}
+  .home-cta,.home-fav{height:42px}
+  .home-top{top:calc(10px + env(safe-area-inset-top,0px))}
+}
+
 .home-loading{height:100vh;box-sizing:border-box;padding-bottom:var(--dfz-nav-h);display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--m-bg);color:var(--m-sub);font-family:var(--sans)}
 .home-spin{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--m-line);border-top-color:var(--m-orange);animation:dfzsp .8s linear infinite}
 @keyframes dfzsp{to{transform:rotate(360deg)}}
@@ -1569,6 +1586,7 @@ body.rec-on:not(.searching) #empty,body.rec-on:not(.searching) #vr-board{display
 .rec-card .rec-blurb{font-size:12.8px;color:#6f685c;line-height:1.5;margin:6px 0 0;
   overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .rec-card .rec-row{display:flex;align-items:center;margin-top:10px}
+.rec-card .rec-cta:focus,.rec-card .rec-cta:focus-visible{outline:none!important}
 .rec-card .rec-cta{
   flex:1 1 auto;height:44px;border:0;border-radius:22px;background:linear-gradient(180deg,#e8722f,#d4551f);
   color:#fff;font-family:inherit;font-size:14.5px;font-weight:700;letter-spacing:.4px;
@@ -1681,8 +1699,10 @@ body.dfz-fs .v-top{padding-left:24px;padding-right:24px}
 body.dfz-fs #pbar,body.dfz-fs .v-hints{display:none!important}
 body.dfz-fs .v-top,body.dfz-fs .v-bottom,body.dfz-fs #vBigPlay{transition:opacity .26s ease}
 body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vBigPlay{opacity:0;pointer-events:none}
-.v-seekhint{position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:12;padding:9px 16px;
-  border-radius:13px;background:rgba(8,8,12,.66);color:#fff;font-size:15px;letter-spacing:.05em;
+.v-seekhint{position:absolute;left:50%;top:11%;transform:translateX(-50%);z-index:12;padding:7px 14px;
+  border-radius:11px;background:rgba(8,8,12,.40);border:1px solid rgba(255,255,255,.10);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  color:rgba(255,255,255,.94);font-size:13.5px;letter-spacing:.04em;
   display:none;pointer-events:none}
 .v-seekhint.on{display:block}
 .rateHold{padding:0 1px 1px;font-size:10.5px;color:rgba(74,63,48,.62);letter-spacing:.04em;display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap}
@@ -1937,6 +1957,7 @@ body.dfz-fs.fs-idle .v-top,body.dfz-fs.fs-idle .v-bottom,body.dfz-fs.fs-idle #vB
               <option value="3">3×</option>
               <option value="4">4×</option>
               <option value="5">5×</option>
+              <option value="6">6×</option>
             </select>
             <button id="vPip" class="v-btn" type="button" aria-label="画中画">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="13" rx="1.5"/><rect x="12" y="10" width="7" height="5" rx="1"/></svg>
@@ -2084,7 +2105,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp
 
 const S = {
   items: [], cur: null, detail: null, srcIdx: 0, epIdx: 0,
-  fid: '', openSeq: 0, searchSeq: 0,
+  fid: '', openSeq: 0, searchSeq: 0, searchFid: '',
   hls: null, seq: 0, token: new URLSearchParams(location.search).get('t') || '',
   tracked: false, trackBusy: false, trackId: '', trackSeq: 0,
   progressKey: '', resumeAt: 0, resumePending: false, lastSave: 0, fs: false, fsAt: 0,
@@ -2111,21 +2132,37 @@ function toast(msg, isErr) {
 /* ── 系统设置：网络（仅 Wi‑Fi / Wi‑Fi + 流量） ───────────────── */
 const DFZ_NET_K = 'dfz_net_mode_v1';
 function dfzNetMode() {
-  try { return localStorage.getItem(DFZ_NET_K) === 'wifi' ? 'wifi' : 'auto'; } catch (e) { return 'auto'; }
+  // 原生 SharedPreferences 是唯一权威：网页 localStorage 只保留旧值做迁移，
+  // 不能出现「网页显示仅 Wi‑Fi、播放器照样跑流量」的两套状态。
+  try {
+    const nativeMode = window.DFZ && window.DFZ.netMode ? String(window.DFZ.netMode() || '') : '';
+    if (nativeMode === 'wifi' || nativeMode === 'auto') return nativeMode;
+  } catch (e) { }
+  let local = 'auto';
+  try { local = localStorage.getItem(DFZ_NET_K) === 'wifi' ? 'wifi' : 'auto'; } catch (e) { }
+  if (local === 'wifi') {
+    try { if (window.DFZ && window.DFZ.setNetMode) window.DFZ.setNetMode('wifi'); } catch (e) { }
+  }
+  return local;
 }
 function dfzNetworkType() {
   try { if (window.DFZ && window.DFZ.networkType) return String(window.DFZ.networkType() || 'unknown'); } catch (e) { }
   return 'unknown';
 }
 function dfzNetAllowed() {
+  // 原生判断会同时看「当前网络 + net_mode」，覆盖红果下载、搜索、播放器；
+  // 这里优先用它，网页自己的 localStorage 只做旧壳兜底。
+  try { dfzNetMode(); } catch (e) { }   // 旧网页只存了 localStorage：先迁移进原生，再判断
+  try {
+    if (window.DFZ && window.DFZ.netAllowed) return !!window.DFZ.netAllowed();
+  } catch (e) { }
   if (dfzNetMode() !== 'wifi') return true;
   const t = dfzNetworkType();
-  // wifi/ethernet 放行；unknown 是旧壳或网页环境，不能误伤；none/mobile 拦住
   return t === 'wifi' || t === 'ethernet' || t === 'unknown';
 }
 function dfzNetGuard() {
   if (dfzNetAllowed()) return true;
-  try { toast('当前是移动数据 · 已设为「仅 Wi‑Fi」，播放已暂停', true); } catch (e) { }
+  try { toast('当前不是 Wi‑Fi · 已设为「仅 Wi‑Fi」，已拦截联网/播放', true); } catch (e) { }
   return false;
 }
 function dfzNetSync() {
@@ -2146,6 +2183,9 @@ window.__dfzNetAllowed = dfzNetAllowed;
  */
 async function api(path, params, opts) {
   const o = opts || {};
+  // 看视频房所有接口统一走这里：仅 Wi‑Fi 时在移动数据下连搜索/详情/榜单都拦住，
+  // 不再出现「推荐页拦了，切到搜索/我的/播放器还能跑流量」。
+  if (!dfzNetAllowed()) throw new Error('已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi');
   const u = new URL(path, location.origin);
   for (const k in (params || {})) if (params[k] != null) u.searchParams.set(k, params[k]);
   if (S.token) u.searchParams.set('t', S.token);
@@ -2491,6 +2531,15 @@ function renderList(j) {
 }
 
 // ── 详情
+function titleKey(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[\s:：·,，.。!！?？\-—_/\\()（）\[\]【】"'“”‘’]/g, '');
+}
+function sameDramaTitle(a, b) {
+  const ka = titleKey(a), kb = titleKey(b);
+  if (!ka || !kb) return true;
+  return ka === kb || ka.includes(kb) || kb.includes(ka);
+}
 async function openItem(it, node, noAuto) {
   document.querySelectorAll('.item.on').forEach(e => e.classList.remove('on'));
   if (node) node.classList.add('on');
@@ -2550,6 +2599,14 @@ async function openItem(it, node, noAuto) {
         { timeout: 12000, what: '线路详情' });
       // 用户已经点去别的剧/退回去了：这次的结果作废，别再往页面上盖
       if (openSeq !== S.openSeq || S.cur !== it) return;
+      // 有些采集源会把「同名不同剧」返回成另一部；名字对不上就不用这条线路，
+      // 否则会出现「搜索点的是 A，播放器和选集却是 B」。
+      const gotName = String((j.item && j.item.name)
+        || (j.sources && j.sources[0] && j.sources[0].name) || '');
+      if (gotName && !sameDramaTitle(gotName, it.name)) {
+        lastErr = '该线路返回的是「' + gotName + '」，不是所选剧';
+        continue;
+      }
       if (j.sources && j.sources.length) { detail = j; used = s; break; }
       lastErr = '该源无播放地址';
     } catch (e) { lastErr = e.message; }
@@ -2560,11 +2617,17 @@ async function openItem(it, node, noAuto) {
     $('#eps').innerHTML = '<div style="color:var(--err);font-size:12.5px">拉取失败：' + esc(lastErr) + '</div>';
     return;
   }
-  // 给详情和每条线路盖上剧 id：预取/推下一集时按它校验，别把别的剧的集塞进来
+  // 线路可能不是合并条目的第一条：按「实际用上的这条源」盖剧 id。
+  // 以前盖的是 it.id（合并时第一条源的 id），换到备用源后预取/推下一集
+  // 会拿着 A 的 id 去校验 B 的集，正是串剧/第 2 集卡住的来源。
+  const usedId = String((used && used.id) || it.id);
   try {
-    detail.__fid = String(it.id);
-    (detail.sources || []).forEach(x => { x.__fid = String(it.id); });
+    detail.__fid = usedId;
+    (detail.sources || []).forEach(x => { x.__fid = usedId; });
   } catch (e) { }
+  // 当前上下文也切到实际源：标题/海报保留合并条目的，id/source 用实际线路。
+  S.cur = Object.assign({}, it, { id: usedId, source: (used && used.source) || it.source });
+  S.fid = usedId;
   S.detail = detail;
   S.usedSource = used;
   renderEps(detail, noAuto);
@@ -3022,7 +3085,12 @@ function epKeyOf(si, ei) { return si + ':' + ei; }
 /** 备好一集就把地址塞给正在播的原生播放器（只对「下一集」有效，别的它会自己忽略）。 */
 /** 当前这部剧的 id：原生按它挡掉别的剧串进来的集（串了就会「第2集卡住」）。 */
 function curFid() {
-  try { return String((S.cur && S.cur.id) || S.fullId || ''); } catch (e) { return ''; }
+  try {
+    // 原生搜索开的是独立播放器：在它退出前，网页的刷剧暖机可能还在跑，
+    // 不能让它把 S.cur 改成推荐剧。searchFid 是这段时间里的唯一剧 id。
+    if (S.searchFid) return String(S.searchFid);
+    return String((S.cur && S.cur.id) || S.fullId || '');
+  } catch (e) { return ''; }
 }
 function pushNextToNative(ei, s, v, fidIn) {
   try {
@@ -3742,7 +3810,7 @@ try {
 } catch { V.volume = 0.8; }
 try {
   const sr = Number(localStorage.getItem(RATE_KEY));
-  const rate = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5].includes(sr) ? sr : 1;
+  const rate = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6].includes(sr) ? sr : 1;
   V.playbackRate = rate;
   $('#vRate').value = String(rate);
 } catch {}
@@ -3808,12 +3876,12 @@ V.addEventListener('play', function () {
     if (raw === null || raw === '') return 2;
     const v = Number(raw);
     if (v === 0) return 0;
-    return v > 1 && v <= 5 ? v : 2;
+    return v > 1 && v <= 6 ? v : 2;
   }
   function setHold(v) {
     v = Number(v) || 0;
     if (v > 0 && v < 1.2) v = 1.2;
-    if (v > 5) v = 5;
+    if (v > 6) v = 6;
     try { localStorage.setItem(HOLD_KEY, String(v)); } catch (e) {}
     window.__vodHoldRate = v;
   }
@@ -3822,7 +3890,7 @@ V.addEventListener('play', function () {
     return (Math.abs(v - 1) < 0.001 ? '1' : String(v)) + '×';
   }
   function applyRate(v) {
-    const r = Math.max(0.5, Math.min(5, Math.round((Number(v) || 1) * 20) / 20));
+    const r = Math.max(0.5, Math.min(6, Math.round((Number(v) || 1) * 20) / 20));
     sel.value = String(r);
     try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
     return r;
@@ -3851,11 +3919,11 @@ V.addEventListener('play', function () {
     panel.appendChild(hr);
     const hs = document.createElement('input');
     hs.type = 'range'; hs.className = 'rateSlider';
-    hs.min = '0'; hs.max = '5'; hs.step = '0.1'; hs.value = String(getHold());
+    hs.min = '0'; hs.max = '6'; hs.step = '0.1'; hs.value = String(getHold());
     function paintHold(v) {
       v = Number(v) || 0;
       hb.textContent = v ? rateText(v) : '关闭';
-      hs.style.setProperty('--p', (v / 5 * 100) + '%');
+      hs.style.setProperty('--p', (v / 6 * 100) + '%');
     }
     hs.oninput = function (e) {
       e.stopPropagation();
@@ -3876,11 +3944,11 @@ V.addEventListener('play', function () {
     head.appendChild(ht); head.appendChild(hv); slide.appendChild(head);
     const rs = document.createElement('input');
     rs.type = 'range'; rs.className = 'rateSlider';
-    rs.min = '0.5'; rs.max = '5'; rs.step = '0.05'; rs.value = String(cur);
+    rs.min = '0.5'; rs.max = '6'; rs.step = '0.05'; rs.value = String(cur);
     function paintRate(v) {
       v = Number(v) || 1;
       hv.textContent = rateText(v);
-      rs.style.setProperty('--p', ((v - 0.5) / 4.5 * 100) + '%');
+      rs.style.setProperty('--p', ((v - 0.5) / 5.5 * 100) + '%');
     }
     rs.oninput = function (e) {
       e.stopPropagation();
@@ -3988,7 +4056,7 @@ V.addEventListener('play', function () {
     if (raw === null || raw === '') return 2;
     const v = Number(raw);
     if (v === 0) return 0;
-    return v > 1 && v <= 5 ? v : 2;
+    return v > 1 && v <= 6 ? v : 2;
   }
   const hint = document.createElement('div');
   hint.className = 'v-seekhint';
@@ -4041,6 +4109,8 @@ V.addEventListener('play', function () {
   wrap.addEventListener('touchstart', function (e) {
     if (e.touches.length !== 1) { mode = ''; clearTimeout(holdTimer); return; }
     const t = e.touches[0];
+    // 底部 44px 交给系统手势，别把退出上滑当成调进度
+    if (t.clientY >= (window.innerHeight - 44)) { mode = 'edge'; clearTimeout(holdTimer); return; }
     x0 = t.clientX; y0 = t.clientY;
     t0 = Date.now();
     w = wrap.getBoundingClientRect().width || 1;
@@ -4064,13 +4134,14 @@ V.addEventListener('play', function () {
   }, { passive: true });
 
   wrap.addEventListener('touchmove', function (e) {
+    if (mode === 'edge') return;
     const t = e.touches[0];
     if (!t) return;
     const dx = t.clientX - x0, dy = t.clientY - y0;
     if (mode === 'hold') {
       e.preventDefault();
       if (Math.abs(dy) > 8) {
-        const nb = Math.min(5, Math.max(1, Math.round((holdBase - dy / 90) * 10) / 10));
+        const nb = Math.min(6, Math.max(1, Math.round((holdBase - dy / 90) * 10) / 10));
         if (Math.abs(nb - holdBoost) >= 0.05) {
           holdBoost = nb;
           V.playbackRate = nb;
@@ -4106,6 +4177,7 @@ V.addEventListener('play', function () {
 
   wrap.addEventListener('touchend', function (e) {
     clearTimeout(holdTimer);
+    if (mode === 'edge') { mode = ''; return; }
     const dt = Date.now() - t0;
     const t = e.changedTouches && e.changedTouches[0];
     if (mode === 'hold') {
@@ -5550,9 +5622,11 @@ function mineSearchReset() {
       if (a === 'net') {
         const next = dfzNetMode() === 'wifi' ? 'auto' : 'wifi';
         try { localStorage.setItem(DFZ_NET_K, next); } catch (e) { }
+        // 同步给原生：播放器、红果下载、原生搜索都按同一份设置走，不再只管推荐页
+        try { if (window.DFZ && window.DFZ.setNetMode) window.DFZ.setNetMode(next); } catch (e) { }
         dfzNetSync();
         mineToast(next === 'wifi'
-          ? (dfzNetworkType() === 'mobile' ? '已设为仅 Wi‑Fi · 当前是移动数据，播放会暂停' : '已设为仅 Wi‑Fi')
+          ? (dfzNetworkType() === 'mobile' ? '已设为仅 Wi‑Fi · 当前不是 Wi‑Fi，播放会暂停' : '已设为仅 Wi‑Fi')
           : '已允许使用移动数据');
         return;
       }
@@ -5630,7 +5704,7 @@ async function feedUrlOf(it, keep) {
   if (sc) {
     try {
       const r = await window.__hgSource.prepare(sc.vid, false, !!keep);
-      if (keep) {
+      if (keep && !S.searchFid && !document.body.classList.contains('detail-on')) {
         S.cur = it; S.detail = null;
         S.usedSource = { id: it.id, source: 'hg', sourceName: '红果短剧' };
         S.srcIdx = 0; S.epIdx = 0;
@@ -5661,7 +5735,7 @@ async function feedUrlOf(it, keep) {
   const r = await window.__hgSource.prepare(window.__hgSource.vidOf(ep.url), false, !!keep);
   sfStartWrite(it.id, window.__hgSource.vidOf(ep.url), s0.episodes.length);
   // 正在播的这部才记进全局：后台备「下面两部」时不能把当前剧的选集上下文冲掉
-  if (keep) {
+  if (keep && !S.searchFid && !document.body.classList.contains('detail-on')) {
     S.cur = it; S.detail = d;
     S.usedSource = { id: it.id, source: 'hg', sourceName: '红果短剧' };
     S.srcIdx = 0; S.epIdx = 0;
@@ -6169,6 +6243,9 @@ let FULL_TASK = null;
 window.__vodEnterFull = function (id) {
   const sid = String(id || '');
   if (!sid) return Promise.resolve(false);
+  // 原生搜索播放器正在用：别再让推荐页的暖机把当前剧/选集上下文冲掉。
+  // 网页详情打开时同理：用户正在看 A 的选集，后台暖机不能把 S.cur 换成推荐剧。
+  if (S.searchFid || document.body.classList.contains('detail-on')) return Promise.resolve(false);
   // 推荐页已经后台备过这一部：直接用，别再拉一次详情（播完接第 2 集要的就是这一秒）
   if (String(S.fullId || '') === sid && vodFullReady()) {
     try { prefetchAhead(3); } catch (e) {}
@@ -6183,6 +6260,7 @@ window.__vodEnterFull = function (id) {
 window.__vodFeedWarm = function (id) {
   const sid = String(id || '');
   if (!sid) return false;
+  if (S.searchFid || document.body.classList.contains('detail-on')) return false;
   if (String(S.fullId || '') === sid && vodFullReady()) {
     try { prefetchAhead(3); } catch (e) {}
     return true;
@@ -6194,13 +6272,14 @@ window.__vodFeedWarm = function (id) {
 
 async function vodEnterFullRun(sid) {
   try {
+    if (S.searchFid || document.body.classList.contains('detail-on')) return false;
     // id 可能来自原生（一定是字符串），也可能在列表里是数字，统一按字符串比
     let it = SF.list.find(x => String(x.id) === sid) ||
       (S.cur && String(S.cur.id) === sid ? S.cur : null);
     const j = await api('/api/detail', { id: sid, source: 'hg' },
       { timeout: 12000, what: '线路详情' });
     // 取详情这几秒里用户可能已经翻到别的剧了：这份结果不再属于当前剧，整包丢掉
-    if (String(S.fullId || '') !== sid) return false;
+    if (S.searchFid || document.body.classList.contains('detail-on') || String(S.fullId || '') !== sid) return false;
     if (!j || !j.sources || !j.sources.length) return false;
     // 列表被刷新过 / 直接从原生进来时也能拿到这一部，不再依赖 SF.list 里还有它
     if (!it) it = j.item || { id: sid, name: S.cur && String(S.cur.id) === sid ? S.cur.name : '' };
@@ -6836,7 +6915,7 @@ function sfvSavedRate() {
   try {
     const raw = localStorage.getItem(SFV_RATE_K);
     if (raw === null) { localStorage.setItem(SFV_RATE_K, '1'); return 1; }
-    const r = parseFloat(raw || '1'); return (r >= 0.5 && r <= 5) ? r : 1;
+    const r = parseFloat(raw || '1'); return (r >= 0.5 && r <= 6) ? r : 1;
   } catch (e) { return 1; }
 }
 const SFV = { open: false, i: 0, ep: 0, vids: [], total: 0, busy: false, it: null, drag: false, y0: null, x0: 0, dy: 0, t0: 0, seq: 0, rate: sfvSavedRate(), hold: false, holdTimer: 0 };
@@ -6862,7 +6941,7 @@ const SFV_CSS = `
 #sfvRail button i{font-style:normal;font-size:20px;line-height:1}
 #sfvRail button.on{background:rgba(255,90,60,.92)}
 #sfvX{position:absolute;right:14px;top:16px;z-index:5;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:17px;font-family:inherit}
-#sfvTip{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:6;padding:10px 16px;border-radius:12px;background:rgba(0,0,0,.72);font-size:14px;display:none;white-space:nowrap}
+#sfvTip{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);z-index:6;padding:7px 13px;border-radius:11px;background:rgba(0,0,0,.36);border:1px solid rgba(255,255,255,.10);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:12.5px;color:rgba(255,255,255,.92);letter-spacing:.03em;display:none;white-space:nowrap}
 #sfvTip.on{display:block}
 #sfvRate{position:absolute;left:26px;right:100px;bottom:92px;z-index:6;padding:14px 18px 16px;border-radius:18px;background:rgba(24,24,28,.92);display:none}
 #sfvRate.on{display:block}
@@ -6871,6 +6950,17 @@ const SFV_CSS = `
 #sfvRate input{width:100%;-webkit-appearance:none;height:4px;border-radius:2px;background:rgba(255,255,255,.24);outline:none}
 #sfvRate input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#ff6a3c;border:2px solid #fff}
 #sfvRate .sc{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.42);margin-top:7px}
+@media (orientation:landscape) and (min-width:640px){
+  #sfvInfo{left:26px;right:118px;bottom:18px}
+  #sfvInfo h2{font-size:21px;margin-bottom:6px}
+  #sfvInfo .ep{margin-bottom:6px;font-size:13px}
+  #sfvInfo .bl{font-size:12.5px;-webkit-line-clamp:2}
+  #sfvRail{right:16px;bottom:16px;gap:10px}
+  #sfvRail button{width:56px;padding:8px 0 6px;border-radius:14px;font-size:11px}
+  #sfvRail button i{font-size:17px}
+  #sfvX{top:12px;right:12px}
+  #sfvRate{bottom:74px}
+}
 `;
 
 function sfvEl(id) { return document.getElementById(id); }
@@ -6898,8 +6988,8 @@ function sfvBuild() {
     + '</div>'
     + '<button id="sfvX">✕</button><div id="sfvTip"></div>'
     + '<div id="sfvRate"><div class="t">倍速<b id="sfvRateVal">1×</b></div>'
-    + '<input id="sfvRateIn" type="range" min="0.5" max="5" step="0.1" value="1">'
-    + '<div class="sc"><span>0.5×</span><span>2×</span><span>5×</span></div></div>';
+    + '<input id="sfvRateIn" type="range" min="0.5" max="6" step="0.1" value="1">'
+    + '<div class="sc"><span>0.5×</span><span>3×</span><span>6×</span></div></div>';
   document.body.appendChild(d);
 
   const v = sfvEl('sfvV');
@@ -6945,14 +7035,18 @@ function sfvBuild() {
   d.addEventListener('touchstart', e => {
     if (e.touches.length !== 1) return;
     if (e.target.closest('#sfvRail') || e.target.closest('#sfvX') || e.target.closest('#sfvRate')) { SFV.y0 = null; return; }
-    SFV.y0 = e.touches[0].clientY; SFV.x0 = e.touches[0].clientX; SFV.dy = 0; SFV.t0 = Date.now(); SFV.drag = false;
-    // 长按画面 = 临时 3 倍速（红果同款），松手回到自己设的倍速
+    const t0 = e.touches[0];
+    // 屏幕最底部是系统手势区：从这里起手是退出/回桌面，页面不接
+    if (t0.clientY >= (window.innerHeight - 44)) { SFV.y0 = null; SFV.drag = false; clearTimeout(SFV.holdTimer); return; }
+    SFV.y0 = t0.clientY; SFV.x0 = t0.clientX; SFV.dy = 0; SFV.t0 = Date.now(); SFV.drag = false;
+    // 长按画面 = 临时加速（至少 3 倍，自己设得更高就按自己的来），松手回到自己设的倍速
     clearTimeout(SFV.holdTimer);
     SFV.holdTimer = setTimeout(() => {
       if (SFV.drag || !SFV.open) return;
       SFV.hold = true;
-      const v = sfvEl('sfvV'); if (v) v.playbackRate = 3;
-      sfvTip('长按加速 3×');
+      const hr = Math.max(3, SFV.rate || 1);
+      const v = sfvEl('sfvV'); if (v) v.playbackRate = hr;
+      sfvTip('长按加速 ' + (Math.round(hr * 10) / 10) + '×');
     }, 460);
   }, { passive: true });
   d.addEventListener('touchmove', e => {
@@ -6971,6 +7065,7 @@ function sfvBuild() {
   }, { passive: false });
   d.addEventListener('touchend', () => {
     clearTimeout(SFV.holdTimer);
+    if (SFV.y0 == null && !SFV.hold) return;
     if (SFV.hold) {
       SFV.hold = false; SFV.y0 = null; SFV.drag = false;
       const v = sfvEl('sfvV'); if (v) v.playbackRate = SFV.rate;
@@ -7264,27 +7359,66 @@ window.__dfzHgPick = async function (id, title, total) {
   const sid = String(id == null ? '' : id);
   const name = String(title == null ? '' : title);
   const send = function (o) { try { window.HG.hgSearchPick(JSON.stringify(o)); } catch (e) { } };
+  // 从点下搜索结果的这一刻就锁住：取详情/解密要 1~3 秒，这期间推荐页的
+  // __vodEnterFull 异步回来会把 S.cur 改成刷剧那部，随后推进给原生的就是别的剧。
+  try {
+    S.searchFid = sid;
+    S.fullId = sid;
+    S.openSeq++;
+    S.cur = { id: sid, source: 'hg', name: name };
+    S.detail = null;
+    S.srcIdx = 0; S.epIdx = 0;
+    try { PREF.clear(); } catch (e) { }
+  } catch (e) { }
+  let started = false;
   try {
     const d = await window.__hgSource.detail(sid);
     // detail() 给的是 { item, sources:[{ episodes:[...] }] }，分集在 sources[0] 里
     const s0 = (d && d.sources && d.sources[0]) || {};
     const eps = s0.episodes || [];
     if (!eps.length) throw new Error('这部还没出分集');
+    const dName = String((d.item && d.item.name) || '');
+    if (dName && name && !sameDramaTitle(dName, name)) {
+      throw new Error('详情返回的是「' + dName + '」，不是搜索选中的「' + name + '」');
+    }
     const url0 = String(eps[0].url || '');
     const vid = window.__hgSource.vidOf ? window.__hgSource.vidOf(url0) : url0.replace(/^hg:\/\//, '');
     const r = await window.__hgSource.prepare(vid, false, true);
     const play = String((r && r.playUrl) || '');
     if (!play) throw new Error('没拿到播放地址');
     const n = Number(total || eps.length || 0);
+    // 原生搜索开的是「没有推荐队列」的普通播放器，但网页这边也要把当前剧
+    // 切到搜索这一部；否则原生喊 __vodRepushNext 时推的还是上一部刷剧的集。
     try {
-      window.HG.hgSearchStart(play, name || String((d.item && d.item.name) || ''), n, sid);
+      S.openSeq++;
+      S.cur = Object.assign({}, (d.item || {}), { id: sid, source: 'hg', name: dName || name });
+      S.fid = sid;
+      S.detail = d;
+      d.__fid = sid;
+      (d.sources || []).forEach(function (x) { x.__fid = sid; });
+      S.usedSource = { id: sid, source: 'hg', sourceName: '红果短剧' };
+      S.srcIdx = 0; S.epIdx = 0;
+      try { PREF.clear(); } catch (e) { }
+    } catch (e) { }
+    try {
+      started = true;
+      window.HG.hgSearchStart(play, dName || name || String((d.item && d.item.name) || ''), n, sid);
       send({ ok: true, id: sid, total: n });
     } catch (e) {
+      try { S.searchFid = ''; S.fullId = ''; } catch (e2) { }
       send({ ok: false, id: sid, error: String((e && e.message) || e) });
     }
   } catch (e) {
+    // 没开成播放器：把搜索锁放掉，别让推荐页永远暖不起来
+    try { if (!started) { S.searchFid = ''; S.fullId = ''; } } catch (e2) { }
     send({ ok: false, id: sid, error: String((e && e.message) || e) });
   }
+  return true;
+};
+
+/** 搜索播放器退出：释放搜索锁，推荐页/刷剧暖机恢复。 */
+window.__vodSearchRelease = function () {
+  try { S.searchFid = ''; S.fullId = ''; } catch (e) { }
   return true;
 };
 
@@ -7354,5 +7488,20 @@ try {
 } catch (e) {}
 </script>
 
+<script id="dfz-kbdnav">
+/* 键盘焦点开关：只有用户按过 Tab 才让 :focus-visible 描边生效。
+   WebView 143 上触摸点击按钮也会命中 :focus-visible，于是每个按钮外都画一圈淡蓝方框；
+   指针按下（触摸/鼠标）立刻退出键盘态，点按钮不再出现任何描边。 */
+(function(){
+  if(window.__dfzKbdNav)return; window.__dfzKbdNav=1;
+  var r=document.documentElement;
+  addEventListener('keydown',function(e){
+    if(e.key==='Tab'||e.keyCode===9) r.classList.add('kbd-nav');
+  },true);
+  ['pointerdown','touchstart','mousedown'].forEach(function(t){
+    addEventListener(t,function(){ r.classList.remove('kbd-nav'); },true);
+  });
+})();
+</script>
 </body>
 </html>

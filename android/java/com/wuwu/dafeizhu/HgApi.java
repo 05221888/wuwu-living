@@ -79,7 +79,7 @@ final class HgApi {
         CURRENT_JOB = next;
     }
 
-    HgApi(WebView web) { this.web = web; this.ctx = web.getContext(); }
+    HgApi(WebView web) { this.web = web; this.ctx = web.getContext(); NetPolicy.init(this.ctx); }
 
     /** 成品缓存目录：应用私有，卸载即清，不占用户可见空间。 */
     private static File CACHE_DIR = null;
@@ -144,6 +144,10 @@ final class HgApi {
         }
 
         android.util.Log.i("dafeizhu", "hgPrepare enter key=" + key + " url=" + String.valueOf(videoUrl).substring(0, Math.min(80, String.valueOf(videoUrl).length())));
+        if (!NetPolicy.allowed(ctx)) {
+            done(id, false, null, 0, 0, "已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi，已停止下载");
+            return;
+        }
         RUNNING.put(key, Boolean.TRUE);
 
         // 同一集已经在边下边解：等它到可播，绝不再下一份（两份抢带宽反而更慢）
@@ -626,6 +630,16 @@ final class HgApi {
                         final String headersJson, final String bodyBase64) {
         final String id = reqId == null ? "" : reqId;
         android.util.Log.i("dafeizhu", "hgFetch enter " + method + " " + url);
+        if (!NetPolicy.allowed(ctx)) {
+            android.util.Log.i("dafeizhu", "hgFetch blocked by net policy (mobile, wifi-only)");
+            try {
+                JSONObject o = new JSONObject();
+                o.put("status", 0);
+                o.put("error", "已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi，已拦截网络请求");
+                call(id, o.toString());
+            } catch (Exception ignored) { }
+            return;
+        }
         pool.execute(() -> {
             HttpURLConnection c = null;
             try {

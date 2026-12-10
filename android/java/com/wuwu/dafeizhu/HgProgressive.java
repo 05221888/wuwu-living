@@ -392,6 +392,11 @@ final class HgProgressive {
                 if (dead.get()) throw new Exception(error == null ? "已取消" : error);
                 if (parked || stopNow) throw new ParkedException();
                 if (!foreground && headerReady && reported.get() && HgApi.fgWaiting()) throw new ParkedException();
+                // 用户可能在下载途中从 Wi‑Fi 切到移动数据：每段开新连接前都过一遍策略，
+                // 不能只在起播时检查一次。
+                if (!NetPolicy.allowed()) {
+                    throw new Exception("已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi，下载已暂停");
+                }
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 activeConn = c;
                 try {

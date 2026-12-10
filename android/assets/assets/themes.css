@@ -135,7 +135,7 @@ html[data-theme="aurora"] .room-row:hover,
 html[data-theme="aurora"] .room-mini:hover{border-color:rgba(139,124,255,.40);background:rgba(139,124,255,.055)}
 html[data-theme="aurora"] ::selection{background:rgba(139,124,255,.34);color:#fff}
 html[data-theme="aurora"] ::-webkit-scrollbar-thumb{background:rgba(148,170,255,.22);border:2px solid var(--bg)}
-html[data-theme="aurora"] *:focus-visible{outline-color:var(--brass)}
+html.kbd-nav[data-theme="aurora"] *:focus-visible{outline-color:var(--brass)}
 
 
 /* ═════════════════════════════════════════════════════════════
@@ -284,7 +284,7 @@ html[data-theme="bento"] .directory{border-color:rgba(27,24,19,.10)}
 html[data-theme="bento"] ::selection{background:rgba(240,100,47,.22);color:#1b1813}
 html[data-theme="bento"] ::-webkit-scrollbar-thumb{background:rgba(27,24,19,.18);border:2px solid var(--bg)}
 html[data-theme="bento"] ::-webkit-scrollbar-track{background:transparent}
-html[data-theme="bento"] *:focus-visible{outline-color:#e0531f}
+html.kbd-nav[data-theme="bento"] *:focus-visible{outline-color:#e0531f}
 
 /* 浅底上原本靠白色半透明堆出来的分隔，换成墨色细线 */
 html[data-theme="bento"] .entry,

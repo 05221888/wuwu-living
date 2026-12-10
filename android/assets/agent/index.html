@@ -1059,5 +1059,20 @@
   setInterval(function(){ if(!busy) updateStatus(); }, 4000);
 })();
 </script>
+<script id="dfz-kbdnav">
+/* 键盘焦点开关：只有用户按过 Tab 才让 :focus-visible 描边生效。
+   WebView 143 上触摸点击按钮也会命中 :focus-visible，于是每个按钮外都画一圈淡蓝方框；
+   指针按下（触摸/鼠标）立刻退出键盘态，点按钮不再出现任何描边。 */
+(function(){
+  if(window.__dfzKbdNav)return; window.__dfzKbdNav=1;
+  var r=document.documentElement;
+  addEventListener('keydown',function(e){
+    if(e.key==='Tab'||e.keyCode===9) r.classList.add('kbd-nav');
+  },true);
+  ['pointerdown','touchstart','mousedown'].forEach(function(t){
+    addEventListener(t,function(){ r.classList.remove('kbd-nav'); },true);
+  });
+})();
+</script>
 </body>
 </html>

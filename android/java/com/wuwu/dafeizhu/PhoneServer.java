@@ -34,6 +34,8 @@ import java.util.concurrent.Executors;
 public class PhoneServer {
     private static final String TAG = "dafeizhu-phone";
     private static final ExecutorService workers = Executors.newFixedThreadPool(4);
+    /** 本机桥请求体上限：避免按未校验的 Content-Length 直接分配大数组。 */
+    private static final int MAX_BODY = 2 * 1024 * 1024;
     private static final String A2A_BASE = "http://127.0.0.1:3065";
 
     private static ServerSocket ss;
@@ -107,22 +109,30 @@ public class PhoneServer {
                 String k = line.substring(0, c).trim().toLowerCase();
                 String v = line.substring(c + 1).trim();
                 if ("content-length".equals(k)) {
-                    try { len = Integer.parseInt(v); } catch (Throwable ignored) { }
+                    try {
+                        int n = Integer.parseInt(v);
+                        // 负值/超限一律判非法：不能拿声明值直接开数组
+                        len = (n < 0 || n > MAX_BODY) ? -1 : n;
+                    } catch (Throwable ignored) { len = -1; }
                 } else if ("x-dfz-token".equals(k)) {
                     tok = v;
                 }
             }
 
+            if (len < 0) { close(s); return; }
             String body = "";
             if (len > 0) {
-                byte[] buf = new byte[len];
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(Math.min(len, 8192));
+                byte[] buf = new byte[8192];
                 int got = 0;
                 while (got < len) {
-                    int n = in.read(buf, got, len - got);
+                    int n = in.read(buf, 0, Math.min(buf.length, len - got));
                     if (n <= 0) break;
                     got += n;
+                    if (got > MAX_BODY) { close(s); return; }
+                    bo.write(buf, 0, n);
                 }
-                body = new String(buf, 0, got, StandardCharsets.UTF_8);
+                body = new String(bo.toByteArray(), StandardCharsets.UTF_8);
             }
 
             String path = fullPath;

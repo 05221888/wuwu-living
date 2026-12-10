@@ -23,7 +23,7 @@
     try { return !!(window.__dfzNetAllowed && !window.__dfzNetAllowed()); } catch (e) { return false; }
   }
   function assertNet() {
-    if (netBlocked()) throw new Error('已设为「仅 Wi‑Fi」，当前是移动数据');
+    if (netBlocked()) throw new Error('已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi');
   }
 
   // ==================== 原生通道 ====================
@@ -149,7 +149,7 @@
   async function search(wd, opt) {
     const kw = String(wd || '').trim();
     if (!kw) return { list: [] };
-    if (netBlocked()) return { ok: false, list: [], ms: 0, error: '已设为「仅 Wi‑Fi」，当前是移动数据' };
+    if (netBlocked()) return { ok: false, list: [], ms: 0, error: '已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi' };
     const t0 = Date.now();
     // 系列剧一季一个 series_id，同名搜索第一页常常只给 8~10 个；
     // 要凑齐十几季得顺着 cursor 再翻一两页（万妖图录传就到第 15 季）。
@@ -188,6 +188,7 @@
   async function rawDetail(sid) {
     const id = String(sid || '').trim();
     if (!id) throw new Error('缺少 ID');
+    assertNet();
     const H = await app();
     return H.fetchAppDetailRaw(id);
   }
@@ -197,6 +198,7 @@
   async function detail(sid) {
     const id = String(sid || '').trim();
     if (!id) return { sources: [] };
+    assertNet();
     const H = await app();
     const d = await H.fetchAppDetailRaw(id);
     const vids = Array.isArray(d.video_list) ? d.video_list : [];
@@ -611,6 +613,7 @@
   async function danmaku(url, durationMs) {
     const m = /^hongguo:\d{10,30}:\d{10,30}$/.exec(String(url || ''));
     if (!m) return { ok: false, error: '不是红果分集' };
+    if (netBlocked()) return { ok: false, error: '已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi' };
     let H;
     try { H = await app(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     if (!H.fetchAppDanmakuPage) return { ok: false, error: '客户端不支持弹幕' };

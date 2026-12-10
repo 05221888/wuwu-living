@@ -39,11 +39,14 @@
         android:allowBackup="true"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="false">
+        <!-- WebView 调试口默认关；需要 CDP 排查时改成 true 再装 -->
+        <meta-data android:name="dfz.webviewDebug" android:value="false" />
 
         <activity
             android:name=".RoomWebActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:screenOrientation="user"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

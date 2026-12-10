@@ -256,12 +256,48 @@ body{
 .tile.vod .copy i{max-width:100%}
 .tile.vod .copy u{margin-top:10px}
 
+/* ── 屏幕方向 ── */
+.orient{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 4px}
+.orient button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:11px 11px 10px;border-radius:14px;
+  border:1px solid var(--line2);background:var(--card);color:var(--muted);text-align:left;
+  box-shadow:inset 0 1px 0 var(--hi);transition:all .2s var(--spring);cursor:pointer}
+.orient button b{font:600 13px/1.1 var(--sans);color:var(--ink)}
+.orient button i{font:400 9.5px/1.25 var(--sans);font-style:normal;color:var(--faint)}
+.orient button.on{border-color:var(--accent-edge);background:var(--accent-soft);box-shadow:0 8px 18px -14px var(--accent)}
+.orient button.on b{color:var(--accent)}
+.osys{display:flex;align-items:center;gap:10px;padding:10px 2px 2px}
+.osys-copy{flex:1;min-width:0}
+.osys-copy b{display:block;font:600 12px/1.4 var(--sans);color:var(--muted)}
+.osys-copy i{display:block;font-style:normal;font:400 10px/1.5 var(--sans);color:var(--faint)}
+.osys.off .osys-copy i{color:var(--danger)}
+.osys button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;
+  padding:7px 11px;font:600 10.5px/1 var(--sans);cursor:pointer}
+.osys button:active{background:var(--accent-soft);color:var(--accent)}
+
 /* ── 页脚 ── */
 .foot{display:flex;align-items:center;gap:12px;padding:30px 4px 6px;color:var(--faint);font-size:10.5px;letter-spacing:.04em}
 .foot .dotline{height:1px;flex:1;background:linear-gradient(90deg,var(--line),transparent)}
 
 /* ── 舞台：音乐 iframe 常驻，回客厅不销毁 ── */
 .mstage{position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;background:var(--bg);display:flex;flex-direction:column}
+  @media (orientation:landscape) and (min-width:640px){
+    .page{max-width:1060px;padding-left:26px;padding-right:26px}
+    .top{margin:0 -26px;padding-left:26px;padding-right:26px}
+    .hello{padding:8px 2px 0}
+    .hello h1{font-size:27px;margin-top:8px}
+    .hello p{max-width:none;font-size:12.5px}
+    .finder{margin-top:12px}
+    .hero{min-height:150px;padding:15px 18px}
+    .sec{padding:18px 4px 10px}
+    .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .tile.vod{grid-column:span 2;min-height:150px;padding-right:132px}
+    .tile.dsh{grid-column:span 3;min-height:82px}
+    .foot{padding-top:16px}
+    /* 设置改成右侧抽屉，横屏时不占掉整个高度 */
+    .sheet{left:auto;top:0;bottom:0;width:440px;max-height:none;border-radius:26px 0 0 26px;transform:translateX(110%)}
+    .sheet.on{transform:none}
+    .sgroup{margin-top:16px}
+  }
 .mstage.off{display:none}
 .mbar{flex:none;display:flex;align-items:center;gap:8px;height:calc(48px + var(--top));
   padding:var(--top) 12px 0;background:var(--bg2);border-bottom:1px solid var(--line2);
@@ -332,6 +368,17 @@ body{
   .tile .copy b{font-size:18px}
   .mode{font-size:11.5px;gap:3px}
 }
+
+/* ── 横屏设置抽屉（放最后，盖过基础 .sheet 的底部弹出） ── */
+@media (orientation:landscape) and (min-width:640px){
+  .sheet{left:auto;right:0;top:0;bottom:0;width:min(440px,86vw);max-height:none;
+    border-radius:24px 0 0 24px;transform:translateX(110%);padding-bottom:30px}
+  .sheet.on{transform:none}
+  .sheet .grab{display:none}
+}
+
+/* 点完别留一圈黄框 */
+.orient button:focus,.skin:focus,.srow input:focus+ .sw,.gear:focus{outline:none!important}
 </style>
 </head>
 <body>
@@ -510,6 +557,17 @@ body{
     <button class="skin" type="button" data-skin="aurora"><span class="sw"></span><b>极光</b><i>深空紫青</i></button>
   </div>
 
+  <div class="sgroup">屏幕方向</div>
+  <div class="orient" id="orientSet">
+    <button type="button" data-o="auto" class="on"><b>跟随系统</b><i>横过来就横屏</i></button>
+    <button type="button" data-o="portrait"><b>锁定竖屏</b><i>怎么转都不横</i></button>
+    <button type="button" data-o="landscape"><b>锁定横屏</b><i>固定横着看</i></button>
+  </div>
+  <div class="osys" id="osysRow">
+    <span class="osys-copy"><b>系统自动旋转</b><i id="osysTip">检测中…</i></span>
+    <button type="button" id="osysGo">去系统设置</button>
+  </div>
+
   <div class="sgroup">音乐</div>
   <label class="srow">
     <span class="scopy"><b>回客厅后继续播放</b><i>离开音乐页，歌声留在后台和系统媒体控制里</i></span>
@@ -528,7 +586,7 @@ body{
     <input type="checkbox" id="setHaptic" checked><span class="sw"></span>
   </label>
 
-  <div class="sfoot">大肥猪 · 手机版 4.97 · 本机直连</div>
+  <div class="sfoot">大肥猪 · 手机版 5.13 · 本机直连</div>
 </section>
 
 <script>
@@ -882,6 +940,39 @@ body{
   });
   paintSkin(curSkin());
 
+  /* ── 屏幕方向：默认跟随手机系统「自动旋转」，也能在 App 里临时锁竖/锁横 ── */
+  var orientSet = $('#orientSet'), osysRow = $('#osysRow'), osysTip = $('#osysTip');
+  function paintOrient(m){
+    m = (m === 'portrait' || m === 'landscape') ? m : 'auto';
+    $$('#orientSet button').forEach(function(b){ b.classList.toggle('on', b.dataset.o === m); });
+    osysRow.style.display = m === 'auto' ? '' : 'none';
+  }
+  function paintSysRot(){
+    var on = true;
+    try{ if (window.DFZ && DFZ.systemAutoRotate) on = !!DFZ.systemAutoRotate(); }catch(e){}
+    osysTip.textContent = on ? '已开启 · 手机横过来就横屏' : '已关闭 · 不会自动旋转';
+    osysRow.classList.toggle('off', !on);
+  }
+  function readOrient(){
+    var m = 'auto';
+    try{ if (window.DFZ && DFZ.orientMode) m = DFZ.orientMode() || 'auto'; }catch(e){}
+    paintOrient(m); paintSysRot();
+  }
+  window.__dfzOrientMode = paintOrient;
+  orientSet.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-o]'); if (!b) return;
+    var m = b.dataset.o;
+    paintOrient(m); tap();
+    try{ DFZ.setOrientMode(m); }catch(e){}
+    toast(m === 'auto' ? '跟随系统旋转' : (m === 'portrait' ? '已锁定竖屏' : '已锁定横屏'));
+  });
+  osysRow.addEventListener('click', function(e){
+    if (!e.target.closest('#osysGo')) return;
+    try{ DFZ.openDisplaySettings(); }catch(e){ toast('去系统设置里打开「自动旋转」'); }
+  });
+  readOrient();
+  window.addEventListener('focus', readOrient);
+
   /* ── 顶栏吸顶 + 断网说真话 ── */
   window.addEventListener('scroll', function(){ $('#top').classList.toggle('stuck', window.scrollY > 4); }, {passive:true});
   function netState(){
@@ -895,6 +986,21 @@ body{
   /* ── 启动：先画本地的，再问原生的 ── */
   paintPet(); paintDsh(); setInterval(paintDsh, 2200);
   window.addEventListener('focus', function(){ paintDsh(); paintHero(); paintTiles(); });
+})();
+</script>
+<script id="dfz-kbdnav">
+/* 键盘焦点开关：只有用户按过 Tab 才让 :focus-visible 描边生效。
+   WebView 143 上触摸点击按钮也会命中 :focus-visible，于是每个按钮外都画一圈淡蓝方框；
+   指针按下（触摸/鼠标）立刻退出键盘态，点按钮不再出现任何描边。 */
+(function(){
+  if(window.__dfzKbdNav)return; window.__dfzKbdNav=1;
+  var r=document.documentElement;
+  addEventListener('keydown',function(e){
+    if(e.key==='Tab'||e.keyCode===9) r.classList.add('kbd-nav');
+  },true);
+  ['pointerdown','touchstart','mousedown'].forEach(function(t){
+    addEventListener(t,function(){ r.classList.remove('kbd-nav'); },true);
+  });
 })();
 </script>
 </body>

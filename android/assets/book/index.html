@@ -313,6 +313,15 @@
 
 .fq-head.fq-discover .fq-acts{gap:6px}
 .fq-head.fq-discover .fq-acts button{flex:1 1 0;min-width:0;justify-content:center;padding-left:4px;padding-right:4px;white-space:nowrap}
+
+/* ── 横屏：书架放宽、阅读器行宽收一点，别让一行字跑太远 ── */
+@media (orientation:landscape) and (min-width:640px){
+  .wrap{padding:0 26px 24px}
+  .rd-inner{max-width:880px;padding:52px 44px 110px}
+  .rd-body p{font-size:16px;line-height:1.9}
+  .rd-title{font-size:18px;margin-bottom:16px}
+}
+
 </style>
 <link rel="stylesheet" href="/assets/dfz-2.css?v=8">
 </head>
@@ -514,7 +523,15 @@
       if (!box) return;
       if (!list.length) {
         box.className = 'empty';
-        box.innerHTML = '<b>没找到 TXT</b>把整本小说放到手机的「下载」目录（Download），再点进来。';
+        var st = window.__dfzTxtStatus || 'empty';
+        if (st === 'permission_denied') {
+          box.innerHTML = '<b>没有读文件的权限</b>点这里去设置里给「大肥猪」开「读取存储」，再回来刷新。'
+            + '<div class="row"><span class="go" id="grantHint">去开启</span></div>';
+        } else if (st === 'scan_error') {
+          box.innerHTML = '<b>读不了下载目录</b>目录不存在或被系统限制，换个目录放 TXT 再试。';
+        } else {
+          box.innerHTML = '<b>没找到 TXT</b>把整本小说放到手机的「下载」目录（Download），再点进来。';
+        }
         return;
       }
       box.className = '';
@@ -1468,6 +1485,21 @@
   window.DFZOFFPREV = function () { try { step(-1); } catch (e) { } };
   window.DFZBACK = function () { try { renderDiscover(); } catch (e) { } };
   window.DFZLOCAL = function () { try { renderLocal(); } catch (e) { try { view.innerHTML = '<div class="empty">本地全本打开失败：' + esc(String(e && e.message || e)) + '</div>'; } catch (e2) { } } };
+})();
+</script>
+<script id="dfz-kbdnav">
+/* 键盘焦点开关：只有用户按过 Tab 才让 :focus-visible 描边生效。
+   WebView 143 上触摸点击按钮也会命中 :focus-visible，于是每个按钮外都画一圈淡蓝方框；
+   指针按下（触摸/鼠标）立刻退出键盘态，点按钮不再出现任何描边。 */
+(function(){
+  if(window.__dfzKbdNav)return; window.__dfzKbdNav=1;
+  var r=document.documentElement;
+  addEventListener('keydown',function(e){
+    if(e.key==='Tab'||e.keyCode===9) r.classList.add('kbd-nav');
+  },true);
+  ['pointerdown','touchstart','mousedown'].forEach(function(t){
+    addEventListener(t,function(){ r.classList.remove('kbd-nav'); },true);
+  });
 })();
 </script>
 </body>

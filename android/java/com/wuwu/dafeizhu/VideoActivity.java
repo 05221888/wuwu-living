@@ -14,6 +14,10 @@ import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.telephony.TelephonyManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.media.AudioManager;
@@ -43,6 +47,8 @@ import java.io.File;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 
 /**
@@ -58,6 +64,9 @@ public class VideoActivity extends Activity {
 
     private HgPlayerView video;   // 自带 ExoPlayer 内核，绕开系统那个会崩的解析器
     private TextView tip, titleView, epView;
+    private TextView statusMini;          // 右上角小号时间 + 网络
+    private long lastStatusMin = -1;
+    private TextView dmCtlBtn;            // 进度条里的弹幕开关
     private int vw, vh;
     private boolean bareFull = false;     // 竖屏源就地铺满（不转横屏）
     private View fbScrim = null;          // 底部渐变遮罩
@@ -113,7 +122,7 @@ public class VideoActivity extends Activity {
             mark.setColor(0x66FFFFFF);
         }
         void setRate(float r) {
-            rate = Math.max(0.5f, Math.min(5f, r));
+            rate = Math.max(0.5f, Math.min(6f, r));
             invalidate();
         }
         @Override protected void onMeasure(int w, int h) {
@@ -123,13 +132,13 @@ public class VideoActivity extends Activity {
         @Override protected void onDraw(Canvas c) {
             float x = getWidth() / 2f;
             float top = 5 * dp1, bottom = getHeight() - 5 * dp1;
-            float cy = bottom - (rate - 0.5f) / 4.5f * (bottom - top);
+            float cy = bottom - (rate - 0.5f) / 5.5f * (bottom - top);
             track.setStrokeWidth(Math.max(2f, 1.6f * dp1));
             c.drawLine(x, top, x, bottom, track);
             fill.setStrokeWidth(Math.max(2f, 1.8f * dp1));
             c.drawLine(x, top, x, cy, fill);
             // 1× 的位置留一颗小刻度，眼睛能认出常速在哪
-            float y1 = bottom - (1f - 0.5f) / 4.5f * (bottom - top);
+            float y1 = bottom - (1f - 0.5f) / 5.5f * (bottom - top);
             c.drawCircle(x, y1, 2.2f * dp1, mark);
             c.drawCircle(x, cy, 5.2f * dp1, thumb);
         }
@@ -178,6 +187,9 @@ public class VideoActivity extends Activity {
     private TextView fbTabText = null, fbDirChip = null, fbNextIcon = null, fbNextLabel = null;
     private View fbTabBox = null;
     private TextView fbEntryText = null, fbExpand = null, fbRateIcon = null, fbRateLabel = null;
+    private TextView fbDmIcon = null, fbDmLabel = null, dmBarBtn = null;
+    /** 手指按在底部系统手势区：整段手势交还给系统，不翻页 */
+    private boolean gEdgeDown = false;
     private String expandFor = "";   // 「展开」是按哪段简介算出来的
     private TextView fbMenu = null;
     private View fbClose = null, fbFull = null, fbTitleRow = null, fbMine = null;
@@ -243,6 +255,7 @@ public class VideoActivity extends Activity {
     private TextView cmDmBtn = null;
     private FrameLayout cmPanel = null;
     private Uri curUri = null;        // 当前这条流，出错重试用
+    private boolean netPausedNotice = false;
     private Uri appliedUri = null;    // 播放器真正吃进去的上一条流：换走就删它的缓存
     private int errCount = 0;
     private long lastSetUriAt = 0;   // 忽略「上一次源被顶掉」抛上来的假错误
@@ -290,9 +303,11 @@ public class VideoActivity extends Activity {
 
     /** 这条推送是不是当前这部剧的？网页同时在给刷剧备下一部，串进来会把第 2 集换成别的剧的文件。 */
     private boolean sameDrama(String fid) {
-        if (fid == null || fid.isEmpty()) return true;      // 老网页/没带 id：照旧收
         String cur = feedMode ? feedId : playFid;
-        if (cur == null || cur.isEmpty()) cur = feedId;   // 兜底，别无条件放行
+        if (cur == null || cur.isEmpty()) cur = feedId;
+        // 没有剧 id 的旧推送不能无条件放行：播放器已经有明确剧 id 时，
+        // 放过一条空 id 就等于给「搜索 A、后台推 B 的集」开了后门。
+        if (fid == null || fid.isEmpty()) return cur == null || cur.isEmpty();
         return cur == null || cur.isEmpty() || cur.equals(fid);
     }
 
@@ -343,6 +358,19 @@ public class VideoActivity extends Activity {
     private final Runnable tick = new Runnable() {
         public void run() {
             try {
+                // 网页里切了「仅 Wi‑Fi」后，正在播的外部流也要停：不能只在起播时判断一次。
+                if (!NetPolicy.allowed(VideoActivity.this) && video != null && video.isPlaying()
+                        && isRemoteUri(curUri)) {
+                    video.pause();
+                    if (!netPausedNotice) {
+                        netPausedNotice = true;
+                        Toast.makeText(VideoActivity.this,
+                                "已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi，播放已暂停",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                } else if (NetPolicy.allowed(VideoActivity.this)) {
+                    netPausedNotice = false;
+                }
                 if (hongguo && video != null && video.isPlaying()) {
                     int d = video.getDuration();
                     int p = video.getCurrentPosition();
@@ -394,6 +422,11 @@ public class VideoActivity extends Activity {
                     ratePanel.setVisibility(View.GONE);
                 }
             } catch (Throwable ignored) { }
+            long minute = System.currentTimeMillis() / 60000L;
+            if (minute != lastStatusMin) {
+                lastStatusMin = minute;
+                refreshStatusMini();
+            }
             hideBars();
             ticker.postDelayed(this, 400);
         }
@@ -402,6 +435,7 @@ public class VideoActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        NetPolicy.init(this);
         // 点「首页」不要从右边推进来：视频直接出现，和网页里「我的→搜索」一样是硬切。
         // 播放器是从网页/底栏点进来的覆盖层，滑动转场在这里只会显得卡。
         getWindow().setWindowAnimations(0);
@@ -443,6 +477,8 @@ public class VideoActivity extends Activity {
         plog("open feed=" + feedMode + " url=" + (remote == null ? "null" : (remote.isEmpty() ? "empty" : "len" + remote.length()))
                 + " fid=" + playFid + " feedIndex=" + feedIndex + " idx=" + index + "/" + total);
         if (portrait) {
+            // 竖屏短剧/竖屏播放页就保持竖屏，不跟系统横屏。
+            // 要看横屏走「全屏观看」/「横竖」那条老的全屏播放逻辑，不再单独做横屏版式。
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
             rotated = true;   // 别让 onPrepared 按画面比例又转回横屏
         }
@@ -542,19 +578,21 @@ public class VideoActivity extends Activity {
         refreshBar();
 
         // 手势提示浮层（拖动进度 / 音量 / 亮度 / 长按加速都在这上面显示）
+        // 位置放在画面上部、透明度压低：长按倍速时这颗黑胶囊不能糊在画面正中挡观感
         hint = new TextView(this);
-        hint.setTextColor(0xFFFFFFFF);
-        hint.setTextSize(13.5f);
+        hint.setTextColor(0xF2FFFFFF);
+        hint.setTextSize(13f);
         hint.setGravity(Gravity.CENTER);
-        hint.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        hint.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
         GradientDrawable hb = new GradientDrawable();
-        hb.setColor(0xB3000000);
-        hb.setCornerRadius(Ui.dp(this, 12));
+        hb.setColor(0x5C000000);
+        hb.setCornerRadius(Ui.dp(this, 13));
         hint.setBackground(hb);
         hint.setVisibility(View.GONE);
         FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.gravity = Gravity.CENTER;
+        hlp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        hlp.topMargin = Math.round(getResources().getDisplayMetrics().heightPixels * 0.26f);
         root.addView(hint, hlp);
 
         // 倍速条：点「1×」弹出来，自己拖动，0.5× ~ 5×
@@ -575,14 +613,14 @@ public class VideoActivity extends Activity {
         ratePanel.addView(rateLabel);
 
         rateBar = new android.widget.SeekBar(this);
-        rateBar.setMax(18);           // 0.5 + 18*0.25 = 5.0
+        rateBar.setMax(22);           // 0.5 + 22*0.25 = 6.0
         rateBar.setProgress(2);       // 1.0×
         // 倍速跟人不跟进程：杀过 App 再进来，还是上次调的那一档
         try {
             float saved = getSharedPreferences("dfz", 0).getFloat("vod_rate_v2", LAST_RATE);
-            if (saved >= 0.25f && saved <= 5f) LAST_RATE = saved;
+            if (saved >= 0.25f && saved <= 6f) LAST_RATE = saved;
             float hsaved = getSharedPreferences("dfz", 0).getFloat("vod_hold_rate", 2f);
-            if (hsaved >= 1.2f && hsaved <= 5f) holdRate = hsaved;
+            if (hsaved >= 1.2f && hsaved <= 6f) holdRate = hsaved;
         } catch (Throwable ignored) { }
         rate = LAST_RATE;             // 上一次调到几倍，这次接着用
         rateBar.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFFFF7A45));
@@ -715,6 +753,7 @@ public class VideoActivity extends Activity {
         buildCtl(root);
         // 刷剧页底部三栏：首页 / 搜索 / 我的（完整剧情页不加，点「观看完整短剧」后自然收起）
         if (portrait && feedMode) buildBottomNav(root);
+        buildStatusMini(root);
 
         video.setOnPreparedListener(player -> {
             plog("prepared");
@@ -745,9 +784,13 @@ public class VideoActivity extends Activity {
             errCount = 0;
             video.start();
             // 换集淡入：新画面真出来了再淡回来（以前盲等 220ms，prepare 慢了就黑一下）
-            if (fadeInPending) {
-                fadeInPending = false;
-                video.animate().alpha(1f).setDuration(220).start();
+            // 不管走没走过占位，prepare 到手就把画面拉回 1.0；否则换集/回到上一集
+            // 偶尔会「声音在放、画面全黑」，再划一下才恢复。
+            boolean wasFading = fadeInPending;
+            fadeInPending = false;
+            if (wasFading || video.getAlpha() < 0.99f) {
+                video.animate().cancel();
+                video.animate().alpha(1f).setDuration(wasFading ? 220 : 120).start();
             }
             if (rate != 1f) setRate(rate);   // 换集后倍速要跟过来
             // 真画面出来了，占位封面才收（先淡出，别让中间闪黑）
@@ -1104,6 +1147,8 @@ public class VideoActivity extends Activity {
         try {
             curUri = Uri.parse(u);
             errCount = 0;
+            video.setAlpha(0f);
+            fadeInPending = true;
             playSrc(curUri);
             video.start();
         } catch (Throwable e) {
@@ -1252,6 +1297,7 @@ public class VideoActivity extends Activity {
         }));
         rateBtn = pill(fmtRate(rate), v -> toggleRatePanel());
         barBox.addView(rateBtn);
+        // 弹幕开关改到下面的进度控制条里，跟着进度条一起出现/变淡，不再挤在右上角按钮排
         // 全屏里这枚以前叫「关闭」直接 finish：用户只想退出全屏，结果整个播放器被关掉，
         // 回到网页「放映室」列表、这一部也停了。改成退出全屏回竖屏播放页，画面接着放。
         barBox.addView(pill("退出全屏", v -> toPortrait()));
@@ -1543,8 +1589,12 @@ public class VideoActivity extends Activity {
         fbStarIcon = (TextView) fav.getTag();
         fbStarLabel = (TextView) fav.getChildAt(1);
         railAdd(fbRail, fav, 0);
-        LinearLayout cmBlk = railBlock("评", "评论", 19f, v -> openComments());
-        railAdd(fbRail, cmBlk, 14);
+        // 右侧「评论」改成「弹幕」开关：点一下开、再点一下关；长按仍能翻这集的弹幕列表
+        LinearLayout dmBlk = railBlock("弹", dmOn ? "弹幕 开" : "弹幕 关", 19f, v -> toggleDanmaku());
+        fbDmIcon = (TextView) dmBlk.getTag();
+        fbDmLabel = (TextView) dmBlk.getChildAt(1);
+        dmBlk.setOnLongClickListener(v -> { openComments(); return true; });
+        railAdd(fbRail, dmBlk, 14);
         railAdd(fbRail, railBlock("▤", "剧集", 22f, v -> openList()), 14);
         LinearLayout rateBlk = railBlock(fmtRateShort(rate), "倍速", 12f, v -> toggleRatePanel());
         railRateBlk = rateBlk;
@@ -1568,6 +1618,7 @@ public class VideoActivity extends Activity {
         root.addView(fbRail, rlp);
 
         dmOn = getSharedPreferences("dfz", 0).getBoolean("dmOn", true);
+        syncDmButtons();
 
         // ── 底部：全屏观看 / 标题 / 标签 / 简介 / 整剧入口 / 细进度条
         fbBottom = new LinearLayout(this);
@@ -1844,13 +1895,13 @@ public class VideoActivity extends Activity {
 
     /** 把信息块摆到画面下沿；画面比例变了（换剧）也要重摆。 */
     private void placeFeedInfo() {
-        if (fbBottom == null) return;
+        if (fbBottom == null || fbBottom.getVisibility() != View.VISIBLE) return;
         placeBottomStack();
     }
 
     /** 竖屏满屏后，底部是「画面上一叠」：信息块贴着入口条往上摆，遮罩跟着一起量。 */
     private void placeBottomStack() {
-        if (fbBottom == null) return;
+        if (fbBottom == null || fbBottom.getVisibility() != View.VISIBLE) return;
         ViewGroup.LayoutParams p = fbBottom.getLayoutParams();
         if (p instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams blp = (FrameLayout.LayoutParams) p;
@@ -1926,6 +1977,9 @@ public class VideoActivity extends Activity {
 
     private void alignRail() {
         if (fbRail == null || fbBottom == null || fbRail.getParent() == null) return;
+        if (getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE) return;
+        if (fbBottom.getVisibility() != View.VISIBLE) return;
         ViewGroup.LayoutParams p = fbRail.getLayoutParams();
         if (!(p instanceof FrameLayout.LayoutParams)) return;
         FrameLayout.LayoutParams rl = (FrameLayout.LayoutParams) p;
@@ -2079,13 +2133,37 @@ public class VideoActivity extends Activity {
             if (!dmOn) dmView.clearAll();
             else dmView.invalidate();
         }
-        if (cmDmBtn != null) cmDmBtn.setText(dmOn ? "弹幕 开" : "弹幕 关");
-        if (cmDmBtn != null) cmDmBtn.setTextColor(dmOn ? 0xFFFF6A3D : 0x99FFFFFF);
+        syncDmButtons();
         getSharedPreferences("dfz", 0).edit().putBoolean("dmOn", dmOn).apply();
         plog("danmaku switch " + dmOn);
         if (dmOn && (hongguo || feedMode)) {
             dmView.postDelayed(() -> RoomWebActivity.js(
                     "window.__vodDanmakuAt&&window.__vodDanmakuAt(" + index + ")"), 60);
+        }
+        if (ctl != null) ctl.bump();
+        showHint(dmOn ? "弹幕已开" : "弹幕已关");
+        hideHintSoon();
+    }
+
+    /** 刷剧右栏 / 全屏顶栏 / 评论面板里的弹幕开关，状态一处改、三处一起变。 */
+    private void syncDmButtons() {
+        boolean on = dmOn;
+        if (fbDmIcon != null) fbDmIcon.setTextColor(on ? 0xFFFF6A3D : 0x66FFFFFF);
+        if (fbDmLabel != null) {
+            fbDmLabel.setText(on ? "弹幕 开" : "弹幕 关");
+            fbDmLabel.setTextColor(on ? 0xFFFFD8C7 : 0x66FFFFFF);
+        }
+        if (dmBarBtn != null) {
+            dmBarBtn.setText(on ? "弹幕 开" : "弹幕 关");
+            dmBarBtn.setTextColor(on ? 0xFFFFD8C7 : 0x99FFFFFF);
+        }
+        if (dmCtlBtn != null) {
+            dmCtlBtn.setText(on ? "弹幕 开" : "弹幕 关");
+            dmCtlBtn.setTextColor(on ? 0xFFFFD8C7 : 0x99FFFFFF);
+        }
+        if (cmDmBtn != null) {
+            cmDmBtn.setText(on ? "弹幕 开" : "弹幕 关");
+            cmDmBtn.setTextColor(on ? 0xFFFF6A3D : 0x99FFFFFF);
         }
     }
 
@@ -3012,6 +3090,8 @@ public class VideoActivity extends Activity {
                 curUri = Uri.parse(feedUrl);
                 errCount = 0;
                 video.setTranslationY(0);
+                video.setAlpha(0f);
+                fadeInPending = true;
                 playSrc(curUri);
                 video.start();
                 fit();
@@ -3689,6 +3769,16 @@ public class VideoActivity extends Activity {
         epView.setText(total > 0 ? ("第 " + (index + 1) + " / " + total + " 集") : "");
     }
 
+    /** 本机解密流（127.0.0.1）和本地文件不算外网流量；其余 http(s) 才受仅 Wi‑Fi 限制。 */
+    private boolean isRemoteUri(Uri u) {
+        if (u == null) return false;
+        String scheme = u.getScheme();
+        if ("file".equals(scheme) || "content".equals(scheme)) return false;
+        String host = u.getHost();
+        if ("127.0.0.1".equals(host) || "localhost".equals(host)) return false;
+        return true;
+    }
+
     /**
      * 起播：解密好的文件就在本机，优先直接放文件。
      * 走 http 会让系统解析器切到「流式」分支，小米 Android 10 的 libmmparser
@@ -3697,6 +3787,11 @@ public class VideoActivity extends Activity {
      */
     private void playSrc(android.net.Uri u) {
         if (u == null) return;
+        if (isRemoteUri(u) && !NetPolicy.allowed(this)) {
+            Toast.makeText(this, "已设为「仅 Wi‑Fi」，当前不是 Wi‑Fi，已拦截播放",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         // 换集先把上一条真正播过的流删掉：边下边播会落整集，不删就会越攒越多。
         try {
             String old = appliedUri == null ? null : appliedUri.toString();
@@ -3935,7 +4030,7 @@ public class VideoActivity extends Activity {
     private void setRate(float r) {
         r = Math.round(r * 20f) / 20f;      // 0.05× 连续可调
         if (r < 0.25f) r = 0.25f;
-        if (r > 5f) r = 5f;
+        if (r > 6f) r = 6f;
         rate = r;
         LAST_RATE = r;
         try { getSharedPreferences("dfz", 0).edit().putFloat("vod_rate_v2", r).apply(); } catch (Throwable ignored) { }
@@ -3983,6 +4078,19 @@ public class VideoActivity extends Activity {
         glyph.setAlpha(0.9f);
         ui.removeCallbacks(hideGlyph);
         ui.postDelayed(hideGlyph, 520);
+    }
+
+    /** 保证画面真的亮着：声音在放但 alpha 还停在 0 时，把它拉回来。 */
+    private void ensureVideoVisible() {
+        try {
+            if (isFinishing() || video == null) return;
+            if (phBox != null && phBox.getVisibility() == View.VISIBLE) return;
+            if (video.isPlaying() && video.getAlpha() < 0.99f) {
+                video.animate().cancel();
+                video.animate().alpha(1f).setDuration(150).start();
+                plog("ensure visible alpha=" + video.getAlpha());
+            }
+        } catch (Throwable ignored) { }
     }
 
     private void showHint(String s) {
@@ -4073,7 +4181,20 @@ public class VideoActivity extends Activity {
         if (phActions != null && phActions.getVisibility() == View.VISIBLE) return super.dispatchTouchEvent(ev);
         int act = ev.getActionMasked();
         int[] scr = screenPx();
+        // 底部那一条属于系统手势区（上滑回桌面/多任务）。手指从这儿开始时整段放行，
+        // 不再当成「上滑换集」，否则退出 App 的同时视频也跟着滑。
+        if (gEdgeDown) {
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) gEdgeDown = false;
+            return super.dispatchTouchEvent(ev);
+        }
         if (act == MotionEvent.ACTION_DOWN) {
+            if (ev.getY() >= scr[1] - Ui.dp(this, 44)) {
+                gEdgeDown = true;
+                gMode = 0;
+                gSkip = false;
+                ui.removeCallbacks(holdRun);
+                return super.dispatchTouchEvent(ev);
+            }
             gx = ev.getX();
             gy = ev.getY();
             gSkip = false;
@@ -4221,7 +4342,7 @@ public class VideoActivity extends Activity {
                 float r = holdStart - hdy / Ui.dp(this, 55);
                 r = Math.round(r * 10f) / 10f;
                 if (r < 1.2f) r = 1.2f;
-                if (r > 5f) r = 5f;
+                if (r > 6f) r = 6f;
                 if (Math.abs(r - holdRate) > 0.001f) {
                     holdRate = r;
                     holdDragged = true;
@@ -4361,7 +4482,7 @@ public class VideoActivity extends Activity {
     private void setHoldRate(float r) {
         r = Math.round(r * 10f) / 10f;
         if (r < 1.2f) r = 1.2f;
-        if (r > 5f) r = 5f;
+        if (r > 6f) r = 6f;
         holdRate = r;
         if (rateHoldVal != null) rateHoldVal.setText("长按 " + fmtRateShort(r) + "×");
     }
@@ -4385,12 +4506,12 @@ public class VideoActivity extends Activity {
                 && y >= loc[1] - pad && y <= loc[1] + railRateBlk.getHeight() + pad;
     }
 
-    /** 按竖直位移换算倍速：往上 = 快，0.05× 连续，范围 0.5×~5× */
+    /** 按竖直位移换算倍速：往上 = 快，0.05× 连续，范围 0.5×~6× */
     private void rateFromDrag(float dyPx) {
         float r = gRateStart - dyPx / Ui.dp(this, 22) * 0.25f;
         r = Math.round(r * 20f) / 20f;
         if (r < 0.5f) r = 0.5f;
-        if (r > 5f) r = 5f;
+        if (r > 6f) r = 6f;
         if (Math.abs(r - rate) > 0.001f) setRate(r);
         if (rateVVal != null) rateVVal.setText(fmtRate(rate));
     }
@@ -4403,7 +4524,10 @@ public class VideoActivity extends Activity {
         // 暂停留给双击，否则点一下画面黑着停住、进度条还不出来，等于没法用。
         if (ctl.shown) ctl.hide(); else ctl.show();
         final boolean show = ctl.shown;
-        if (portrait) return;   // 竖屏壳子里不需要那两条
+        boolean land = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        // 竖屏壳子里不摆横屏那两条；但手机转成横屏后，单击必须能把进度条叫出来
+        if (portrait && !land) return;
         if (headBox != null) headBox.setVisibility(show ? View.VISIBLE : View.GONE);
         if (barBox != null) barBox.setVisibility(show ? View.VISIBLE : View.GONE);
     }
@@ -4606,9 +4730,19 @@ public class VideoActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        boolean land = c.orientation == Configuration.ORIENTATION_LANDSCAPE;
         video.postDelayed(this::fit, 120);
         if (fbBottom != null) fbBottom.postDelayed(this::alignRail, 220);
         if (ctl != null) { ctl.hideNow(); ctl.postDelayed(this::placeCtl, 160); }
+        // 转屏后 surface 重建，偶尔会停在 alpha=0：声音在放、画面全黑
+        ui.postDelayed(this::ensureVideoVisible, 480);
+        if (hint != null && hint.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hint.getLayoutParams();
+            int h = getResources().getDisplayMetrics().heightPixels;
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = Math.round(h * (land ? 0.16f : 0.26f));
+            hint.setLayoutParams(lp);
+        }
     }
 
     /**
@@ -4787,7 +4921,7 @@ public class VideoActivity extends Activity {
     private class Ctl extends FrameLayout {
         boolean shown = false;
         final SeekRow row;
-        final TextView play, time;
+        final TextView play, time, dm;
         final Runnable autoHide = new Runnable() {
             public void run() { if (!row.dragging) hide(); }
         };
@@ -4840,6 +4974,25 @@ public class VideoActivity extends Activity {
             time.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
             rowBox.addView(time, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(VideoActivity.this, 32)));
+
+            // 弹幕开关就放在进度条这一行，控制条淡入淡出时它跟着一起走
+            dm = new TextView(c);
+            dm.setTextSize(9.5f);
+            dm.setGravity(Gravity.CENTER);
+            dm.setPadding(Ui.dp(VideoActivity.this, 7), 0, Ui.dp(VideoActivity.this, 7), 0);
+            dm.setTextColor(dmOn ? 0xFFFFD8C7 : 0x99FFFFFF);
+            GradientDrawable dbg = new GradientDrawable();
+            dbg.setColor(0x33FFFFFF);
+            dbg.setCornerRadius(Ui.dp(VideoActivity.this, 10));
+            dm.setBackground(dbg);
+            dm.setText(dmOn ? "弹幕 开" : "弹幕 关");
+            dm.setOnClickListener(v -> { toggleDanmaku(); bump(); });
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(VideoActivity.this, 26));
+            dlp.leftMargin = Ui.dp(VideoActivity.this, 7);
+            rowBox.addView(dm, dlp);
+            dmCtlBtn = dm;
+            syncDmButtons();
         }
 
         void show() {
@@ -5013,6 +5166,67 @@ public class VideoActivity extends Activity {
         return Ui.dp(this, 24);
     }
 
+    /** 右上角小号时间 + 网络：系统状态栏被播放器藏了，用它补一眼能看到的标识。 */
+    private void buildStatusMini(FrameLayout root) {
+        TextView t = new TextView(this);
+        t.setTextSize(8.5f);
+        t.setTextColor(0xCCFFFFFF);
+        t.setSingleLine(true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dp(this, 6), Ui.dp(this, 1), Ui.dp(this, 6), Ui.dp(this, 1));
+        t.setShadowLayer(4, 0, 1, 0xCC000000);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x33000000);
+        bg.setCornerRadius(Ui.dp(this, 8));
+        t.setBackground(bg);
+        t.setClickable(false);
+        t.setFocusable(false);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.TOP | Gravity.END;
+        lp.topMargin = Ui.dp(this, 4);
+        lp.rightMargin = Ui.dp(this, 10);
+        root.addView(t, lp);
+        statusMini = t;
+        refreshStatusMini();
+    }
+
+    private String netLabel() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return "网络";
+            Network n = cm.getActiveNetwork();
+            if (n == null) return "离线";
+            NetworkCapabilities c = cm.getNetworkCapabilities(n);
+            if (c == null) return "网络";
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "WiFi";
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "有线";
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                try {
+                    TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+                    int type = tm == null ? 0 : tm.getDataNetworkType();
+                    if (Build.VERSION.SDK_INT >= 29 && type == TelephonyManager.NETWORK_TYPE_NR) return "5G";
+                    if (type == TelephonyManager.NETWORK_TYPE_LTE) return "4G";
+                    if (type == TelephonyManager.NETWORK_TYPE_UMTS
+                            || type == TelephonyManager.NETWORK_TYPE_HSDPA
+                            || type == TelephonyManager.NETWORK_TYPE_HSUPA
+                            || type == TelephonyManager.NETWORK_TYPE_HSPA
+                            || type == TelephonyManager.NETWORK_TYPE_HSPAP) return "3G";
+                } catch (Throwable ignored) { }
+                return "移动";
+            }
+            return "网络";
+        } catch (Throwable ignored) {
+            return "网络";
+        }
+    }
+
+    private void refreshStatusMini() {
+        if (statusMini == null) return;
+        String time = new SimpleDateFormat("HH:mm", Locale.CHINA).format(new Date());
+        statusMini.setText(time + " " + netLabel());
+    }
+
     private void hideBars() {
         // IMMERSIVE_STICKY：MediaController 一弹出来会把系统栏顶回去，顶回去就把
         // 顶上的「下一集 / 倍速」压到状态栏底下点不到了，所以每次都要按回去
@@ -5079,6 +5293,7 @@ public class VideoActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (hongguo) PetService.setHidden(true);
+        ui.postDelayed(this::ensureVideoVisible, 420);
     }
 
     @Override
@@ -5105,7 +5320,13 @@ public class VideoActivity extends Activity {
             seriesSheetPanel = null;
             seriesSheetBody = null;
         }
+        boolean wasCurrent = (CUR == null || CUR.get() == this);
         if (CUR != null && CUR.get() == this) CUR = null;
+        // 搜索播放器退出：把网页的搜索锁放掉，推荐页暖机恢复；
+        // 旧播放器被新播放器顶掉时 CUR 已指向新的，不能误释放。
+        if ("search".equals(origin) && wasCurrent) {
+            try { RoomWebActivity.js("window.__vodSearchRelease&&window.__vodSearchRelease()"); } catch (Throwable ignored) { }
+        }
         try { if (video != null) { video.stopPlayback(); video.releasePlayer(); } } catch (Throwable ignored) { }
         if (hongguo) PetService.setHidden(false);
         super.onDestroy();

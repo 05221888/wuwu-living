@@ -23,25 +23,43 @@ public class WebBridge {
     private final android.content.Context ctx;
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
 
-    public WebBridge(WebView web) { this.web = web; this.ctx = web.getContext(); }
+    /** 单次响应/请求体硬上限：超了立刻报错，不把整包攒进内存。 */
+    private static final int MAX_BODY_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_REQUEST_BYTES = 2 * 1024 * 1024;
 
-    /** 当前联网方式：wifi / mobile / ethernet / none / unknown。 */
+    public WebBridge(WebView web) {
+        this.web = web;
+        this.ctx = web.getContext();
+        NetPolicy.init(this.ctx);
+    }
+
+    /** 当前联网方式：wifi / mobile / ethernet / none / other / unknown。 */
     @JavascriptInterface
     public String networkType() {
+        return NetPolicy.type(ctx);
+    }
+
+    /** 视频房网络策略：auto（Wi‑Fi + 流量）/ wifi（仅 Wi‑Fi）。 */
+    @JavascriptInterface
+    public String netMode() {
         try {
-            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
-            if (cm == null) return "unknown";
-            Network n = cm.getActiveNetwork();
-            if (n == null) return "none";
-            NetworkCapabilities c = cm.getNetworkCapabilities(n);
-            if (c == null) return "unknown";
-            if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "wifi";
-            if (c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "ethernet";
-            if (c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "mobile";
-            return "other";
+            return ctx.getSharedPreferences(NetPolicy.PREF, android.content.Context.MODE_PRIVATE)
+                    .getString(NetPolicy.KEY, "");
         } catch (Throwable t) {
-            return "unknown";
+            return "";
         }
+    }
+
+    /** 网页切网络设置时同步写进原生；原生播放器/下载也立刻按同一份设置走。 */
+    @JavascriptInterface
+    public void setNetMode(String mode) {
+        NetPolicy.setMode(ctx, mode);
+    }
+
+    /** 当前网络策略是否允许联网（仅 Wi‑Fi 且当前是移动数据时为 false）。 */
+    @JavascriptInterface
+    public boolean netAllowed() {
+        return NetPolicy.allowed(ctx);
     }
 
     /** DSH 引擎状态：state / message / percent / port / ready。 */
@@ -125,6 +143,53 @@ public class WebBridge {
         } catch (Throwable ignored) {}
     }
 
+    /** 当前屏幕方向设置：auto / portrait / landscape。 */
+    @JavascriptInterface
+    public String orientMode() {
+        try {
+            RoomWebActivity a = (RoomWebActivity) ctx;
+            return a.getOrientMode();
+        } catch (Throwable t) {
+            return "auto";
+        }
+    }
+
+    /** 改屏幕方向：auto 跟随系统「自动旋转」，portrait / landscape 是 App 内锁定。 */
+    @JavascriptInterface
+    public void setOrientMode(final String mode) {
+        web.post(new Runnable() {
+            @Override public void run() {
+                try { ((RoomWebActivity) ctx).setOrientMode(mode); } catch (Throwable ignored) { }
+            }
+        });
+    }
+
+    /** 手机系统「自动旋转」开关现在是开还是关（只读，开关本身得去系统设置里拨）。 */
+    @JavascriptInterface
+    public boolean systemAutoRotate() {
+        try {
+            return android.provider.Settings.System.getInt(ctx.getContentResolver(),
+                    android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) == 1;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /** 跳到系统「显示」设置，用户自己去拨自动旋转。 */
+    @JavascriptInterface
+    public void openDisplaySettings() {
+        web.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    android.content.Intent i = new android.content.Intent(
+                            android.provider.Settings.ACTION_DISPLAY_SETTINGS);
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(i);
+                } catch (Throwable ignored) { }
+            }
+        });
+    }
+
     @JavascriptInterface
     public void openDsh() {
         web.post(new Runnable() {
@@ -148,31 +213,46 @@ public class WebBridge {
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
                 String json = "[]";
+                // 状态必须区分开：权限拒绝 ≠ 空目录 ≠ 扫描失败。
+                // 旧实现把三者都回成 []，页面统一显示「没找到 TXT」，等于把权限问题藏起来。
+                String status = "ok";
                 try {
-                    org.json.JSONArray arr = new org.json.JSONArray();
-                    java.io.File d = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
-                    java.io.File[] fs = d == null ? null : d.listFiles();
-                    if (fs != null) {
-                        for (java.io.File f : fs) {
-                            if (f == null || !f.isFile()) continue;
-                            if (!f.getName().toLowerCase().endsWith(".txt")) continue;
-                            org.json.JSONObject o = new org.json.JSONObject();
-                            o.put("path", f.getAbsolutePath());
-                            o.put("name", f.getName().substring(0, f.getName().length() - 4));
-                            o.put("size", f.length());
-                            o.put("mtime", f.lastModified());
-                            arr.put(o);
+                    if (android.os.Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission(
+                            android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        status = "permission_denied";
+                        json = "[]";
+                    } else {
+                        org.json.JSONArray arr = new org.json.JSONArray();
+                        java.io.File d = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                        java.io.File[] fs = d == null ? null : d.listFiles();
+                        if (d == null || fs == null) {
+                            status = "scan_error";
+                        } else {
+                            for (java.io.File f : fs) {
+                                if (f == null || !f.isFile()) continue;
+                                if (!f.getName().toLowerCase().endsWith(".txt")) continue;
+                                org.json.JSONObject o = new org.json.JSONObject();
+                                o.put("path", f.getAbsolutePath());
+                                o.put("name", f.getName().substring(0, f.getName().length() - 4));
+                                o.put("size", f.length());
+                                o.put("mtime", f.lastModified());
+                                arr.put(o);
+                            }
+                            status = arr.length() == 0 ? "empty" : "ok";
                         }
+                        json = arr.toString();
                     }
-                    json = arr.toString();
                 } catch (Throwable e) {
+                    status = "scan_error";
                     android.util.Log.e("dafeizhu", "txtListAsync fail", e);
                 }
+                final String st = status;
                 final String out = json;
                 w.post(new Runnable() {
                     @Override public void run() {
                         try {
-                            w.evaluateJavascript("window.__dfzTxtList&&window.__dfzTxtList(" + JSONObject.quote(out) + ")", null);
+                            w.evaluateJavascript("window.__dfzTxtStatus=" + JSONObject.quote(st) + ";window.__dfzTxtList&&window.__dfzTxtList(" + JSONObject.quote(out) + ")", null);
                         } catch (Throwable ignore) { }
                     }
                 });
@@ -643,13 +723,14 @@ public class WebBridge {
 
     @JavascriptInterface
     public void http(final String id, final String url, final String headersJson) {
-        android.util.Log.i("dafeizhu", "bridge enter " + id + " " + url);
+        android.util.Log.i("dafeizhu", "bridge enter " + id + " " + safeUrl(url));
+        if (!targetAllowed(url)) { fail(id, "blocked target"); return; }
         pool.execute(() -> {
             String payload;
             try {
                 payload = fetch(url, headersJson);
             } catch (Exception e) {
-                android.util.Log.e("dafeizhu", "http fail " + url, e);
+                android.util.Log.e("dafeizhu", "http fail " + safeUrl(url), e);
                 JSONObject o = new JSONObject();
                 try {
                     o.put("status", 0);
@@ -702,13 +783,15 @@ public class WebBridge {
     /** 手机 Agent 用：POST（模型接口基本都是 POST，GET 版 http 不够用）。 */
     @JavascriptInterface
     public void httpPost(final String id, final String url, final String headersJson, final String body) {
-        android.util.Log.i("dafeizhu", "bridge post " + id + " " + url);
+        android.util.Log.i("dafeizhu", "bridge post " + id + " " + safeUrl(url));
+        if (!targetAllowed(url)) { fail(id, "blocked target"); return; }
+        if (body != null && body.length() > MAX_REQUEST_BYTES) { fail(id, "request too large"); return; }
         pool.execute(() -> {
             String payload;
             try {
                 payload = post(url, headersJson, body);
             } catch (Exception e) {
-                android.util.Log.e("dafeizhu", "post fail " + url, e);
+                android.util.Log.e("dafeizhu", "post fail " + safeUrl(url), e);
                 JSONObject o = new JSONObject();
                 try {
                     o.put("status", 0);
@@ -749,7 +832,7 @@ public class WebBridge {
             os.flush();
             os.close();
             int code = c.getResponseCode();
-            android.util.Log.i("dafeizhu", "post " + code + " " + url);
+            android.util.Log.i("dafeizhu", "post " + code + " " + safeUrl(url));
             String enc = c.getContentEncoding();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in == null) in = c.getErrorStream();
@@ -786,7 +869,7 @@ public class WebBridge {
                     }
                 }
                 int code = c.getResponseCode();
-                android.util.Log.i("dafeizhu", "http " + code + " " + url);
+                android.util.Log.i("dafeizhu", "http " + code + " " + safeUrl(url));
                 String enc = c.getContentEncoding();
                 InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
                 if (in == null) in = c.getErrorStream();
@@ -810,12 +893,29 @@ public class WebBridge {
     }
 
     private static String readAll(InputStream in) throws Exception {
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-        in.close();
-        return new String(bo.toByteArray(), "UTF-8");
+        return new String(readBytes(in), "UTF-8");
+    }
+
+    private static byte[] readBytes(InputStream in) throws Exception {
+        return readBytes(in, MAX_BODY_BYTES);
+    }
+
+    /** 读到 max 字节即中止：超出直接抛，避免单响应把进程内存吃穿。 */
+    private static byte[] readBytes(InputStream in, int max) throws Exception {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream(Math.min(65536, Math.max(1024, max / 4)));
+        byte[] buf = new byte[65536];
+        long total = 0;
+        try {
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > max) throw new java.io.IOException("response too large (> " + max + " bytes)");
+                bo.write(buf, 0, n);
+            }
+        } finally {
+            try { in.close(); } catch (Throwable ignored) { }
+        }
+        return bo.toByteArray();
     }
 
     /* ───────── 书源 JS 兼容层用的同步 HTTP ─────────
@@ -824,8 +924,7 @@ public class WebBridge {
        UI 线程该画还画，不会像同步 XHR 那样把整页冻住。*/
     @JavascriptInterface
     public String httpSync(String url, String method, String body, String headersJson, int timeoutMs) {
-        if (url == null || !(url.startsWith("http://") || url.startsWith("https://")))
-            return "\u0001ERR:bad url";
+        if (!targetAllowed(url)) return "\u0001ERR:blocked target";
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -887,8 +986,7 @@ public class WebBridge {
     /* 带响应头的同步请求：书源 JS 里 java.get() 要拿 Set-Cookie 之类的头 */
     @JavascriptInterface
     public String httpSyncEx(String url, String method, String body, String headersJson, int timeoutMs) {
-        if (url == null || !(url.startsWith("http://") || url.startsWith("https://")))
-            return "\u0001ERR:bad url";
+        if (!targetAllowed(url)) return "\u0001ERR:blocked target";
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -974,12 +1072,56 @@ public class WebBridge {
         }
     }
 
-    private static byte[] readBytes(InputStream in) throws Exception {
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-        in.close();
-        return bo.toByteArray();
+    /** host → 是否公网。DNS 解析有几十毫秒，书源批量搜索会打几百次，必须缓存。 */
+    private static final java.util.concurrent.ConcurrentHashMap<String, long[]> HOST_OK =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long HOST_TTL_MS = 10 * 60 * 1000L;
+
+    /** 只放行公网 http(s)：回环、私网、link-local 一律拒绝，避免页面把这里当内网探针。 */
+    private static boolean targetAllowed(String url) {
+        if (url == null) return false;
+        try {
+            java.net.URL u = new java.net.URL(url);
+            String p = u.getProtocol();
+            if (!"http".equalsIgnoreCase(p) && !"https".equalsIgnoreCase(p)) return false;
+            String host = u.getHost();
+            if (host == null || host.isEmpty()) return false;
+            long now = System.currentTimeMillis();
+            long[] hit = HOST_OK.get(host);
+            if (hit != null && now - hit[1] < HOST_TTL_MS) return hit[0] == 1L;
+            boolean ok = true;
+            for (java.net.InetAddress addr : java.net.InetAddress.getAllByName(host)) {
+                if (addr.isLoopbackAddress() || addr.isAnyLocalAddress() || addr.isLinkLocalAddress()
+                        || addr.isSiteLocalAddress() || addr.isMulticastAddress()) { ok = false; break; }
+            }
+            HOST_OK.put(host, new long[]{ ok ? 1L : 0L, now });
+            if (HOST_OK.size() > 512) HOST_OK.clear();   // 简单有界：超了就整体清空重建
+            return ok;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 日志脱敏：丢掉 query，避免签名/一次性 token 进 logcat。 */
+    static String safeUrl(String u) {
+        if (u == null) return "-";
+        int q = u.indexOf('?');
+        String base = q < 0 ? u : u.substring(0, q);
+        if (base.length() > 120) base = base.substring(0, 120) + "…";
+        return q < 0 ? base : base + "?<redacted>";
+    }
+
+    /** 桥调用失败回执：页面拿得到明确原因，不再是静默空串。 */
+    private void fail(final String id, final String msg) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("status", 0);
+            o.put("text", "");
+            o.put("type", "");
+            o.put("err", msg);
+        } catch (Exception ignored) { }
+        final String js = "window.__dfzHttpDone(" + JSONObject.quote(id) + ","
+                + JSONObject.quote(o.toString()) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
     }
 }

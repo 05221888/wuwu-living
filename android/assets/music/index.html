@@ -50,7 +50,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 input{font:inherit;color:inherit}
 img{display:block}
 ::selection{background:rgba(224,130,114,.28)}
-*:focus-visible{outline:1px solid var(--accent-edge);outline-offset:2px}
+html.kbd-nav *:focus-visible{outline:1px solid var(--accent-edge);outline-offset:2px}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:rgba(58,51,44,.16);border-radius:8px;border:2px solid var(--bg)}
 ::-webkit-scrollbar-track{background:transparent}
@@ -840,6 +840,17 @@ html[data-theme="bento"] .dock{background:rgba(255,252,246,.96)}
 .lc-manual{height:36px;padding:0 14px}
 .lc-switch{width:44px;height:26px}
 .lc-switch i{width:20px;height:20px}
+
+/* ── 横屏：竖向空间少，头图收紧，一屏多看几行 ── */
+@media (orientation:landscape) and (min-width:640px){
+  main{padding:14px 22px 80px}
+  .hero{padding:16px 20px;gap:18px}
+  .hero-cover{width:112px;height:112px}
+  .hero-title{font-size:21px}
+  .section{margin-top:22px}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+}
+
 </style>
 <link rel="stylesheet" href="/assets/dfz-2.css?v=8">
 </head>
@@ -2781,6 +2792,21 @@ boot();
 })();
 
 
+</script>
+<script id="dfz-kbdnav">
+/* 键盘焦点开关：只有用户按过 Tab 才让 :focus-visible 描边生效。
+   WebView 143 上触摸点击按钮也会命中 :focus-visible，于是每个按钮外都画一圈淡蓝方框；
+   指针按下（触摸/鼠标）立刻退出键盘态，点按钮不再出现任何描边。 */
+(function(){
+  if(window.__dfzKbdNav)return; window.__dfzKbdNav=1;
+  var r=document.documentElement;
+  addEventListener('keydown',function(e){
+    if(e.key==='Tab'||e.keyCode===9) r.classList.add('kbd-nav');
+  },true);
+  ['pointerdown','touchstart','mousedown'].forEach(function(t){
+    addEventListener(t,function(){ r.classList.remove('kbd-nav'); },true);
+  });
+})();
 </script>
 </body>
 </html>

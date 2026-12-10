@@ -71,7 +71,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 h1,h2,h3,p{margin:0}
 img,svg{display:block}
 ::selection{background:rgba(201,162,107,.25);color:var(--ink)}
-*:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:var(--r-xs)}
+html.kbd-nav *:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:var(--r-xs)}
 
 .grain{
   position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.032;mix-blend-mode:soft-light;
@@ -264,7 +264,7 @@ body::before{
     linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.018));
   box-shadow:0 18px 38px -28px rgba(0,0,0,.9),var(--shadow-1);
 }
-.room-row:focus-visible{outline:2px solid var(--edge);outline-offset:2px}
+html.kbd-nav .room-row:focus-visible{outline:2px solid var(--edge);outline-offset:2px}
 .room-row[data-state="off"]{border-color:rgba(241,236,226,.045)}
 .room-row[data-state="off"] .fig b,.room-row[data-state="off"] .status{color:var(--faint)}
 .room-row[data-state="off"] .glyph{opacity:.66}

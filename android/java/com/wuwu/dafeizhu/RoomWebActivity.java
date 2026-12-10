@@ -50,7 +50,7 @@ public class RoomWebActivity extends Activity {
         return id > 0 ? Math.round(getResources().getDimension(id)) : 0;
     }
 
-    private static final String VOD_UI = "(function(){\nif(window.__vodUi2)return;window.__vodUi2=1;\nvar RATES=[0.75,1,1.25,1.5,1.75,2];\nvar panel=null, hit=null;\nfunction sel(){return document.getElementById('vRate');}\nfunction curRate(){var s=sel();return s?(Number(s.value)||1):1;}\nfunction label(r){return r===1?'1×':r+'×';}\nfunction close(){if(panel){panel.remove();panel=null;document.removeEventListener('click',outside,true);}}\nfunction outside(e){if(panel&&!panel.contains(e.target))close();}\nfunction apply(r){\nvar s=sel();if(!s)return;\ns.value=String(r);\ntry{s.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}\n}\nfunction open(){\nif(panel){close();return;}\nvar s=sel();if(!s)return;\nvar rect=s.getBoundingClientRect();\npanel=document.createElement('div');\npanel.style.cssText='position:fixed;z-index:2147483000;background:#141810;border:1px solid rgba(239,233,221,.2);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:2px;box-shadow:0 14px 36px rgba(0,0,0,.65);';\npanel.style.left=Math.max(10,Math.min(rect.left-24,window.innerWidth-110))+'px';\npanel.style.top=Math.max(10,rect.top-RATES.length*42-14)+'px';\nRATES.forEach(function(r){\nvar x=document.createElement('button');\nx.textContent=label(r);\nx.style.cssText='all:unset;padding:9px 22px;border-radius:9px;font-size:14px;text-align:center;min-width:62px;color:#efe9dd;'+(Math.abs(r-curRate())<0.001?'background:rgba(240,100,47,.92);color:#fff;':'');\nx.addEventListener('click',function(e){e.stopPropagation();apply(r);close();});\npanel.appendChild(x);\n});\ndocument.body.appendChild(panel);\nsetTimeout(function(){document.addEventListener('click',outside,true);},30);\n}\nfunction sync(){\nvar s=sel();if(!s)return;\nif(s.style.visibility!=='hidden')s.style.visibility='hidden';\nvar r=s.getBoundingClientRect();\nif(!hit){\nhit=document.createElement('div');\nhit.style.cssText='position:fixed;z-index:2147482600;background:transparent;';\nhit.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open();},true);\ndocument.body.appendChild(hit);\n}\nif(r.width<6||r.height<6){hit.style.display='none';return;}\nhit.style.display='block';\nhit.style.left=(r.left-6)+'px';hit.style.top=(r.top-6)+'px';\nhit.style.width=(r.width+12)+'px';hit.style.height=(r.height+12)+'px';\n}\nvar f=document.getElementById('vFull');\nif(f&&!f.__dfzFs){f.__dfzFs=1;f.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();try{window.DFZ.setLandscape(true);}catch(x){}},true);}\nsync();\nsetInterval(sync,250);\n})();";
+    private static final String VOD_UI = "(function(){\nif(window.__vodUi2)return;window.__vodUi2=1;\nvar RATES=[0.75,1,1.25,1.5,1.75,2,2.5,3,4,5,6];\nvar panel=null, hit=null;\nfunction sel(){return document.getElementById('vRate');}\nfunction curRate(){var s=sel();return s?(Number(s.value)||1):1;}\nfunction label(r){return r===1?'1×':r+'×';}\nfunction close(){if(panel){panel.remove();panel=null;document.removeEventListener('click',outside,true);}}\nfunction outside(e){if(panel&&!panel.contains(e.target))close();}\nfunction apply(r){\nvar s=sel();if(!s)return;\ns.value=String(r);\ntry{s.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}\n}\nfunction open(){\nif(panel){close();return;}\nvar s=sel();if(!s)return;\nvar rect=s.getBoundingClientRect();\npanel=document.createElement('div');\npanel.style.cssText='position:fixed;z-index:2147483000;background:#141810;border:1px solid rgba(239,233,221,.2);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:2px;box-shadow:0 14px 36px rgba(0,0,0,.65);';\npanel.style.left=Math.max(10,Math.min(rect.left-24,window.innerWidth-110))+'px';\npanel.style.top=Math.max(10,rect.top-RATES.length*42-14)+'px';\nRATES.forEach(function(r){\nvar x=document.createElement('button');\nx.textContent=label(r);\nx.style.cssText='all:unset;padding:9px 22px;border-radius:9px;font-size:14px;text-align:center;min-width:62px;color:#efe9dd;'+(Math.abs(r-curRate())<0.001?'background:rgba(240,100,47,.92);color:#fff;':'');\nx.addEventListener('click',function(e){e.stopPropagation();apply(r);close();});\npanel.appendChild(x);\n});\ndocument.body.appendChild(panel);\nsetTimeout(function(){document.addEventListener('click',outside,true);},30);\n}\nfunction sync(){\nvar s=sel();if(!s)return;\nif(s.style.visibility!=='hidden')s.style.visibility='hidden';\nvar r=s.getBoundingClientRect();\nif(!hit){\nhit=document.createElement('div');\nhit.style.cssText='position:fixed;z-index:2147482600;background:transparent;';\nhit.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open();},true);\ndocument.body.appendChild(hit);\n}\nif(r.width<6||r.height<6){hit.style.display='none';return;}\nhit.style.display='block';\nhit.style.left=(r.left-6)+'px';hit.style.top=(r.top-6)+'px';\nhit.style.width=(r.width+12)+'px';hit.style.height=(r.height+12)+'px';\n}\nvar f=document.getElementById('vFull');\nif(f&&!f.__dfzFs){f.__dfzFs=1;f.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();try{window.DFZ.setLandscape(true);}catch(x){}},true);}\nsync();\nsetInterval(sync,250);\n})();";
 
     private static final String LEGACY_CSS = "(function(){\nif(window.__legacyCss)return;window.__legacyCss=1;\nvar css='#player{top:0!important;left:0!important;right:0!important;bottom:0!important;height:100%!important}'\n+'.p-bg{top:-46px!important;left:-46px!important;right:-46px!important;bottom:-46px!important}'\n+'.hero-bg{top:-52px!important;left:-52px!important;right:-52px!important;bottom:-52px!important}'\n+'.hero-veil,.detail-bg,.detail-veil,.p-veil,.sheet-mask{top:0!important;left:0!important;right:0!important;bottom:0!important}'\n+'.disc::after{top:14%!important;left:14%!important;right:14%!important;bottom:14%!important}';\nvar st=document.createElement('style');st.textContent=css;document.head.appendChild(st);\n})();";
 
@@ -101,6 +101,10 @@ public class RoomWebActivity extends Activity {
     static volatile boolean fgNow = false;
 
     static boolean isDshForeground() { return fgNow && "dsh".equals(roomNow); }
+    /** 屏幕方向：auto 跟随系统「自动旋转」/ portrait 锁定竖屏 / landscape 锁定横屏 */
+    private String orientMode = "auto";
+    /** 视频房全屏是临时接管方向，退出时要还给「跟随系统」而不是死锁竖屏 */
+    private boolean fsForcedOrient = false;
     /** 视频房：当前是否处于全屏（横屏或竖屏都算），返回键要用 */
     private boolean vodFs = false;
     /** 视频房：网页识别出来的画面方向 v/h/sq */
@@ -117,6 +121,11 @@ public class RoomWebActivity extends Activity {
         try { HgApi.markBoot(); } catch (Throwable ignored) { }
         super.onCreate(b);
         System.setProperty("java.net.preferIPv4Stack", "true");
+        // 屏幕方向：默认跟手机系统「自动旋转」走；也能在客厅设置里锁竖/锁横
+        try {
+            orientMode = getSharedPreferences("dfz", 0).getString("orient_mode", "auto");
+        } catch (Throwable ignored) { }
+        applyOrientMode();
         if (getIntent() != null && ACTION_ROOM_DSH.equals(getIntent().getAction())) {
             room = "dsh";
             DshNotify.cancel(this);
@@ -161,7 +170,8 @@ public class RoomWebActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         shell = root;
         root.setBackgroundColor(bg);
-        WebView.setWebContentsDebuggingEnabled(true);
+        // 发布包默认关掉 WebView 调试口：开启时任何本机 App 都能通过 CDP 驱动这个页面
+        WebView.setWebContentsDebuggingEnabled(webviewDebugAllowed());
         web = new WebView(this);
         WEB = new java.lang.ref.WeakReference<WebView>(web);
         web.setBackgroundColor(bg);
@@ -173,16 +183,26 @@ public class RoomWebActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        // 不再无条件放行混合内容；本机 127.0.0.1 明文服务由导航白名单单独放行
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         s.setLoadWithOverviewMode(false);
         s.setUseWideViewPort(true);
-        // 页面都在 assets 里，界面上改完要立刻生效，别吃 WebView 的旧缓存
-        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        web.clearCache(true);
+        // assets 页面经 shouldInterceptRequest 直接读 APK，启用缓存能省掉冷启动的重复解码；
+        // 但换版本后必须清一次，否则升级完界面还是旧的。调试包始终不吃缓存，改完即生效。
+        boolean dbgCache = webviewDebugAllowed();
+        int vc = 0;
+        try { vc = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Throwable ignored) { }
+        android.content.SharedPreferences spCache = getSharedPreferences("dfz", 0);
+        boolean vcChanged = spCache.getInt("last_version_code", 0) != vc;
+        s.setCacheMode(dbgCache ? WebSettings.LOAD_NO_CACHE : WebSettings.LOAD_DEFAULT);
+        if (dbgCache || vcChanged) {
+            web.clearCache(true);
+            spCache.edit().putInt("last_version_code", vc).apply();
+        }
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> true);
         try {
@@ -216,7 +236,7 @@ public class RoomWebActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
-                android.util.Log.i("dafeizhu", "finished " + url);
+                android.util.Log.i("dafeizhu", "finished " + safeUrl(url));
                 // 房间以实际 URL 为准：首页卡片走 location.href 跳转，room 字段不会跟着变，
                 // 不校正的话从客厅进音乐房拿不到 LEGACY_CSS、进视频房拿不到 VOD_FS。
                 if (url != null && url.startsWith("https://app.local")) {
@@ -254,16 +274,24 @@ public class RoomWebActivity extends Activity {
                 }
                 v.evaluateJavascript("(function(){return typeof window.__musicApi + '|' + typeof window.__vodApi + '|' + typeof window.__magnetApi + '|' + typeof window.DFZ + '|http:' + (window.DFZ && typeof window.DFZ.http) + '|hgApp:' + typeof window.HongguoApp + '|hgSrc:' + typeof window.__hgSource + '|HG:' + typeof window.HG})()", value -> android.util.Log.i("dafeizhu", "probe " + value));
 
-                // 调试/初始化用：am start 带 --es cfg '<json>' 时把配置塞进网页
-                String cfg = getIntent() == null ? null : getIntent().getStringExtra("cfg");
-                if (getIntent() != null && getIntent().getStringExtra("cfgb64") != null) {
-                    try {
-                        cfg = new String(android.util.Base64.decode(getIntent().getStringExtra("cfgb64"), android.util.Base64.DEFAULT), "UTF-8");
-                    } catch (Exception ignored) { }
-                }
-                if (cfg != null && cfg.length() > 2) {
+                // 调试配置注入：只接受「能解析成 JSON 的纯数据」，且整个 Activity 只注入一次。
+                // 旧实现把 Intent 字符串原样拼进 evaluateJavascript，实测任意本机 App
+                // 都能借 exported Activity 执行脚本（logcat 出现 console CFG_PROBE_HIT）。
+                String cfg = takeIntentCfg();
+                if (cfg != null) {
                     v.evaluateJavascript("(function(){try{window.__dfzCfg=" + cfg + ";}catch(e){}})()", null);
                 }
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                return navAway(req == null || req.getUrl() == null ? null : req.getUrl().toString());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                return navAway(url);
             }
 
             @Override
@@ -835,6 +863,7 @@ private byte[][] fetchImage(String full, String h) {
      */
     private void vodEnterFs(boolean vertical) {
         vodFs = true;
+        fsForcedOrient = true;
         if (!vertical) {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         } else {
@@ -856,7 +885,9 @@ private byte[][] fetchImage(String full, String h) {
 
     private void vodExitFs() {
         vodFs = false;
-        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        fsForcedOrient = false;
+        // 退出全屏后回到用户选的方向（默认跟随系统），不再死锁竖屏
+        applyOrientMode();
         if (web != null) {
             web.evaluateJavascript("(function(){var b=document.body;b.classList.remove('dfz-fs');b.classList.remove('is-fullscreen');"
                     + "if(window.__dfzSyncFs)window.__dfzSyncFs(false);"
@@ -884,7 +915,7 @@ private byte[][] fetchImage(String full, String h) {
         if (url == null || url.length() == 0) return;
         homeVideoVisible = true;
         homeVideoMuted = muted;
-        android.util.Log.i("dafeizhu", "homeVideoShow " + url + " top=" + topCss + " h=" + heightCss + " muted=" + muted);
+        android.util.Log.i("dafeizhu", "homeVideoShow " + safeUrl(url) + " top=" + topCss + " h=" + heightCss + " muted=" + muted);
         final float d = getResources().getDisplayMetrics().density;
         final int top = Math.max(0, Math.round(topCss * d));
         final int h = Math.max(1, Math.round(heightCss * d));
@@ -1088,6 +1119,38 @@ private byte[][] fetchImage(String full, String h) {
         } catch (Throwable ignored) { }
     }
 
+    /** 按当前设置请求方向：auto 交给系统（跟随手机「自动旋转」开关）。 */
+    private void applyOrientMode() {
+        try {
+            int o = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER;
+            if ("portrait".equals(orientMode)) {
+                o = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+            } else if ("landscape".equals(orientMode)) {
+                o = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+            }
+            setRequestedOrientation(o);
+        } catch (Throwable ignored) { }
+    }
+
+    public String getOrientMode() { return orientMode; }
+
+    /** 客厅设置抽屉改方向：立刻生效并记住。 */
+    public void setOrientMode(String m) {
+        if (!"portrait".equals(m) && !"landscape".equals(m)) m = "auto";
+        orientMode = m;
+        try {
+            getSharedPreferences("dfz", 0).edit().putString("orient_mode", m).apply();
+        } catch (Throwable ignored) { }
+        if (!vodFs) applyOrientMode();
+        notifyOrientMode();
+    }
+
+    private void notifyOrientMode() {
+        if (web == null) return;
+        web.evaluateJavascript("(function(){try{window.__dfzOrientMode&&window.__dfzOrientMode('"
+                + orientMode + "');}catch(e){}})()", null);
+    }
+
     private void goLivingRoom() {
         room = "home";
         roomNow = "home";
@@ -1096,10 +1159,85 @@ private byte[][] fetchImage(String full, String h) {
         if (web != null) web.loadUrl("https://app.local/");
     }
 
+    /* ───────── 调试开关 / Intent 配置 / 导航白名单 ───────── */
+
+    /** Intent 配置只消费一次，防止 onPageFinished 反复注入。 */
+    private boolean cfgConsumed = false;
+
+    /** 清单 meta-data dfz.webviewDebug=true 或 debuggable 包才开 WebView 调试。 */
+    private boolean webviewDebugAllowed() {
+        try {
+            android.content.pm.ApplicationInfo ai = getApplicationInfo();
+            if (ai != null && (ai.flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) return true;
+            android.content.pm.ApplicationInfo app = getPackageManager().getApplicationInfo(
+                    getPackageName(), android.content.pm.PackageManager.GET_META_DATA);
+            if (app != null && app.metaData != null && app.metaData.getBoolean("dfz.webviewDebug", false)) return true;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    /** 取 Intent 调试配置：必须能解析成 JSON，长度受限，取完清 extra。 */
+    private String takeIntentCfg() {
+        if (cfgConsumed) return null;
+        cfgConsumed = true;
+        Intent it = getIntent();
+        if (it == null) return null;
+        String raw = it.getStringExtra("cfg");
+        if (raw == null) {
+            String b64 = it.getStringExtra("cfgb64");
+            if (b64 != null) {
+                try {
+                    raw = new String(android.util.Base64.decode(b64, android.util.Base64.DEFAULT), "UTF-8");
+                } catch (Throwable ignored) { raw = null; }
+            }
+        }
+        it.removeExtra("cfg");
+        it.removeExtra("cfgb64");
+        if (raw == null) return null;
+        raw = raw.trim();
+        if (raw.length() < 2 || raw.length() > 32768) return null;
+        try {
+            if (raw.charAt(0) == '{') return new org.json.JSONObject(raw).toString();
+            if (raw.charAt(0) == '[') return new org.json.JSONArray(raw).toString();
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    /** 只让本地页面留在 WebView；外部链接交系统浏览器，原生桥不跟着出去。 */
+    private boolean navAway(String u) {
+        if (u == null || u.isEmpty()) return false;
+        Uri uri = Uri.parse(u);
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+        if ("https".equals(scheme) && "app.local".equals(host)) return false;
+        if (("http".equals(scheme) || "https".equals(scheme))
+                && ("127.0.0.1".equals(host) || "localhost".equals(host))) return false;
+        if ("about".equals(scheme) || "blob".equals(scheme) || "data".equals(scheme)) return false;
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, uri);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable ignored) { }
+        return true;
+    }
+
+    /** 日志脱敏：只保留 scheme+host+path，丢掉 query（常带签名/一次性 token）。 */
+    private static String safeUrl(String u) {
+        if (u == null) return "-";
+        try {
+            Uri x = Uri.parse(u);
+            String p = x.getPath() == null ? "" : x.getPath();
+            if (p.length() > 60) p = p.substring(0, 60) + "…";
+            return (x.getScheme() == null ? "?" : x.getScheme()) + "://"
+                    + (x.getHost() == null ? "?" : x.getHost()) + p + (x.getQuery() == null ? "" : "?<redacted>");
+        } catch (Throwable t) {
+            return "<url>";
+        }
+    }
+
     @Override
     public void onBackPressed() {
-        if (vodFs || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+        if (vodFs) {
             vodExitFs();
             return;
         }
@@ -1190,10 +1328,11 @@ private byte[][] fetchImage(String full, String h) {
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
-        // 旋转后系统栏状态会被重置，横屏沉浸式要重新贴一次，否则上下留黑边
-        boolean land = getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                || getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
-        final int[] flags = land
+        // 真正按配置判断横竖：平时是「跟随系统」，requestedOrientation 一直是 USER，
+        // 以前拿 requestedOrientation 判断会把普通横屏当成没转，系统栏/内边距都不更新。
+        boolean land = c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        boolean immersive = vodFs && land;
+        final int[] flags = immersive
                 ? new int[]{android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                     | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
                     | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -1203,7 +1342,7 @@ private byte[][] fetchImage(String full, String h) {
                 : new int[]{android.view.View.SYSTEM_UI_FLAG_VISIBLE
                     | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                     | (android.os.Build.VERSION.SDK_INT >= 26 ? android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0)};
-        if (land) {
+        if (immersive) {
             getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
             if (android.os.Build.VERSION.SDK_INT >= 28) {
                 getWindow().getAttributes().layoutInDisplayCutoutMode =
@@ -1212,12 +1351,18 @@ private byte[][] fetchImage(String full, String h) {
             }
         } else {
             getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            if (!"dsh".equals(room)) applyBarTheme();
         }
         getWindow().getDecorView().setSystemUiVisibility(flags[0]);
         getWindow().getDecorView().postDelayed(() -> {
             getWindow().getDecorView().setSystemUiVisibility(flags[0]);
             if (web != null) web.evaluateJavascript(
-                "setTimeout(function(){var h=window.innerHeight;document.documentElement.style.setProperty('--dfz-vh', h+'px');},60)", null);
+                "(function(){var l=" + (land ? "true" : "false") + ";"
+                + "var r=document.documentElement;r.classList.toggle('dfz-land',l);"
+                + "r.setAttribute('data-orient',l?'land':'port');"
+                + "var h=window.innerHeight;r.style.setProperty('--dfz-vh',h+'px');"
+                + "try{window.dispatchEvent(new Event('dfz-orient'));}catch(e){}"
+                + "try{window.__dfzOriented&&window.__dfzOriented(l);}catch(e){}})()", null);
         }, 260);
         getWindow().getDecorView().postDelayed(() -> getWindow().getDecorView().setSystemUiVisibility(flags[0]), 700);
     }

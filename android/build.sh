@@ -7,6 +7,9 @@ SDK="${ANDROID_SDK_ROOT:-$HOME/Android}"
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
 KS="keystore/dafeizhu.jks"
+# 版本号只在这里改：清单链接与分发副本的元数据都跟着它走
+VCODE=341
+VNAME=5.13
 OUT="dist"
 APK="$OUT/大肥猪.apk"
 JAR="libs/xz-1.10.jar"
@@ -27,8 +30,8 @@ echo "› 链接清单"
   --manifest AndroidManifest.xml \
   --min-sdk-version 24 \
   --target-sdk-version 28 \
-  --version-code 331 \
-  --version-name 5.03 \
+  --version-code "$VCODE" \
+  --version-name "$VNAME" \
   --auto-add-overlay \
   build/compiled/res.zip
 
@@ -47,6 +50,11 @@ cp build/base.apk build/unsigned.apk
 ( cd build && zip -q -j unsigned.apk dex/*.dex )
 # assets 里的 rootfs 已是 xz，lib 里的 so 交给系统解压：都不要 deflate
 ( cd . && zip -q -0 -r build/unsigned.apk assets )
+# 文本资源改回 deflate：stored 的 7 MB 文本压完只剩一小半，WebView 走流读取不受影响。
+# so / tar.gz / 图片仍保持 stored —— 它们要么已压缩，要么需要直接 mmap。
+( cd . && zip -q -r build/unsigned.apk \
+    $(find assets \( -name '*.html' -o -name '*.js' -o -name '*.css' \
+        -o -name '*.json' -o -name '*.mjs' -o -name '*.svg' \)) )
 ( cd . && zip -q -0 -r build/unsigned.apk lib )
 
 echo "› 对齐"
@@ -69,3 +77,19 @@ echo "› 签名"
 "$BT/apksigner" verify --print-certs "$APK" | head -5
 echo "✓ $APK"
 ls -lh "$APK"
+
+# ── 分发同步：客厅 /dafeizhu.apk 路由读的是 public/dafeizhu.apk ──
+# 不同步就会出现「下载到的还是上一代版本」，历史上已经发生过一次。
+ROOT="$(cd .. && pwd)"
+if [ -d "$ROOT/public" ]; then
+  PUB="$ROOT/public/dafeizhu.apk"
+  cp -f "$APK" "$PUB"
+  SHA=$(shasum -a 256 "$APK" | awk '{print $1}')
+  SIZE=$(stat -f%z "$APK" 2>/dev/null || stat -c%s "$APK")
+  cat > "$ROOT/public/dafeizhu.json" <<EOF
+{"package":"com.wuwu.dafeizhu","versionName":"$VNAME","versionCode":$VCODE,
+ "sha256":"$SHA","size":$SIZE,"builtAt":"$(date -u +%FT%TZ)"}
+EOF
+  echo "✓ 分发副本已同步 public/dafeizhu.apk"
+  echo "  sha256=$SHA  version=$VNAME($VCODE)  size=$SIZE"
+fi
